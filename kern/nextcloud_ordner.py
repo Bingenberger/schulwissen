@@ -14,6 +14,15 @@ MAX_ORDNER = 500
 MAX_DATEIEN = 10000
 MAX_SEKUNDEN = 60
 
+# Vermerk vor dem Auslesen. Steht er beim nächsten Lauf noch da, wurde das
+# Auslesen hart abgebrochen (Speichergrenze, Zeitlimit). Ohne den Vermerk stand
+# so eine Datei immer wieder vorn in der Warteschlange und brach jeden Lauf ab.
+ABGEBROCHEN = "Auslesen läuft oder wurde abgebrochen."
+NICHT_AUSLESBAR = (
+    "Das Auslesen wurde abgebrochen (vermutlich zu groß oder beschädigt). "
+    "Die Datei ist nur über den Dateinamen durchsuchbar, bis sie sich ändert."
+)
+
 
 def konfiguration(quelle):
     return quelle.pfad, quelle.unterordner, quelle.aktiv, quelle.geaendert_am
@@ -88,6 +97,10 @@ def ordner_einlesen(quelle):
                     or (datei.groesse and datei.groesse != vorhanden.groesse)
                 ):
                     daten["nextcloud_geprueft_am"] = None
+                    if vorhanden is not None and vorhanden.index_fehler in (
+                        ABGEBROCHEN, NICHT_AUSLESBAR,
+                    ):
+                        daten["index_fehler"] = ""
                 if vorhanden is None:
                     neu.append(Anhang(nextcloud_ordner=aktuell, nextcloud_pfad=pfad, **daten))
                 elif any(getattr(vorhanden, feld) != wert for feld, wert in daten.items()):
@@ -99,7 +112,7 @@ def ordner_einlesen(quelle):
             Anhang.objects.bulk_update(geaendert, [
                 "dateiname", "groesse", "mimetype", "nextcloud_link", "beschreibung",
                 "nextcloud_verfuegbar", "nextcloud_inventur_etag", "nextcloud_geprueft_am",
-                "geaendert_am",
+                "index_fehler", "geaendert_am",
             ], batch_size=500)
             Anhang.objects.filter(pk__in=[a.pk for a in neu + geaendert]).update(
                 suchvektor=(

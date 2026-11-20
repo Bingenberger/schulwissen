@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
 
-from kern import nextcloud, nextcloud_ordner
+from kern import nextcloud, nextcloud_index, nextcloud_ordner
 from kern.models import Anhang, NextcloudOrdner
 from kern.nextcloud_index import indexieren
 from kern.nextcloud_ordner import ordner_einlesen
@@ -271,3 +271,89 @@ def test_dateiausschnitte_enthalten_keine_aktiven_html_elemente(quelle, admin_nu
     assert b"<img src=x" not in antwort.content
     assert b'onerror="alert' not in antwort.content
     assert reverse("kern:anhang_vorschau", args=[datei.pk]).encode() in antwort.content
+
+
+class HarterAbbruch(BaseException):
+    """Steht für SIGKILL durch die Speichergrenze: kein except Exception greift."""
+
+
+def abbruch_beim_auslesen(monkeypatch, namen=("Lesen.txt",)):
+    echt = nextcloud_index.extraktion.text_holen
+    aktiv = set(namen)
+
+    def text_holen(pfad, name):
+        if name in aktiv:
+            raise HarterAbbruch
+        return echt(pfad, name)
+
+    monkeypatch.setattr(nextcloud_index.extraktion, "text_holen", text_holen)
+    return aktiv
+
+
+def test_abgebrochene_datei_blockiert_die_warteschlange_nicht(quelle, baum, download, monkeypatch):
+    ordner_einlesen(quelle)
+    lesen = quelle.dateien.get(dateiname="Lesen.txt")
+    abbruch_beim_auslesen(monkeypatch)
+    with pytest.raises(HarterAbbruch):
+        indexieren(lesen)
+    lesen.refresh_from_db()
+    assert lesen.index_fehler == nextcloud_ordner.ABGEBROCHEN
+    assert lesen.nextcloud_geprueft_am is not None  # rückt ans Ende der Warteschlange
+
+    # Der nächste Lauf nimmt zuerst die andere Datei.
+    call_command("nextcloud_indexieren", anzahl=1, stdout=(ausgabe := io.StringIO()))
+    assert ausgabe.getvalue().startswith("Plan.txt: gelesen\n")
+
+    # Danach nicht noch einmal herunterladen und abstürzen, sondern als ohne Text vermerken.
+    anzahl = len(download)
+    lesen.refresh_from_db()
+    assert indexieren(lesen) == "ohne Text"
+    lesen.refresh_from_db()
+    assert indexieren(lesen) == "ohne Text"
+    assert len(download) == anzahl
+    lesen.refresh_from_db()
+    assert lesen.index_fehler == nextcloud_ordner.NICHT_AUSLESBAR and lesen.index_stand
+
+
+def test_geaenderte_datei_wird_nach_abbruch_wieder_gelesen(quelle, baum, download, monkeypatch):
+    ordner_einlesen(quelle)
+    lesen = quelle.dateien.get(dateiname="Lesen.txt")
+    abstuerzen = abbruch_beim_auslesen(monkeypatch)
+    with pytest.raises(HarterAbbruch):
+        indexieren(lesen)
+    abstuerzen.clear()
+    baum[quelle.pfad][0] = nextcloud.Eintrag("Lesen.txt", quelle.pfad + "/Lesen.txt", False,
+                                             etag="stand-2")
+    NextcloudOrdner.objects.filter(pk=quelle.pk).update(geprueft_am=None)
+    quelle.refresh_from_db()
+    ordner_einlesen(quelle)
+    lesen.refresh_from_db()
+    assert lesen.index_fehler == "" and lesen.nextcloud_geprueft_am is None
+    assert indexieren(lesen) == "gelesen"
+
+
+def test_erzwungenes_neu_indexieren_liest_nach_abbruch_wieder(quelle, baum, download, monkeypatch):
+    ordner_einlesen(quelle)
+    lesen = quelle.dateien.get(dateiname="Lesen.txt")
+    abstuerzen = abbruch_beim_auslesen(monkeypatch)
+    with pytest.raises(HarterAbbruch):
+        indexieren(lesen)
+    abstuerzen.clear()
+    lesen.refresh_from_db()
+    assert indexieren(lesen, erzwingen=True) == "gelesen"
+
+
+def test_uebersprungene_datei_behaelt_keinen_abbruchvermerk(quelle, baum, monkeypatch):
+    ordner_einlesen(quelle)
+    datei = quelle.dateien.first()
+
+    def herunterladen(pfad, ziel, etag=""):
+        quelle.aktiv = False
+        quelle.save()
+        ziel.write_text("x", encoding="utf-8")
+        return nextcloud.Download(200)
+
+    monkeypatch.setattr(nextcloud, "herunterladen", herunterladen)
+    assert indexieren(datei) == "übersprungen"
+    datei.refresh_from_db()
+    assert datei.index_fehler != nextcloud_ordner.ABGEBROCHEN

@@ -435,7 +435,7 @@ class NextcloudOrdnerAdmin(AdministrationsMixin, admin.ModelAdmin):
                 geprueft_am=None, index_fehler="", geaendert_am=timezone.now(),
             )
             Anhang.objects.filter(nextcloud_ordner_id__in=ids).update(
-                nextcloud_geprueft_am=None, nextcloud_etag="",
+                nextcloud_geprueft_am=None, nextcloud_etag="", index_fehler="",
             )
         self.message_user(request, "Die ausgewählten Ordner sind für den nächsten Lauf vorgemerkt.")
 

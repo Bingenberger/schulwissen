@@ -9,7 +9,7 @@ from django.utils import timezone
 from eintragstypen.dienste import suchtext_aktualisieren
 from kern import extraktion, nextcloud
 from kern.models import Anhang, NextcloudOrdner
-from kern.nextcloud_ordner import konfiguration
+from kern.nextcloud_ordner import ABGEBROCHEN, NICHT_AUSLESBAR, konfiguration
 
 
 def indexieren(anhang, erzwingen=False):
@@ -19,12 +19,23 @@ def indexieren(anhang, erzwingen=False):
     ):
         return "übersprungen"
     bisher_geprueft = anhang.nextcloud_geprueft_am
+    bisher_fehler = anhang.index_fehler
     jetzt = timezone.now()
+    # Versuch vor dem Download festhalten; nur einer von zwei Läufen bekommt die Datei.
+    if not Anhang.objects.filter(pk=anhang.pk, nextcloud_geprueft_am=bisher_geprueft).update(
+        nextcloud_geprueft_am=jetzt, index_fehler=ABGEBROCHEN
+    ):
+        return "übersprungen"
     anhang.nextcloud_geprueft_am = jetzt
     text = None
     ergebnis = "unverändert"
     try:
-        if anhang.nextcloud_ordner_id and not extraktion.ist_lesbar(anhang.dateiname):
+        if bisher_fehler in (ABGEBROCHEN, NICHT_AUSLESBAR) and not erzwingen:
+            text = ""
+            anhang.index_stand = jetzt
+            anhang.index_fehler = NICHT_AUSLESBAR
+            ergebnis = "ohne Text"
+        elif anhang.nextcloud_ordner_id and not extraktion.ist_lesbar(anhang.dateiname):
             text = ""
             anhang.index_stand = jetzt
             anhang.index_fehler = "Dieses Dateiformat ist nur über den Dateinamen durchsuchbar."
@@ -41,13 +52,15 @@ def indexieren(anhang, erzwingen=False):
                 .filter(pk=anhang.nextcloud_ordner_id).first()
             )
             if quelle is None or not quelle.aktiv or konfiguration(quelle) != quelle_stand:
+                _vermerk_zuruecknehmen(anhang, bisher_fehler)
                 return "übersprungen"
             aktuell = Anhang.objects.select_for_update().filter(pk=anhang.pk).first()
             if (
                 aktuell is None or not aktuell.nextcloud_verfuegbar
-                or aktuell.nextcloud_geprueft_am != bisher_geprueft
+                or aktuell.nextcloud_geprueft_am != jetzt
                 or aktuell.nextcloud_inventur_etag != anhang.nextcloud_inventur_etag
             ):
+                _vermerk_zuruecknehmen(anhang, bisher_fehler)
                 return "übersprungen"
         if text is not None:
             anhang.extrahierter_text = text
@@ -66,6 +79,11 @@ def indexieren(anhang, erzwingen=False):
         if text is not None and anhang.eintrag_id and anhang.eintrag.typ_bekannt:
             suchtext_aktualisieren(anhang.eintrag)
     return ergebnis
+
+
+def _vermerk_zuruecknehmen(anhang, bisher_fehler):
+    """Übersprungen ist kein Abbruch: den Vorbehaltsvermerk wieder entfernen."""
+    Anhang.objects.filter(pk=anhang.pk, index_fehler=ABGEBROCHEN).update(index_fehler=bisher_fehler)
 
 
 def _inhalt_lesen(anhang, jetzt, erzwingen):
