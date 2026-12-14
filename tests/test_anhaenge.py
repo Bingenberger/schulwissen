@@ -136,6 +136,15 @@ def test_auslieferung_sicher(client_kollegin, kollegin, seite):
     assert b"".join(antwort.streaming_content).startswith(b"%PDF")
 
 
+def test_inline_auslieferung_in_sandbox(client_kollegin, kollegin, seite):
+    pdf = anhaenge.hochladen(seite, kollegin, datei("a.pdf", pdf_bytes("hi")))
+    png = anhaenge.hochladen(seite, kollegin, datei("b.png", b"\x89PNG\r\n\x1a\n", "image/png"))
+    for a in (pdf, png):
+        antwort = client_kollegin.get(reverse("seiten:anhang_laden", args=[a.pk]))
+        assert antwort["Content-Disposition"].startswith("inline")
+        assert antwort["Content-Security-Policy"] == "sandbox"
+
+
 def test_anhang_laden_braucht_anmeldung(client, kollegin, seite):
     a = anhaenge.hochladen(seite, kollegin, datei("a.txt", b"x"))
     assert client.get(reverse("seiten:anhang_laden", args=[a.pk])).status_code == 302

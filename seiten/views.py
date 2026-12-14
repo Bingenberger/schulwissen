@@ -525,4 +525,7 @@ def anhang_laden(request, pk):
         raise Http404 from None
     antwort["Content-Disposition"] = content_disposition_header(not typ, anhang.name)
     antwort["X-Content-Type-Options"] = "nosniff"
+    if typ:
+        # Im Browser geöffnet: ohne Skripte und ohne Zugriff auf unsere Seite.
+        antwort["Content-Security-Policy"] = "sandbox"
     return antwort
