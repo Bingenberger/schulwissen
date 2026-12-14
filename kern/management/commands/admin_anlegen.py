@@ -1,19 +1,18 @@
-"""Ein Konto mit der Rolle „Administration“ anlegen."""
+"""Ein Konto mit Betreuungsrechten anlegen."""
 
 from __future__ import annotations
 
 import secrets
 
-from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 
-from kern.models import ROLLE_ADMINISTRATION, Nutzer
+from kern.models import Nutzer
 
 
 class Command(BaseCommand):
     help = (
-        "Legt ein Konto mit der Rolle „Administration“ an und gibt ein "
-        "Startpasswort aus. Ist das Konto vorhanden, wird nur die Rolle ergänzt."
+        "Legt ein Konto mit Betreuungsrechten an und gibt ein Startpasswort aus. "
+        "Ist das Konto vorhanden, werden nur die Rechte ergänzt."
     )
 
     def add_arguments(self, parser) -> None:
@@ -21,9 +20,7 @@ class Command(BaseCommand):
         parser.add_argument("--name", default="", help="Anzeigename, z. B. „Florian Förster“.")
         parser.add_argument("--kuerzel", default="")
         parser.add_argument(
-            "--passwort",
-            default="",
-            help="Wird sonst zufällig erzeugt und hier ausgegeben.",
+            "--passwort", default="", help="Wird sonst zufällig erzeugt und hier ausgegeben."
         )
 
     def handle(self, *args, **optionen) -> None:
@@ -35,11 +32,12 @@ class Command(BaseCommand):
         nutzer = Nutzer.objects.filter(email=email).first()
 
         if nutzer is None:
-            nutzer = Nutzer.objects.create_user(
+            Nutzer.objects.create_user(
                 email=email,
                 password=passwort,
                 anzeigename=optionen["name"] or email.split("@")[0],
                 kuerzel=optionen["kuerzel"],
+                ist_betreuung=True,
                 is_staff=True,
                 is_superuser=True,
             )
@@ -48,16 +46,8 @@ class Command(BaseCommand):
                 self.stdout.write(f"Startpasswort: {passwort}")
                 self.stdout.write("Bitte nach der ersten Anmeldung ändern.")
         else:
+            nutzer.ist_betreuung = True
             nutzer.is_staff = True
             nutzer.is_superuser = True
-            nutzer.save(update_fields=["is_staff", "is_superuser"])
+            nutzer.save(update_fields=["ist_betreuung", "is_staff", "is_superuser"])
             self.stdout.write(f"Konto {email} war vorhanden – Rechte ergänzt.")
-
-        gruppe = Group.objects.filter(name=ROLLE_ADMINISTRATION).first()
-        if gruppe is None:
-            raise CommandError(
-                "Die Rolle „Administration“ fehlt. Bitte zuerst "
-                "„manage.py rollen_einrichten“ ausführen."
-            )
-        nutzer.groups.add(gruppe)
-        self.stdout.write(self.style.SUCCESS(f"Rolle „{ROLLE_ADMINISTRATION}“ zugewiesen."))

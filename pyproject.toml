@@ -9,8 +9,7 @@ dependencies = [
     "gunicorn>=23.0",
     "whitenoise>=6.8",
     "nh3>=0.2.20",
-    "openpyxl>=3.1.5",
-    "weasyprint>=68,<71",
+    "cryptography>=43",
     # Volltext aus Anhaengen (SPEC.md Paragraf 9)
     "pypdf>=5.1",
     "python-docx>=1.1",
@@ -36,6 +35,8 @@ addopts = "-ra"
 
 [tool.ruff]
 line-length = 100
+# Werden in späteren Aufgaben nach seiten/ und nextcloud/ verschoben bzw. neu geschrieben.
+extend-exclude = ["kern/extraktion.py", "kern/nextcloud.py", "kern/nextcloud_ordner.py", "kern/nextcloud_index.py", "kern/oidc.py"]
 target-version = "py312"
 
 [tool.ruff.lint]

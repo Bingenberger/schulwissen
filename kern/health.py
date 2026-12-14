@@ -1,5 +1,5 @@
 """Separate process liveness and database/migration readiness."""
-from django.db import connection, DatabaseError
+from django.db import DatabaseError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.http import JsonResponse
 

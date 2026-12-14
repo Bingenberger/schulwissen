@@ -28,7 +28,7 @@ else:
     if not ALLOWED_HOSTS:
         raise umgebung.EinstellungFehlt(
             "SW_ALLOWED_HOSTS fehlt. Dort gehört der Hostname der App hinein, "
-            "z. B. schulwissen.ggs-ndk.de. Siehe DEPLOYMENT.md."
+            "z. B. schulwissen.ggs-ndk.de. Siehe README.md."
         )
 
 # Vollständige Adresse, unter der die App erreichbar ist – ohne „/“ am Ende.
@@ -63,10 +63,10 @@ SECURE_SSL_REDIRECT = umgebung.schalter("SW_SSL_UMLEITUNG", False)
 
 INSTALLED_APPS = [
     "kern.apps.KernConfig",
-    "eintragstypen.apps.EintragstypenConfig",
-    "fachdaten.apps.FachdatenConfig",
-    "deutsch.apps.DeutschConfig",
+    "seiten.apps.SeitenConfig",
+    "nextcloud.apps.NextcloudConfig",
     "suche.apps.SucheConfig",
+    "verwaltung.apps.VerwaltungConfig",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -143,7 +143,7 @@ if umgebung.text("SW_SMTP_HOST", ""):
     EMAIL_USE_TLS = umgebung.schalter("SW_SMTP_TLS", True)
 else:
     # Ohne SMTP-Zugang landen Mails im Containerprotokoll. Für den Passwort-Reset
-    # im Echtbetrieb muss SW_SMTP_HOST gesetzt sein – DEPLOYMENT.md sagt das auch.
+    # im Echtbetrieb muss SW_SMTP_HOST gesetzt sein – README.md sagt das auch.
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 DEFAULT_FROM_EMAIL = umgebung.text("SW_ABSENDER", "schulwissen@localhost")
