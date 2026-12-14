@@ -1,0 +1,33 @@
+{# Eine Ebene des Ordnerbaums. Mit HTMX klappen Unterordner nach, ohne JavaScript führt „Öffnen“ zur Ebene. #}
+{% with b=baum %}
+<div class="ordnerbaum">
+  {% if b.pfad and not request.headers.hx_request %}
+    <p class="ordnerbaum__weg">
+      <b>{{ b.pfad }}</b> ·
+      <a href="{% url 'verwaltung:ordner' %}?offen={{ b.oben|urlencode }}">Eine Ebene nach oben</a>
+    </p>
+  {% endif %}
+  {% if b.fehler %}
+    <div class="hinweis hinweis--fehler" role="alert"><svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg><p>{{ b.fehler }}</p></div>
+  {% else %}
+    <ul class="ordnerbaum__liste">
+      {% for o in b.ordner %}
+        <li>
+          <details class="ordnerbaum__ordner" hx-get="{% url 'verwaltung:ordner_baum' %}?pfad={{ o.pfad|urlencode }}" hx-trigger="toggle once" hx-target="find .ordnerbaum__kinder" hx-swap="innerHTML">
+            <summary>
+              <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>{{ o.name }}
+              {% if o.pfad in b.gewaehlt %}<span class="marke-aktuell">durchsuchbar</span>{% endif %}
+            </summary>
+            <div class="ordnerbaum__kinder">
+              <a href="{% url 'verwaltung:ordner' %}?offen={{ o.pfad|urlencode }}">Unterordner anzeigen</a>
+            </div>
+          </details>
+          <a class="ordnerbaum__wahl" href="{% url 'verwaltung:ordner' %}?wahl={{ o.pfad|urlencode }}&amp;offen={{ b.pfad|urlencode }}#hinzufuegen" data-ordner-wahl="{{ o.pfad }}">Auswählen<span class="unsichtbar">: {{ o.name }}</span></a>
+        </li>
+      {% empty %}
+        <li class="leise">Hier gibt es keine Unterordner.</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endwith %}

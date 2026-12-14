@@ -270,7 +270,46 @@
     });
   }
 
+  /* Verwaltung: Redirect-URI kopieren. Ohne JavaScript bleibt der Knopf
+   * versteckt, und die Adresse lässt sich im Feld markieren. */
+  function kopierknopfAufbauen(knopf) {
+    if (knopf.dataset.fertig) return;
+    knopf.dataset.fertig = "ja";
+    const feld = document.getElementById(knopf.dataset.kopieren);
+    if (!feld) return;
+    knopf.hidden = false;
+    feld.addEventListener("focus", () => feld.select());
+    knopf.addEventListener("click", () => {
+      feld.select();
+      const fertig = () => {
+        knopf.textContent = "Kopiert ✓";
+        setTimeout(() => (knopf.textContent = "Kopieren"), 2000);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(feld.value).then(fertig, () => feld.select());
+      } else if (document.execCommand && document.execCommand("copy")) {
+        fertig();
+      }
+    });
+  }
+
+  /* Verwaltung: Ordner im Baum auswählen füllt das Formular darunter,
+   * ohne die Seite neu zu laden (ohne JavaScript: Link mit ?wahl=). */
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest && e.target.closest("[data-ordner-wahl]");
+    const pfad = document.getElementById("id_pfad");
+    const name = document.getElementById("id_name");
+    if (!link || !pfad || !name) return;
+    e.preventDefault();
+    pfad.value = link.dataset.ordnerWahl;
+    name.value = link.dataset.ordnerWahl.split("/").pop();
+    name.focus();
+    name.select();
+    pfad.closest("form").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
   function aufbauen(wurzel) {
+    wurzel.querySelectorAll("[data-kopieren]").forEach(kopierknopfAufbauen);
     wurzel.querySelectorAll(".schlagwort-feld").forEach(schlagworteAufbauen);
     wurzel.querySelectorAll("form[data-seitensuche]").forEach(seitenwahlAufbauen);
   }

@@ -1,0 +1,48 @@
+{% extends "verwaltung/basis.html" %}
+{% load seitenzeit %}
+{% block verwaltung_titel %}Nextcloud{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Mit der Nextcloud verbinden</h1>
+<p>Schulwissen liest eure Ordner mit einem eigenen Nextcloud-Konto. So findet die Suche auch Dateien aus der Nextcloud.</p>
+
+{% if passwort_fehlt %}
+  <div class="hinweis hinweis--fehler" role="alert">
+    <svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg>
+    <p><b>Bitte App-Passwort neu eintragen.</b> Das gespeicherte Passwort lässt sich nicht mehr lesen, zum Beispiel nach einem Umzug der App.</p>
+  </div>
+{% endif %}
+
+<details class="karte aufklapp anleitung-karte">
+  <summary>So bekommst du Benutzername und App-Passwort</summary>
+  <ol class="anleitung">
+    <li>Lege in der Nextcloud ein eigenes Konto für Schulwissen an, zum Beispiel „schulwissen“. Teile mit diesem Konto die Ordner, die durchsuchbar sein sollen.</li>
+    <li>Melde dich in der Nextcloud mit diesem Konto an.</li>
+    <li>Öffne oben rechts „Persönliche Einstellungen“ und dann „Sicherheit“.</li>
+    <li>Gib unten bei „App-Name“ zum Beispiel „Schulwissen“ ein und klicke auf „Neues App-Passwort erstellen“.</li>
+    <li>Kopiere den Benutzernamen und das angezeigte Passwort in die Felder hier.</li>
+  </ol>
+</details>
+
+<form class="karte verwaltung-formular" method="post">{% csrf_token %}
+  {% include "teile/formularfehler.html" with form=formular %}
+  {% include "teile/feld.html" with feld=formular.nextcloud_url %}
+  {% include "teile/feld.html" with feld=formular.nextcloud_nutzer %}
+  {% include "teile/feld.html" with feld=formular.nextcloud_passwort %}
+  <button class="knopf" type="submit">Speichern</button>
+</form>
+
+<div class="karte">
+  <h2>Verbindung testen</h2>
+  {% if einstellungen.nextcloud_geprueft_am and eingerichtet %}
+    <p class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Hat zuletzt geklappt, {{ einstellungen.nextcloud_geprueft_am|vor_wann }}</p>
+  {% elif eingerichtet %}
+    <p>Gespeichert, aber noch nicht getestet.</p>
+  {% else %}
+    <p class="leise">Trag zuerst Adresse, Benutzername und App-Passwort ein.</p>
+  {% endif %}
+  <form method="post" action="{% url 'verwaltung:nextcloud_testen' %}">{% csrf_token %}
+    <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>Verbindung testen</button>
+  </form>
+</div>
+{% endblock %}

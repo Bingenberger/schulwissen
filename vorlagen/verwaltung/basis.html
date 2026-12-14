@@ -1,0 +1,17 @@
+{% extends "basis.html" %}
+{% load static %}
+{% block kopf_extra %}<script src="{% static 'oberflaeche.js' %}" defer></script>{% endblock %}
+{% block titel %}{% block verwaltung_titel %}{% endblock %} · Verwaltung{% endblock %}
+
+{% block inhalt %}
+<div class="verwaltung">
+  <nav class="verwaltung-nav" aria-label="Verwaltung">
+    {% url 'verwaltung:start' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Übersicht</a>
+    {% url 'verwaltung:schule' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Schule</a>
+    {% url 'verwaltung:nextcloud' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Nextcloud</a>
+    {% url 'verwaltung:anmeldung' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Anmeldung</a>
+    {% url 'verwaltung:ordner' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Ordner</a>
+  </nav>
+  {% block verwaltung_inhalt %}{% endblock %}
+</div>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "verwaltung/basis.html" %}
+{% load seitenzeit %}
+{% block verwaltung_titel %}Ordner{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Ordner für die Suche</h1>
+<div class="hinweis">
+  <svg class="symbol" aria-hidden="true"><use href="#s-info"></use></svg>
+  <p>Dateien in freigegebenen Ordnern kann das ganze Kollegium finden. Wähle deshalb nur Ordner, die alle sehen dürfen.</p>
+</div>
+
+{% if liste %}
+  <h2>Durchsuchbar</h2>
+  <ul class="liste ordnerliste">
+    {% for o in liste %}
+      <li class="karte ordnerliste__punkt">
+        <div class="ordnerliste__kopf">
+          <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>
+          <div>
+            <b>{{ o.name }}</b>
+            <small class="leise">{{ o.pfad }}{% if o.unterordner %} · mit Unterordnern{% endif %}</small>
+          </div>
+        </div>
+        <p class="ordnerliste__stand leise">
+          {% if o.zuletzt_geprueft %}{{ o.dateizahl }} Datei{{ o.dateizahl|pluralize:"en" }} · zuletzt geprüft {{ o.zuletzt_geprueft|vor_wann }}{% else %}Noch nicht durchsucht{% endif %}
+          {% if o.sofort %} · wird bald aktualisiert{% endif %}
+        </p>
+        {% if o.fehler %}
+          <div class="hinweis hinweis--fehler"><svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg><p>{{ o.fehler }}</p></div>
+        {% endif %}
+        <div class="knopfreihe">
+          <form method="post" action="{% url 'verwaltung:ordner_aktualisieren' o.pk %}">{% csrf_token %}
+            <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-kreislauf"></use></svg>Jetzt aktualisieren</button>
+          </form>
+          <details class="gefahr ordnerliste__entfernen">
+            <summary>Entfernen</summary>
+            <p>Die Dateien aus „{{ o.name }}“ sind dann nicht mehr in der Suche zu finden. In der Nextcloud bleibt alles, wie es ist.</p>
+            <form method="post" action="{% url 'verwaltung:ordner_entfernen' o.pk %}">{% csrf_token %}
+              <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg>Ja, entfernen</button>
+            </form>
+          </details>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+{% if not eingerichtet %}
+  <div class="leer">
+    <div class="leer__symbol" aria-hidden="true"><svg class="symbol"><use href="#s-wolke"></use></svg></div>
+    <strong>Noch keine Nextcloud</strong>
+    <p>Richte zuerst die Verbindung zur Nextcloud ein. Danach kannst du hier Ordner auswählen.</p>
+    <p><a class="knopf-zweit" href="{% url 'verwaltung:nextcloud' %}">Verbindung einrichten</a></p>
+  </div>
+{% else %}
+  <h2>Ordner hinzufügen</h2>
+  <div class="karte">
+    <h3>Ordner in eurer Nextcloud</h3>
+    <div class="ordnerbaum-wurzel">
+      {% if baum %}
+        {% include "verwaltung/_ordnerbaum.html" %}
+      {% else %}
+        <div hx-get="{% url 'verwaltung:ordner_baum' %}" hx-trigger="load" hx-swap="outerHTML">
+          <p class="leise">Ordner werden geladen …</p>
+          <noscript><a href="{% url 'verwaltung:ordner' %}?offen=">Ordner anzeigen</a></noscript>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <form id="hinzufuegen" class="karte verwaltung-formular" method="post" action="{% url 'verwaltung:ordner' %}">{% csrf_token %}
+    {% include "teile/formularfehler.html" with form=formular %}
+    {% include "teile/feld.html" with feld=formular.pfad %}
+    {% include "teile/feld.html" with feld=formular.name %}
+    <div class="feld feld--haken">
+      <label>{{ formular.unterordner }} {{ formular.unterordner.label }}</label>
+    </div>
+    <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Ordner hinzufügen</button>
+  </form>
+{% endif %}
+{% endblock %}

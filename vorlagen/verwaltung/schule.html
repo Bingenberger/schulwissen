@@ -1,0 +1,20 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Schule{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Schulname &amp; Logo</h1>
+<form class="karte verwaltung-formular" method="post" enctype="multipart/form-data">{% csrf_token %}
+  {% include "teile/formularfehler.html" with form=formular %}
+  {% include "teile/feld.html" with feld=formular.schulname %}
+  {% if schule.logo %}
+    <p class="logo-vorschau"><img src="{% url 'kern:logo' %}?v={{ schule.logo.name|urlencode }}" alt="Euer jetziges Logo"></p>
+  {% endif %}
+  {% include "teile/feld.html" with feld=formular.logo %}
+  {% if schule.logo %}
+    <div class="feld feld--haken">
+      <label>{{ formular.logo_weg }} {{ formular.logo_weg.label }}</label>
+    </div>
+  {% endif %}
+  <button class="knopf" type="submit">Speichern</button>
+</form>
+{% endblock %}

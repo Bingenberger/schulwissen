@@ -13,6 +13,7 @@ urlpatterns = [
     # Pfad unverändert: so ist die Redirect-URI in der Nextcloud registriert.
     path("anmelden/nextcloud/callback", oidc.callback, name="oidc_callback"),
     path("konto/nextcloud-verbinden", oidc.verbinden, name="oidc_verbinden"),
+    path("schule/logo", views.logo, name="logo"),
     path("abmelden", anmeldung.Abmelden.as_view(), name="abmelden"),
     path("konto", anmeldung.konto, name="konto"),
     path("passwort-vergessen", anmeldung.PasswortVergessen.as_view(), name="passwort_vergessen"),

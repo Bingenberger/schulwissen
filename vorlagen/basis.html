@@ -45,7 +45,7 @@
           <li><a class="personenmenue__punkt" href="{% url 'kern:konto' %}">
             <svg class="symbol" aria-hidden="true"><use href="#s-person"></use></svg>Mein Konto</a></li>
           {% if ist_betreuung %}
-          <li><a class="personenmenue__punkt" href="/verwaltung/">
+          <li><a class="personenmenue__punkt" href="{% url 'verwaltung:start' %}">
             <svg class="symbol" aria-hidden="true"><use href="#s-regler"></use></svg>Verwaltung</a></li>
           {% endif %}
           <li>

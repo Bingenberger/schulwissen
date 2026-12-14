@@ -1,0 +1,71 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Anmeldung{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Anmeldung mit Nextcloud einrichten</h1>
+<p>Dann meldet sich das Kollegium mit dem gewohnten Nextcloud-Konto an – ohne eigenes Passwort für Schulwissen.</p>
+
+{% if geheimnis_fehlt %}
+  <div class="hinweis hinweis--fehler" role="alert">
+    <svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg>
+    <p><b>Bitte das Client-Geheimnis neu eintragen.</b> Das gespeicherte lässt sich nicht mehr lesen.</p>
+  </div>
+{% endif %}
+
+<div class="karte">
+  <h2>So geht's in der Nextcloud</h2>
+  <ol class="anleitung">
+    <li>Melde dich in der Nextcloud als Administrator an. Installiere unter „Apps“ die App „OpenID Connect Provider“, falls sie noch fehlt.</li>
+    <li>Öffne „Verwaltungseinstellungen“ und dann „Sicherheit“. Dort gibt es den Abschnitt „OpenID Connect clients“.</li>
+    <li>Lege einen neuen Client an: Name „Schulwissen“, Typ „vertraulich“ (confidential). Als Redirect-URI fügst du diese Adresse ein:
+      <div class="kopierfeld">
+        <label class="unsichtbar" for="redirect-uri">Redirect-URI</label>
+        <input id="redirect-uri" name="redirect_uri" type="text" value="{{ redirect_uri }}" readonly>
+        <button class="knopf-zweit" type="button" data-kopieren="redirect-uri" hidden>Kopieren</button>
+      </div>
+    </li>
+    <li>Die Nextcloud zeigt dir dann eine Client-ID und ein Geheimnis (secret). Trag beides unten ein und speichere.</li>
+    <li>Klicke zum Schluss auf „Mein Konto mit Nextcloud verbinden und testen“.</li>
+  </ol>
+</div>
+
+<form class="karte verwaltung-formular" method="post">{% csrf_token %}
+  {% include "teile/formularfehler.html" with form=formular %}
+  {% include "teile/feld.html" with feld=formular.adresse %}
+  <details class="aufklapp"{% if formular.issuer.errors or formular.discovery_url.errors or formular.initial.discovery_url %} open{% endif %}>
+    <summary>Erweitert</summary>
+    <p class="leise">Nur nötig, wenn die Anmeldung nicht direkt über eure Nextcloud läuft. Sonst einfach leer lassen.</p>
+    {% include "teile/feld.html" with feld=formular.issuer %}
+    {% include "teile/feld.html" with feld=formular.discovery_url %}
+  </details>
+  {% include "teile/feld.html" with feld=formular.client_id %}
+  {% include "teile/feld.html" with feld=formular.client_secret %}
+  {% include "teile/feld.html" with feld=formular.gruppe %}
+  {% if not formular.gruppen_frei %}
+    <p class="feld__hilfe gruppe-hinweis">
+      {% if einstellungen.oidc_gruppen_verfuegbar is None %}
+        Das geht erst, wenn du unten dein Konto verbunden hast. Dann sieht Schulwissen, ob die Nextcloud Gruppen mitschickt.
+      {% else %}
+        Die Nextcloud schickt bisher keine Gruppen mit. Schalte beim Client in der Nextcloud die Gruppen ein (groups) und verbinde dein Konto danach noch einmal.
+      {% endif %}
+    </p>
+  {% endif %}
+  <button class="knopf" type="submit">Speichern</button>
+</form>
+
+<div class="karte">
+  <h2>Testen</h2>
+  {% if verbunden %}
+    <p class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Dein Konto ist mit der Nextcloud verbunden</p>
+    {% if einstellungen.oidc_gruppen_verfuegbar %}<p>Die Nextcloud schickt Gruppen mit. Du kannst oben eine Gruppe festlegen.</p>{% endif %}
+  {% endif %}
+  {% if eingerichtet %}
+    <p>Du wirst zur Nextcloud geschickt und meldest dich dort an. Danach landest du auf „Mein Konto“ – komm dann einfach hierher zurück.</p>
+    <form method="post" action="{% url 'kern:oidc_verbinden' %}">{% csrf_token %}
+      <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>Mein Konto mit Nextcloud verbinden und testen</button>
+    </form>
+  {% else %}
+    <p class="leise">Trag zuerst Adresse, Client-ID und Geheimnis ein und speichere. Dann kannst du hier „Mein Konto mit Nextcloud verbinden und testen“.</p>
+  {% endif %}
+</div>
+{% endblock %}

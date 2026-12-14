@@ -45,6 +45,11 @@ def _umgebung(feld: str) -> str:
     return (getattr(settings, _UMGEBUNG[feld], "") or "").strip()
 
 
+def plattform_wert(feld: str) -> str:
+    """Von der Plattform gesetzter Wert eines Einstellungsfeldes (leer, wenn keiner)."""
+    return _umgebung(feld)
+
+
 def von_plattform() -> set[str]:
     """Felder, die per Umgebung gesetzt sind (in der Verwaltung gesperrt)."""
     felder = {f for f in _UMGEBUNG if _umgebung(f)}

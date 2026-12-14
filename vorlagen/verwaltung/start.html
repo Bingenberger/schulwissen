@@ -1,0 +1,39 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Übersicht{% endblock %}
+
+{% block verwaltung_inhalt %}
+{% if offen %}
+  <h1>Fast geschafft! 🎉</h1>
+  <p class="leise">{% if offen|length == 1 %}Noch ein Schritt{% else %}Noch {{ offen|length }} Schritte{% endif %}, dann kann das ganze Kollegium loslegen.</p>
+{% endif %}
+
+<details class="checkliste"{% if offen %} open{% endif %}>
+  <summary>
+    {% if offen %}<span class="unsichtbar">Einrichtung</span>{% else %}<svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg> Alles eingerichtet <span class="checkliste__auf">Schritte ansehen</span>{% endif %}
+  </summary>
+  <ol class="checkliste__schritte">
+    {% for s in schritte %}
+      <li class="schritt{% if s.offen %} schritt--offen{% endif %}">
+        <span class="schritt__nummer {% if s.erledigt %}schritt__nummer--fertig{% elif s.uebersprungen %}schritt__nummer--weg{% endif %}" aria-hidden="true">{% if s.erledigt %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+        <div class="schritt__text">
+          <b>{{ s.titel }}</b>
+          <span class="unsichtbar">{% if s.erledigt %}(erledigt){% elif s.uebersprungen %}(übersprungen){% else %}(noch offen){% endif %}</span>
+          <small>{% if s.uebersprungen %}übersprungen – du kannst das jederzeit nachholen.{% else %}{{ s.text }}{% endif %}</small>
+          {% if not s.erledigt %}
+            <div class="knopfreihe schritt__knoepfe">
+              <a class="knopf-zweit" href="{% url s.url_name %}">{{ s.knopf }}</a>
+              {% if not s.uebersprungen %}
+                <form method="post" action="{% url 'verwaltung:ueberspringen' s.schluessel %}">{% csrf_token %}
+                  <button class="knopf-leise" type="submit">Überspringen</button>
+                </form>
+              {% endif %}
+            </div>
+          {% else %}
+            <a class="schritt__aendern" href="{% url s.url_name %}">Ändern<span class="unsichtbar">: {{ s.titel }}</span></a>
+          {% endif %}
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+</details>
+{% endblock %}

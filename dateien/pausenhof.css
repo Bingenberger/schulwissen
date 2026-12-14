@@ -728,3 +728,108 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .vorschlaege__punkt:hover, .vorschlaege__punkt:focus-visible { background: var(--grund); }
 .vorschlaege__punkt small { display: block; color: var(--leise); font-size: .8rem; }
 .vorschlaege__alle { color: var(--koralle-text); font-weight: 700; }
+
+/* --- Verwaltung ----------------------------------------------------------- */
+
+.verwaltung { max-width: 46rem; }
+.verwaltung-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: 0 0 1.25rem;
+}
+.verwaltung-nav a {
+  padding: .35rem .9rem;
+  border-radius: var(--pille);
+  background: var(--weiss);
+  border: 2px solid var(--sand);
+  color: var(--text);
+  font-weight: 700;
+  font-size: .9rem;
+  text-decoration: none;
+}
+.verwaltung-nav a[aria-current="page"] { background: var(--pfirsich); border-color: var(--pfirsich-kante); }
+
+/* Checkliste „Einrichtung“ wie im Entwurf: nummerierte Karten mit Häkchen. */
+.checkliste { margin-bottom: 1.5rem; }
+.checkliste > summary { cursor: pointer; font-weight: 800; font-size: 1.1rem; padding: .4rem 0; }
+.checkliste[open] > summary { list-style: none; padding: 0; }
+.checkliste[open] > summary::-webkit-details-marker { display: none; }
+.checkliste:not([open]) > summary {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .75rem 1rem; border-radius: var(--radius);
+  background: var(--mint); color: var(--gruen-text); box-shadow: 0 4px 0 var(--mint-kante);
+}
+.checkliste__auf { margin-left: auto; font-size: .9rem; font-weight: 600; text-decoration: underline; }
+.checkliste__schritte { list-style: none; margin: .5rem 0 0; padding: 0; }
+.schritt {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  background: var(--weiss);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 0 var(--sand);
+  padding: .9rem 1rem;
+  margin-bottom: .75rem;
+}
+.schritt__nummer {
+  flex: none;
+  width: 2rem; height: 2rem;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-weight: 800;
+  background: var(--pfirsich);
+  color: var(--koralle-text);
+}
+.schritt__nummer--fertig { background: var(--mint); color: var(--gruen-text); }
+.schritt__nummer--weg { background: var(--grund); color: var(--leise); }
+.schritt__text { flex: 1; min-width: 0; }
+.schritt__text b { display: block; }
+.schritt__text small { display: block; color: var(--leise); }
+.schritt__knoepfe { margin-top: .6rem; }
+.schritt__knoepfe form { margin: 0; }
+.schritt__aendern { font-size: .9rem; font-weight: 600; }
+.knopf-leise {
+  border: 0; background: none; padding: .5rem .4rem;
+  color: var(--leise); font: inherit; font-weight: 600;
+  text-decoration: underline; cursor: pointer;
+}
+
+.verwaltung-formular .feld input:disabled { background: var(--grund); color: var(--leise); cursor: not-allowed; }
+.logo-vorschau img { max-height: 4rem; border-radius: 8px; }
+.gruppe-hinweis { margin: -.6rem 0 1rem; }
+
+.anleitung { margin: .5rem 0 0; padding-left: 1.4rem; }
+.anleitung li { margin-bottom: .6rem; }
+.anleitung-karte > summary { margin: 0; }
+
+.kopierfeld { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.kopierfeld input {
+  flex: 1 1 16rem; min-width: 0; min-height: 2.75rem;
+  padding: .5rem .9rem;
+  border: 2px solid var(--rand); border-radius: 12px;
+  background: var(--grund); color: var(--text);
+  font: inherit; font-family: ui-monospace, monospace; font-size: .9rem;
+}
+
+/* Ordner: Liste der durchsuchbaren Ordner und Baum zum Auswählen */
+.ordnerliste__punkt { margin-bottom: .75rem; }
+.ordnerliste__kopf { display: flex; gap: .6rem; align-items: flex-start; }
+.ordnerliste__kopf b, .ordnerliste__kopf small { display: block; }
+.ordnerliste__kopf small { word-break: break-word; }
+.ordnerliste__stand { margin: .4rem 0 .6rem; font-size: .9rem; }
+.ordnerliste__punkt .knopfreihe form { margin: 0; }
+.ordnerliste__entfernen { margin-top: 0; }
+.ordnerliste__entfernen > summary { cursor: pointer; padding: .5rem 0; }
+
+.ordnerbaum__liste { list-style: none; margin: 0; padding: 0; }
+.ordnerbaum__liste .ordnerbaum__liste { padding-left: 1.25rem; border-left: 2px solid var(--sand); margin-left: .5rem; }
+/* Ordner links, „Auswählen“ rechts in der ersten Zeile – auch wenn der Ordner aufgeklappt ist. */
+.ordnerbaum__liste > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .75rem; padding: .15rem 0; }
+.ordnerbaum__ordner { min-width: 0; }
+.ordnerbaum__wahl { padding-top: .3rem; }
+.ordnerbaum__ordner > summary { cursor: pointer; padding: .3rem 0; overflow-wrap: anywhere; }
+.ordnerbaum__ordner > summary .symbol { margin-right: .35rem; }
+.ordnerbaum__kinder { font-size: .9rem; }
+.ordnerbaum__wahl { font-weight: 700; font-size: .9rem; }
+.ordnerbaum__weg { font-size: .9rem; }
