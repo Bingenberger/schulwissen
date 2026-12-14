@@ -45,6 +45,10 @@ FAELLIG_NACH = timedelta(minutes=15)
 
 NUR_NAME = "Dieses Dateiformat ist nur über den Dateinamen durchsuchbar."
 KEIN_TEXT = "Die Datei enthält keinen lesbaren Text."
+ABGEBROCHEN = (
+    "Das Auslesen dieser Datei ist abgebrochen. Sie ist nur über den Dateinamen durchsuchbar, "
+    "bis sie sich in der Nextcloud ändert."
+)
 ZU_GROSS_ORDNER = "Der Ordner ist zu groß zum Durchsuchen. Wähl bitte einen kleineren Ordner."
 
 
@@ -202,6 +206,12 @@ def datei_lesen(datei: NextcloudDatei) -> str:
     if not extraktion.ist_lesbar(datei.name):
         fehler, ergebnis = NUR_NAME, "ohne Text"
     else:
+        # Vorab vermerken: Bricht das Auslesen hart ab (Speichergrenze, SIGKILL), greift kein
+        # except mehr. Ohne Vermerk stünde die Datei beim nächsten Lauf wieder vorn und
+        # blockierte jede Datei dahinter. Neu gelesen wird sie bei neuem ETag.
+        NextcloudDatei.objects.filter(pk=datei.pk, etag=datei.etag).update(
+            fehler=ABGEBROCHEN, geprueft_am=timezone.now()
+        )
         try:
             with TemporaryDirectory(prefix="schulwissen-nextcloud-") as verzeichnis:
                 ziel = Path(verzeichnis) / "datei"
@@ -220,7 +230,7 @@ def datei_lesen(datei: NextcloudDatei) -> str:
             elif f.voruebergehend:
                 # Nicht erreichbar, Passwort falsch, überlastet: später neu versuchen.
                 NextcloudDatei.objects.filter(pk=datei.pk, etag=datei.etag).update(
-                    fehler=client.fehler_in_worten(f)[:500]
+                    fehler=client.fehler_in_worten(f)[:500], geprueft_am=None
                 )
                 return "vorübergehend"
             else:

@@ -17,6 +17,7 @@ from django.utils import timezone
 from nextcloud import client, indexierung
 from nextcloud.indexierung import lauf
 from nextcloud.models import NextcloudDatei, Suchordner
+from seiten import extraktion
 
 
 def _kollegium(dav) -> None:
@@ -408,6 +409,44 @@ def test_dateifehler_blockiert_die_reihe_nicht(db, nc_zugang, fake_dav, suchordn
     konzept = NextcloudDatei.objects.get(pfad="Kollegium/Konzept.txt")
     assert "unerwartet" in konzept.fehler and konzept.geprueft_am is not None
     assert NextcloudDatei.objects.filter(geprueft_am__isnull=True).count() == 0
+
+
+class _Abgeschossen(BaseException):
+    """Wie ein harter Abbruch (Speichergrenze, SIGKILL): kein except greift mehr."""
+
+
+def test_harter_abbruch_beim_auslesen_blockiert_die_reihe_nicht(
+    db, nc_zugang, fake_dav, suchordner, monkeypatch
+):
+    # Abnahme Schulplattform: Eine Datei, deren Auslesen den Prozess abschießt, stand
+    # sonst bei jedem Lauf wieder vorn, und keine Datei dahinter kam je dran.
+    _kollegium(fake_dav)
+    echt = extraktion.text_holen
+
+    def stirbt_an_konzept(pfad, name=""):
+        if name == "Konzept.txt":
+            raise _Abgeschossen
+        return echt(pfad, name)
+
+    monkeypatch.setattr(extraktion, "text_holen", stirbt_an_konzept)
+    with pytest.raises(_Abgeschossen):
+        while True:  # so lange, bis Konzept.txt drankommt
+            lauf(dateibudget=1)
+    konzept = NextcloudDatei.objects.get(pfad="Kollegium/Konzept.txt")
+    assert konzept.geprueft_am is not None and konzept.fehler == indexierung.ABGEBROCHEN
+
+    lauf()  # die übrigen Dateien kommen dran, Konzept.txt nicht noch einmal
+    assert NextcloudDatei.objects.filter(geprueft_am__isnull=True).count() == 0
+    konferenz = NextcloudDatei.objects.get(pfad="Kollegium/Protokolle/Konferenz.md")
+    assert "Lesezeit" in konferenz.suchtext
+
+    # Ändert sich die Datei in der Nextcloud (neues ETag), wird sie neu gelesen.
+    monkeypatch.setattr(extraktion, "text_holen", echt)
+    fake_dav.datei("Kollegium/Konzept.txt", "Unser neues Hausaufgabenkonzept", "e1b")
+    _faellig(suchordner)
+    lauf()
+    konzept.refresh_from_db()
+    assert "Hausaufgabenkonzept" in konzept.suchtext and konzept.fehler == ""
 
 
 def test_falsches_passwort_im_ordnerlauf_laesst_dateien_offen(
