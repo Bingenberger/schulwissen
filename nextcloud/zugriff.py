@@ -12,7 +12,9 @@ def pfad_im_ordner(ordner, pfad: str, *, ist_ordner: bool = False) -> str:
 
     Erlaubt ist nur, was im Suchordner liegt (Vergleich nach Pfadteilen). Ist
     ``unterordner`` aus, sind nur der Ordner selbst und seine Dateien erlaubt.
-    ``ist_ordner`` gilt für Pfade, die aufgelistet werden sollen.
+    ``ist_ordner=True`` markiert einen Pfad, dessen Inhalt aufgelistet werden soll:
+    ohne Unterordner darf dann nur der Suchordner selbst gelistet werden, während
+    eine Datei direkt darin (``ist_ordner=False``) erlaubt ist.
     """
     pfad = pfad or ""
     if (

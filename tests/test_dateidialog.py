@@ -114,10 +114,108 @@ def test_dialog_ohne_ordner_freundlicher_hinweis(client_kollegin, seite):
 def test_dialog_nextcloud_nicht_erreichbar(
     client_kollegin, seite, nc_zugang, suchordner, fake_dav
 ):
+    from nextcloud.client import NICHT_ERREICHBAR
+
+    fake_dav.datei("Kollegium/Plan.pdf", "x", "e1")
     fake_dav.nicht_erreichbar = True
     antwort = dialog(client_kollegin, seite, suchordner.pk)
     assert antwort.status_code == 200
-    assert "erreichen" in antwort.text.lower() or "nextcloud" in antwort.text.lower()
+    assert 'role="alert"' in antwort.text
+    assert NICHT_ERREICHBAR in antwort.text
+    assert "Plan.pdf" not in antwort.text and "Anhängen" not in antwort.text
+
+
+def test_dialog_und_verknuepfen_ohne_bearbeitungsrecht(
+    client_kollegin, seite, nc_zugang, suchordner, dateien, monkeypatch
+):
+    for modul in ("nextcloud.views", "seiten.views", "seiten.anhaenge"):
+        monkeypatch.setattr(f"{modul}.darf_bearbeiten", lambda *a, **k: False)
+    assert dialog(client_kollegin, seite, suchordner.pk).status_code == 403
+    antwort = client_kollegin.post(
+        reverse("seiten:anhang_verknuepfen", args=[seite.pk]),
+        {"ordner_id": suchordner.pk, "pfad": "Kollegium/Plan.pdf"},
+    )
+    assert antwort.status_code == 403
+    assert not Anhang.objects.exists()
+
+
+def test_unbekannter_ordner_404(client_kollegin, seite, nc_zugang, suchordner, dateien):
+    assert dialog(client_kollegin, seite, 9999).status_code == 404
+    antwort = client_kollegin.post(
+        reverse("seiten:anhang_verknuepfen", args=[seite.pk]),
+        {"ordner_id": 9999, "pfad": "Kollegium/Plan.pdf"},
+    )
+    assert antwort.status_code == 404
+
+
+def test_pfad_aus_anderem_ordner_abgelehnt(client_kollegin, seite, nc_zugang, suchordner, dateien):
+    from nextcloud.models import Suchordner
+
+    Suchordner.objects.create(name="Konzepte", pfad="Konzepte")
+    antwort = client_kollegin.post(
+        reverse("seiten:anhang_verknuepfen", args=[seite.pk]),
+        {"ordner_id": suchordner.pk, "pfad": "Konzepte/Medien.docx"},
+    )
+    assert antwort.status_code == 403
+    assert not Anhang.objects.exists()
+
+
+SCHLECHT = [
+    "Kollegium/%2e%2e/Personal/Gehalt.pdf",
+    "Kollegium/%2E%2E",
+    "Kollegium/./../Personal/Gehalt.pdf",
+    "//Personal/Gehalt.pdf",
+    "Kollegium2/Geheim.pdf",
+    "Kollegium2",
+    "Kollegium\\..\\Personal",
+]
+
+
+@pytest.mark.parametrize("pfad", SCHLECHT)
+def test_traversal_ueber_endpunkte(client_kollegin, seite, nc_zugang, suchordner, dateien, pfad):
+    from urllib.parse import unquote
+
+    url = reverse("nextcloud:dialog", args=[suchordner.pk])
+    # roh in die Abfrage, damit %2e%2e unverändert beim Server ankommt
+    antwort = client_kollegin.get(f"{url}?seite={seite.pk}&pfad={pfad}")
+    assert antwort.status_code == 403
+    antwort = client_kollegin.post(
+        reverse("seiten:anhang_verknuepfen", args=[seite.pk]),
+        {"ordner_id": suchordner.pk, "pfad": unquote(pfad)},
+    )
+    assert antwort.status_code == 403
+    assert not Anhang.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "pfad", ["Kollegium/Plan.pdf/", "Kollegium/./Plan.pdf", "Kollegium//Plan.pdf"]
+)
+def test_harmlose_schreibweisen_werden_normalisiert(
+    client_kollegin, seite, nc_zugang, suchordner, dateien, pfad
+):
+    antwort = client_kollegin.post(
+        reverse("seiten:anhang_verknuepfen", args=[seite.pk]),
+        {"ordner_id": suchordner.pk, "pfad": pfad},
+    )
+    assert antwort.status_code == 302 or antwort.status_code == 200
+    assert Anhang.objects.get().nextcloud_pfad == "Kollegium/Plan.pdf"
+
+
+def test_ohne_unterordner_kein_hineinlisten_und_kein_verknuepfen(
+    client_kollegin, seite, nc_zugang, suchordner, dateien
+):
+    suchordner.unterordner = False
+    suchordner.save()
+    url = reverse("nextcloud:dialog", args=[suchordner.pk])
+    antwort = client_kollegin.get(f"{url}?seite={seite.pk}&pfad=Kollegium/Konzepte/")
+    assert antwort.status_code == 403
+    assert "Medien.docx" not in antwort.text
+    antwort = client_kollegin.post(
+        reverse("seiten:anhang_verknuepfen", args=[seite.pk]),
+        {"ordner_id": suchordner.pk, "pfad": "Kollegium/Konzepte/Medien.docx"},
+    )
+    assert antwort.status_code == 403
+    assert not Anhang.objects.exists()
 
 
 def test_dialog_braucht_anmeldung_und_bearbeitungsrecht(

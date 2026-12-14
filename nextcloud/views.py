@@ -40,7 +40,7 @@ def dateidialog(request, ordner_id: int, pfad: str = ""):
         return render(request, "nextcloud/dateidialog.html", kontext)
 
     ordner = get_object_or_404(Suchordner, pk=ordner_id)
-    pfad = pfad or request.GET.get("pfad") or ordner.pfad
+    pfad = pfad or request.GET.get("pfad") or ordner.pfad.strip("/")
     pfad = pfad_im_ordner(ordner, pfad, ist_ordner=True)
     kontext.update(ordner=ordner, pfad=pfad)
     if pfad != ordner.pfad:
