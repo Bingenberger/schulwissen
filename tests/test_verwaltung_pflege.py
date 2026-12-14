@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import io
 import os
 import re
 
@@ -166,8 +167,8 @@ def test_letzte_betreuung_bleibt(client_betreuung, betreuung, kollegin):
 def test_letzte_betreuung_nicht_deaktivieren(betreuung, kollegin):
     from django.test import Client
 
-    # Ein Superuser ohne Betreuungsrolle kommt in die Verwaltung – darf aber
-    # die letzte Betreuung weder deaktivieren noch zurückstufen.
+    # Ein Superuser ohne Betreuungsrolle hat dieselben Rechte wie die Betreuung und
+    # zählt deshalb mit: Die andere Betreuung darf er deaktivieren …
     chef = Nutzer.objects.create_superuser("chef@example.org", ist_betreuung=False)
     c = Client()
     c.force_login(chef)
@@ -175,11 +176,16 @@ def test_letzte_betreuung_nicht_deaktivieren(betreuung, kollegin):
         reverse("verwaltung:person_aktiv", args=[betreuung.pk]), {"aktiv": "0"}, follow=True
     )
     betreuung.refresh_from_db()
-    assert betreuung.is_active is True
+    assert betreuung.is_active is False
+    assert "Bernd Betreuer kann sich nicht mehr anmelden." in _meldungen(antwort)
+
+    # … sich selbst danach aber nicht zurückstufen, auch nicht mit einem gebauten Formular.
+    antwort = c.post(
+        reverse("verwaltung:person_rolle", args=[chef.pk]), {"betreuung": "0"}, follow=True
+    )
+    chef.refresh_from_db()
+    assert chef.is_superuser is True
     assert T_BETREUUNG in _meldungen(antwort)
-    c.post(reverse("verwaltung:person_rolle", args=[betreuung.pk]), {"betreuung": "0"})
-    betreuung.refresh_from_db()
-    assert betreuung.ist_betreuung is True
 
     # Andere Personen lassen sich deaktivieren und wieder aktivieren.
     antwort = c.post(
@@ -191,6 +197,46 @@ def test_letzte_betreuung_nicht_deaktivieren(betreuung, kollegin):
     c.post(reverse("verwaltung:person_aktiv", args=[kollegin.pk]), {"aktiv": "1"})
     kollegin.refresh_from_db()
     assert kollegin.is_active is True
+
+
+def test_admin_konto_zum_kollegium(client_betreuung, betreuung):
+    from django.core.management import call_command
+
+    from kern import rechte
+
+    call_command("admin_anlegen", "chef@example.org", "--name", "Chef Admin", stdout=io.StringIO())
+    chef = Nutzer.objects.get(email="chef@example.org")
+    liste = _text(client_betreuung.get(reverse("verwaltung:personen")))
+    assert "Zum Kollegium" in _zeile(liste, "Chef Admin")
+    antwort = client_betreuung.post(
+        reverse("verwaltung:person_rolle", args=[chef.pk]), {"betreuung": "0"}, follow=True
+    )
+    assert "Chef Admin gehört jetzt zum Kollegium." in _meldungen(antwort)
+    chef.refresh_from_db()
+    assert (chef.ist_betreuung, chef.is_superuser, chef.is_staff) == (False, False, False)
+    assert rechte.ist_betreuung(chef) is False
+
+
+def test_admin_konto_ohne_rolle_wird_angezeigt_und_gezaehlt(kollegin):
+    from django.core.management import call_command
+    from django.test import Client
+
+    call_command("admin_anlegen", "chef@example.org", "--name", "Chef Admin", stdout=io.StringIO())
+    chef = Nutzer.objects.get(email="chef@example.org")
+    chef.ist_betreuung = False
+    chef.save()
+    c = Client()
+    c.force_login(chef)
+    # Die Liste zeigt die Rechte, die das Konto wirklich hat.
+    zeile = _zeile(_text(c.get(reverse("verwaltung:personen"))), "Chef Admin")
+    assert "Zum Kollegium" in zeile
+    # Er ist die einzige Betreuung: Zurückstufen geht nicht.
+    antwort = c.post(
+        reverse("verwaltung:person_rolle", args=[chef.pk]), {"betreuung": "0"}, follow=True
+    )
+    assert T_BETREUUNG in _meldungen(antwort)
+    chef.refresh_from_db()
+    assert chef.is_superuser is True
 
 
 def test_lokales_konto_mit_startpasswort(client_betreuung, client, mailoutbox):

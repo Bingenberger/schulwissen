@@ -10,7 +10,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, OuterRef, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -256,7 +256,13 @@ T_LETZTE_BETREUUNG = "Es muss mindestens eine Person die Betreuung übernehmen."
 @require_GET
 def personen(request):
     verbunden = OIDCIdentitaet.objects.filter(nutzer=OuterRef("pk"))
-    liste = Nutzer.objects.annotate(nextcloud=Exists(verbunden)).order_by(
+    liste = Nutzer.objects.annotate(
+        nextcloud=Exists(verbunden),
+        # wie rechte.ist_betreuung: Rolle oder Superuser
+        betreuend=ExpressionWrapper(
+            Q(ist_betreuung=True) | Q(is_superuser=True), output_field=BooleanField()
+        ),
+    ).order_by(
         "-is_active", "anzeigename", "email"
     )
     return render(
@@ -284,10 +290,24 @@ def person_neu(request):
     return render(request, "verwaltung/person_neu.html", {"formular": formular})
 
 
-def _ist_letzte_betreuung(person: Nutzer) -> bool:
-    """Ist ``person`` die einzige aktive Betreuung? Sperrt die Zeilen bis zum Transaktionsende."""
-    aktive = Nutzer.objects.select_for_update().filter(ist_betreuung=True, is_active=True)
-    return list(aktive.values_list("pk", flat=True)) == [person.pk]
+def _betreuung_sperren(pk: int) -> tuple[Nutzer, bool]:
+    """Sperrt ``pk`` und alle aktiven Betreuungen in einem Zug, nach pk geordnet.
+
+    Gibt die Person zurück und ob sie die einzige aktive Betreuung ist. Betreuung
+    heißt hier dasselbe wie in ``rechte.ist_betreuung`` (Rolle oder Superuser). Die
+    feste Reihenfolge verhindert Verklemmungen, wenn sich zwei gleichzeitig
+    zurückstufen.
+    """
+    zeilen = list(
+        Nutzer.objects.select_for_update()
+        .filter(Q(pk=pk) | Q(is_active=True) & (Q(ist_betreuung=True) | Q(is_superuser=True)))
+        .order_by("pk")
+    )
+    person = next((n for n in zeilen if n.pk == pk), None)
+    if person is None:
+        raise Http404
+    aktive = [n.pk for n in zeilen if rechte.ist_betreuung(n)]
+    return person, aktive == [pk]
 
 
 @nur_betreuung
@@ -295,17 +315,22 @@ def _ist_letzte_betreuung(person: Nutzer) -> bool:
 def person_rolle(request, pk):
     betreuung = request.POST.get("betreuung") == "1"
     with transaction.atomic():
-        person = get_object_or_404(Nutzer.objects.select_for_update(), pk=pk)
-        if not betreuung and person.ist_betreuung and _ist_letzte_betreuung(person):
+        person, letzte = _betreuung_sperren(pk)
+        if not betreuung and letzte:
             messages.error(request, T_LETZTE_BETREUUNG)
             return redirect("verwaltung:personen")
         person.ist_betreuung = betreuung
-        person.save(update_fields=["ist_betreuung"])
+        felder = ["ist_betreuung"]
+        if not betreuung:
+            # Ein Konto aus ``admin_anlegen`` ist auch Superuser: das mit abnehmen.
+            person.is_superuser = person.is_staff = False
+            felder += ["is_superuser", "is_staff"]
+        person.save(update_fields=felder)
     if betreuung:
         messages.success(request, f"{person} übernimmt jetzt die Betreuung.")
     else:
         messages.success(request, f"{person} gehört jetzt zum Kollegium.")
-        if person.pk == request.user.pk and not request.user.is_superuser:
+        if person.pk == request.user.pk:
             return redirect("kern:startseite")  # die Verwaltung ist jetzt zu
     return redirect("verwaltung:personen")
 
@@ -315,12 +340,12 @@ def person_rolle(request, pk):
 def person_aktiv(request, pk):
     aktiv = request.POST.get("aktiv") == "1"
     with transaction.atomic():
-        person = get_object_or_404(Nutzer.objects.select_for_update(), pk=pk)
+        person, letzte = _betreuung_sperren(pk)
         if not aktiv:
             if person.pk == request.user.pk:
                 messages.error(request, "Dich selbst kannst du hier nicht deaktivieren.")
                 return redirect("verwaltung:personen")
-            if person.ist_betreuung and person.is_active and _ist_letzte_betreuung(person):
+            if letzte:
                 messages.error(request, T_LETZTE_BETREUUNG)
                 return redirect("verwaltung:personen")
         person.is_active = aktiv
