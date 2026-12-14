@@ -8,5 +8,3 @@ medien/
 statisch/
 node_modules/
 frontend/node_modules/
-# Die Arbeitsmappe und die Kompetenzdatei gehoeren ins Abbild: seed_demo und
-# die Import-Kommandos finden sie dann ohne zusaetzliches Einhaengen.

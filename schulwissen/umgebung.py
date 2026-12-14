@@ -31,7 +31,7 @@ def text(name: str, standard: object = _FEHLT) -> str:
         return wert
     if standard is _FEHLT:
         raise EinstellungFehlt(
-            f"Die Umgebungsvariable {name} fehlt. Siehe .env.example und DEPLOYMENT.md."
+            f"Die Umgebungsvariable {name} fehlt. Siehe .env.example und README.md."
         )
     return str(standard)
 

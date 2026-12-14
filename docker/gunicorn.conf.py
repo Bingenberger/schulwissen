@@ -17,6 +17,8 @@ workers = int(os.environ.get("SW_WORKER", "2"))
 timeout = 120
 worker_tmp_dir = "/tmp"
 errorlog = "-"
+# Der Container ist schreibgeschützt; den Steuer-Socket in $HOME braucht niemand.
+control_socket_disable = True
 
 _hintergrund = None
 

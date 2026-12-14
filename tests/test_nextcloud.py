@@ -372,6 +372,16 @@ def test_gunicorn_konfig_startet_und_beendet_hintergrund(monkeypatch):
     assert prozess.beendet
 
 
+def test_gunicorn_ohne_steuersocket_im_schreibgeschuetzten_container():
+    # Abnahme: Gunicorn 26 legt sonst $HOME/.gunicorn/gunicorn.ctl an; der App-Container
+    # ist read_only, das ergab bei jedem Start „Control server error: Read-only file system“.
+    from gunicorn.config import Config
+
+    konf = _gunicorn_konfig()
+    assert konf.control_socket_disable is True
+    assert "control_socket_disable" in Config().settings
+
+
 
 @pytest.mark.parametrize("status", [503, 401, 429])
 def test_voruebergehender_fehler_beim_abruf_bleibt_offen(

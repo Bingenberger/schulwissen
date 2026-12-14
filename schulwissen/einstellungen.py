@@ -148,7 +148,7 @@ else:
 
 DEFAULT_FROM_EMAIL = umgebung.text("SW_ABSENDER", "schulwissen@localhost")
 
-# --- Nextcloud (SPEC.md §10, Stufe 1) --------------------------------------
+# --- Nextcloud -------------------------------------------------------------
 
 # Ein technisches Konto mit App-Passwort darf die Ordner lesen, damit sich
 # Dateien im Browser durchklicken lassen. Ohne diese Werte bleibt die

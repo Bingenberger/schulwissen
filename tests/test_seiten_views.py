@@ -191,6 +191,17 @@ def test_geloeschte_seite_zeigt_hinweis_410(client_kollegin, client_betreuung, k
     assert client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])).status_code == 200
 
 
+def test_papierkorb_hinweis_wird_nicht_zwischengespeichert(client_kollegin, kollegin):
+    # Abnahme: 410 dürfen Browser ohne Cache-Control zwischenspeichern. Nach dem
+    # Wiederherstellen sah man dann weiter „Diese Seite liegt im Papierkorb“.
+    seite = anlegen(kollegin, "Alte Seite", "<p>x</p>")
+    in_papierkorb(seite, kollegin)
+    antwort = client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk]))
+    assert antwort.status_code == 410
+    kopf = antwort.headers.get("Cache-Control", "")
+    assert "no-store" in kopf and "no-cache" in kopf
+
+
 def test_geloeschte_seite_bearbeiten_per_post_abgelehnt(client_kollegin, kollegin):
     seite = anlegen(kollegin, "A", "<p>1</p>")
     in_papierkorb(seite, kollegin)

@@ -11,6 +11,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
@@ -40,7 +41,11 @@ def _seite(request, pk) -> Seite:
 
 
 def _papierkorb_hinweis(request, seite):
-    return render(request, "seiten/papierkorb_hinweis.html", {"seite": seite}, status=410)
+    antwort = render(request, "seiten/papierkorb_hinweis.html", {"seite": seite}, status=410)
+    # 410 dürfen Browser von sich aus zwischenspeichern – nach dem Wiederherstellen
+    # stünde dann weiter der Hinweis da.
+    add_never_cache_headers(antwort)
+    return antwort
 
 
 def _brotkrumen(bereich) -> list[Bereich]:

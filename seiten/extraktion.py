@@ -1,4 +1,4 @@
-"""Text aus Anhängen holen, damit die Suche ihn findet (SPEC.md §9).
+"""Text aus Anhängen holen, damit die Suche ihn findet.
 
 Unterstützt PDF, DOCX, ODT und einfachen Text. Was sich nicht lesen lässt,
 bleibt ohne Text – die Datei ist dann über Dateiname und Beschreibung
@@ -88,8 +88,8 @@ def _aus_pdf(pfad: Path) -> str:
 
     text = " ".join(seiten)
     if not text.strip():
-        # Eingescannte PDFs enthalten nur Bilder. Texterkennung ist in Phase 1
-        # bis 4 nicht vorgesehen (SPEC.md §9 nennt sie nicht).
+        # Eingescannte PDFs enthalten nur Bilder. Texterkennung ist nicht
+        # vorgesehen.
         raise NichtLesbar(
             "Das PDF enthält keinen Text – vermutlich ein Scan. "
             "Bitte im Feld „Beschreibung“ angeben, worum es geht."

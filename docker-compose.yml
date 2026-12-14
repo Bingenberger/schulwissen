@@ -1,4 +1,5 @@
-# Schulwissen-Plattform – Betrieb mit Docker Compose.
+# Schulwissen – Betrieb mit Docker Compose (standalone, ohne Schulplattform).
+# Die Schulplattform nutzt diese Datei unverändert plus eine eigene Override-Datei.
 #
 #   cp .env.example .env      # SW_SECRET_KEY und POSTGRES_PASSWORD setzen
 #   docker compose build
@@ -6,8 +7,10 @@
 #   docker compose up -d
 #   docker compose exec app python manage.py admin_anlegen deine@adresse.de
 #
-# Die App lauscht nur auf 127.0.0.1 – davor gehört nginx mit HTTPS
-# (Beispiel: deploy/nginx-schulwissen.conf). Details: DEPLOYMENT.md.
+# Die App lauscht nur auf 127.0.0.1 – davor gehört ein Proxy mit HTTPS
+# (Beispiel: deploy/nginx-schulwissen.conf). Details: README.md.
+# Die Hintergrundarbeit (Nextcloud-Ordner durchsuchen) läuft im App-Container
+# mit; ein eigener Dienst oder Host-Timer ist nicht nötig (SW_HINTERGRUND).
 
 services:
   db:
@@ -52,9 +55,8 @@ services:
       db:
         condition: service_healthy
     ports:
-      # Nur auf 127.0.0.1 – nach draußen geht es über nginx (DEPLOYMENT.md).
-      # SW_PORT ändern, wenn auf dem Server schon etwas auf diesem Port läuft:
-      # die Fahrradprüfungs-App belegt zum Beispiel 8000.
+      # Nur auf 127.0.0.1 – nach draußen geht es über den Proxy (README.md).
+      # SW_PORT ändern, wenn auf dem Server schon etwas auf diesem Port läuft.
       - "127.0.0.1:${SW_PORT:-8001}:8000"
 
 volumes:
