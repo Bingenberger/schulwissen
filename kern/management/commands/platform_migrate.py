@@ -7,7 +7,7 @@ from django.db import connection
 ALTE_APPS = ("eintragstypen", "fachdaten", "deutsch")
 ALT_MELDUNG = (
     "Diese Datenbank stammt aus der alten Schulwissen-Version. "
-    "Bitte eine leere Datenbank verwenden (siehe README, Abschnitt Umstieg)."
+    "Nimm bitte eine leere Datenbank (siehe README, Abschnitt Umstieg)."
 )
 
 

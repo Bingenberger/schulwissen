@@ -45,7 +45,7 @@ def test_verbindung_nicht_erreichbar(db, nc_zugang, monkeypatch):
 
     monkeypatch.setattr(client, "_transport", httpx.MockTransport(weg))
     meldung = client.verbindung_pruefen()
-    assert meldung == "Die Nextcloud ist gerade nicht erreichbar. Später noch einmal versuchen."
+    assert meldung == "Die Nextcloud ist gerade nicht erreichbar. Versuch es später noch einmal."
 
 
 def test_verbindung_in_ordnung(db, nc_zugang, fake_dav):
@@ -433,7 +433,7 @@ def test_kaputte_adresse_gibt_alltagsmeldung(db, nc_zugang, fake_dav):
     e.nextcloud_url = "https://host:abc"
     e.save()
     assert client.verbindung_pruefen() == (
-        "Die Nextcloud ist gerade nicht erreichbar. Später noch einmal versuchen."
+        "Die Nextcloud ist gerade nicht erreichbar. Versuch es später noch einmal."
     )
 
 

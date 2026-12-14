@@ -114,7 +114,7 @@ def nextcloud(request):
 @require_POST
 def nextcloud_testen(request):
     if konfig.nextcloud() is None:
-        messages.error(request, "Bitte zuerst Adresse, Benutzername und App-Passwort eintragen.")
+        messages.error(request, "Trag bitte zuerst Adresse, Benutzername und App-Passwort ein.")
         return redirect("verwaltung:nextcloud")
     fehler = client.verbindung_pruefen()
     if fehler:

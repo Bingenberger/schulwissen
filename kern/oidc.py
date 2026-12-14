@@ -93,7 +93,7 @@ T_SCHON_VERBUNDEN = "Dein Konto ist schon mit einem anderen Nextcloud-Konto verb
 T_VERBUNDEN = "Dein Konto ist jetzt mit der Nextcloud verbunden."
 T_ALGORITHMUS = (
     "Die Nextcloud signiert die Anmeldung nicht mit RS256. "
-    "Bitte im OpenID-Connect-Client RS256 einstellen."
+    "Die Betreuung muss im OpenID-Connect-Client RS256 einstellen."
 )
 
 

@@ -41,7 +41,7 @@ def schritte(nutzer) -> list[Schritt]:
     if nc_fertig:
         nc_text = f"Verbunden als „{nc.nutzer}“"
     elif "nextcloud_passwort_geheim" in fehlt:
-        nc_text = "Bitte App-Passwort neu eintragen."
+        nc_text = "Trag das App-Passwort bitte neu ein."
     else:
         nc_text = "Das Konto, mit dem Schulwissen eure Ordner liest."
     anmeldung_fertig = bool(
@@ -50,7 +50,7 @@ def schritte(nutzer) -> list[Schritt]:
     if anmeldung_fertig:
         anmeldung_text = "Anmeldung mit dem Schulkonto funktioniert"
     elif "oidc_client_secret_geheim" in fehlt:
-        anmeldung_text = "Bitte Client-Geheimnis neu eintragen."
+        anmeldung_text = "Trag das Client-Geheimnis bitte neu ein."
     else:
         anmeldung_text = "Damit sich alle mit ihrem Nextcloud-Konto anmelden können."
 

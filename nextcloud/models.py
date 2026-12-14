@@ -32,7 +32,9 @@ class Suchordner(models.Model):
         self.pfad = (self.pfad or "").strip().strip("/")
         teile = self.pfad.split("/")
         if not self.pfad or "://" in self.pfad or any(t in ("", ".", "..") for t in teile):
-            raise ValidationError({"pfad": "Bitte einen Ordnerpfad ohne Adresse, „.“ oder „..“."})
+            raise ValidationError(
+                {"pfad": "Gib bitte einen Ordnerpfad ohne Adresse, „.“ oder „..“ an."}
+            )
         for anderer in type(self).objects.exclude(pk=self.pk):
             if (
                 self.pfad == anderer.pfad

@@ -45,7 +45,7 @@ FAELLIG_NACH = timedelta(minutes=15)
 
 NUR_NAME = "Dieses Dateiformat ist nur über den Dateinamen durchsuchbar."
 KEIN_TEXT = "Die Datei enthält keinen lesbaren Text."
-ZU_GROSS_ORDNER = "Der Ordner ist zu groß zum Durchsuchen. Bitte einen kleineren Ordner wählen."
+ZU_GROSS_ORDNER = "Der Ordner ist zu groß zum Durchsuchen. Wähl bitte einen kleineren Ordner."
 
 
 @dataclass

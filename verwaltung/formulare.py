@@ -16,7 +16,7 @@ from seiten.models import Bereich, Gremium, Vorlage
 
 GESPERRT = "von der Schulplattform gesetzt"
 LOGO_MAX = 1024 * 1024
-T_ADRESSE = "Bitte die ganze Adresse eintragen, zum Beispiel https://cloud.eure-schule.de"
+T_ADRESSE = "Trag bitte die ganze Adresse ein, zum Beispiel https://cloud.eure-schule.de"
 ADRESSFELD = {"placeholder": "https://cloud.eure-schule.de", "inputmode": "url"}
 OIDC_PFAD = "/index.php/apps/oidc/openid-configuration"
 
@@ -73,7 +73,7 @@ class _Gesperrt(forms.Form):
 class SchuleFormular(forms.Form):
     schulname = forms.CharField(
         label="Name eurer Schule", max_length=200,
-        error_messages={"required": "Bitte den Namen eurer Schule eintragen."},
+        error_messages={"required": "Trag bitte den Namen eurer Schule ein."},
     )
     logo = forms.FileField(
         label="Logo (freiwillig)", required=False,
@@ -89,12 +89,12 @@ class SchuleFormular(forms.Form):
         if not datei:
             return None
         if datei.size > LOGO_MAX:
-            raise forms.ValidationError("Das Bild ist zu groß. Bitte höchstens 1 MB.")
+            raise forms.ValidationError("Das Bild ist zu groß. Es darf höchstens 1 MB haben.")
         datei.seek(0)
         art = bildart(datei.read(16))
         datei.seek(0)
         if art is None:
-            raise forms.ValidationError("Bitte ein Bild als PNG, JPG oder WebP hochladen.")
+            raise forms.ValidationError("Lade bitte ein Bild als PNG, JPG oder WebP hoch.")
         # Jedes Mal ein neuer Name: so zeigt der Browser nicht das alte Bild aus dem Speicher.
         datei.name = f"logo-{secrets.token_hex(4)}.{art}"
         return datei
@@ -289,7 +289,7 @@ class OrdnerFormular(forms.ModelForm):
 class PersonFormular(forms.Form):
     anzeigename = forms.CharField(
         label="Name", max_length=120,
-        error_messages={"required": "Bitte den Namen eintragen."},
+        error_messages={"required": "Trag bitte den Namen ein."},
         widget=forms.TextInput(
             attrs={"autocomplete": "off", "placeholder": "zum Beispiel Clara Neumann"}
         ),
@@ -297,7 +297,7 @@ class PersonFormular(forms.Form):
     email = forms.EmailField(
         label="E-Mail-Adresse",
         error_messages={
-            "required": "Bitte die E-Mail-Adresse eintragen.",
+            "required": "Trag bitte die E-Mail-Adresse ein.",
             "invalid": "Das sieht nicht nach einer E-Mail-Adresse aus.",
         },
         widget=forms.EmailInput(attrs={"autocomplete": "off"}),
@@ -312,7 +312,7 @@ class PersonFormular(forms.Form):
 
 
 _NAME_FEHLER = {
-    "required": "Bitte einen Namen eintragen.",
+    "required": "Trag bitte einen Namen ein.",
     "max_length": "Der Name darf höchstens 120 Zeichen lang sein.",
 }
 

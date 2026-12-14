@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 DAV = "{DAV:}"
 
 NICHT_EINGERICHTET = "Die Nextcloud-Verbindung ist noch nicht eingerichtet."
-NICHT_ERREICHBAR = "Die Nextcloud ist gerade nicht erreichbar. Später noch einmal versuchen."
+NICHT_ERREICHBAR = "Die Nextcloud ist gerade nicht erreichbar. Versuch es später noch einmal."
 FALSCHES_PASSWORT = "Benutzername oder App-Passwort stimmen nicht."
 ORDNER_FEHLT = "Diesen Ordner gibt es in der Nextcloud nicht (mehr)."
 KEIN_ZUGRIFF = "Auf diesen Ordner darf das Nextcloud-Konto nicht (mehr) zugreifen."
@@ -192,7 +192,7 @@ def auflisten(pfad: str = "", zeitgrenze: float = 15.0) -> list[Eintrag]:
     if antwort.status_code != 207:
         raise NextcloudFehler(
             f"Die Nextcloud hat unerwartet geantwortet (Fehler {antwort.status_code}). "
-            "Später noch einmal versuchen.",
+            "Versuch es später noch einmal.",
             status=antwort.status_code,
         )
     try:

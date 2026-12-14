@@ -141,7 +141,7 @@ ist wirklich Frau Kaiser.“
    - Typ: **Confidential** (vertraulich).
    - **Signing Algorithm** (Signatur): **RS256**. Schulwissen nimmt nur
      RS256. Mit einer anderen Einstellung meldet Schulwissen später: „Die
-     Nextcloud signiert die Anmeldung nicht mit RS256. Bitte im
+     Nextcloud signiert die Anmeldung nicht mit RS256. Die Betreuung muss im
      OpenID-Connect-Client RS256 einstellen.“
 7. Klicke auf **Hinzufügen** (Add).
 8. In der Liste der Clients stehen jetzt eine **Client-ID** (Client
@@ -281,8 +281,8 @@ Das brauchst du nicht einzurichten, aber gut zu wissen, wenn jemand fragt:
 
 ## Wenn etwas nicht klappt
 
-- **„Bitte App-Passwort neu eintragen.“ oder „Bitte das Client-Geheimnis neu
-  eintragen.“** Das passiert zum Beispiel nach einem Umzug der App. Erstelle in
+- **„Trag das App-Passwort bitte neu ein.“ oder „Trag das Client-Geheimnis bitte
+  neu ein.“** Das passiert zum Beispiel nach einem Umzug der App. Erstelle in
   der Nextcloud ein neues App-Passwort bzw. kopiere das Secret noch einmal und
   trag es auf der Seite **Nextcloud** bzw. **Anmeldung** ein.
 - **Ein Feld ist grau und darunter steht „von der Schulplattform gesetzt“.**

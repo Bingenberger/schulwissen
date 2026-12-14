@@ -377,7 +377,7 @@ def test_discovery_nur_hs256_klarer_hinweis(client, db, oidc_fake, caplog):
     assert antwort.url == reverse("kern:anmelden")
     assert _meldungen(antwort) == [
         "Die Nextcloud signiert die Anmeldung nicht mit RS256. "
-        "Bitte im OpenID-Connect-Client RS256 einstellen."
+        "Die Betreuung muss im OpenID-Connect-Client RS256 einstellen."
     ]
     assert oidc_fake.starts == []
     assert "HS256" in caplog.text

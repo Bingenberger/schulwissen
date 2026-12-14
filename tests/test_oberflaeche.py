@@ -322,3 +322,19 @@ def test_nginx_grenze_passt_zur_app():
     (grenze,) = re.findall(r"client_max_body_size (\d+)m;", conf)
     assert 25 < int(grenze) <= 35  # etwas über der Vorgabe von SW_ANHANG_MAX_MB (25)
     assert "SW_ANHANG_MAX_MB" in conf
+
+
+def test_meldungen_in_du_form():
+    """Keine unpersönlichen Infinitiv-Meldungen („Bitte … eintragen.“) im Code und in Vorlagen."""
+    muster = re.compile(
+        r"Bitte [^\"<“]*\b(eintragen|hochladen|wählen|verwenden|versuchen)\.|"
+        r"[Ss]päter noch einmal versuchen|Bitte höchstens"
+    )
+    funde = []
+    for ordner in ("kern", "seiten", "verwaltung", "nextcloud", "suche", "lehrplan", "vorlagen"):
+        for datei in (django_settings.BASIS / ordner).rglob("*"):
+            if datei.suffix in {".py", ".html"} and "migrations" not in datei.parts:
+                for nr, zeile in enumerate(datei.read_text().splitlines(), 1):
+                    if muster.search(zeile):
+                        funde.append(f"{datei.relative_to(django_settings.BASIS)}:{nr}")
+    assert funde == []

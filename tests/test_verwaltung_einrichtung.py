@@ -280,7 +280,7 @@ def test_nextcloud_speichern_und_testen(client_betreuung, betreuung, fake_dav):
 def test_nextcloud_ohne_zugang_testen(client_betreuung):
     html = _testen(client_betreuung)
     assert "hinweis--fehler" in html
-    assert "Bitte zuerst" in html
+    assert "Trag bitte zuerst" in html
     assert Einstellungen.laden().nextcloud_geprueft_am is None
 
 
@@ -383,7 +383,7 @@ def test_geheimnis_nicht_lesbar_bittet_um_neues(client_betreuung, betreuung, nc_
     e.nextcloud_passwort_geheim = fremd
     e.save()
     html = client_betreuung.get(reverse("verwaltung:nextcloud")).content.decode()
-    assert "Bitte App-Passwort neu eintragen" in html
+    assert "Trag das App-Passwort bitte neu ein" in html
     assert not checkliste.schritte(betreuung)[1].erledigt
 
 
@@ -507,7 +507,7 @@ def test_client_geheimnis_nicht_lesbar_in_checkliste(client_betreuung, betreuung
     e.oidc_client_secret_geheim = fremd
     e.save()
     html = client_betreuung.get(reverse("verwaltung:start")).content.decode()
-    assert "Bitte Client-Geheimnis neu eintragen." in html
+    assert "Trag das Client-Geheimnis bitte neu ein." in html
 
 
 # --- Ordner -----------------------------------------------------------------
