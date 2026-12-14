@@ -11,4 +11,5 @@ urlpatterns = [
     path("notfall-admin/", admin.site.urls),
     path("", include("kern.urls")),
     path("", include("seiten.urls")),
+    path("", include("nextcloud.urls")),
 ]

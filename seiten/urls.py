@@ -29,6 +29,7 @@ urlpatterns = [
     ),
     path("seiten/<int:pk>/beschluss", views.beschluss_eintragen, name="beschluss_eintragen"),
     path("seiten/<int:pk>/anhaenge/", views.anhang_hochladen, name="anhang_hochladen"),
+    path("seiten/<int:pk>/nextcloud/", views.anhang_verknuepfen, name="anhang_verknuepfen"),
     path("anhaenge/<int:pk>/", views.anhang_laden, name="anhang_laden"),
     path("anhaenge/<int:pk>/entfernen/", views.anhang_entfernen, name="anhang_entfernen"),
     path("beschluesse/", views.beschluesse, name="beschluesse"),

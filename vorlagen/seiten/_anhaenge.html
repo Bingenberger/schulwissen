@@ -1,4 +1,5 @@
 {# Anhänge einer Seite; wird auch als HTMX-Teilantwort ausgeliefert. Erwartet: seite, darf_bearbeiten, optional fehler. #}
+{% load nextcloud_links %}
 <section class="anhaenge" id="anhaenge" aria-labelledby="anhaenge-titel">
   <h2 id="anhaenge-titel">Dateien</h2>
   {% if fehler %}<div class="hinweis hinweis--fehler" role="alert"><svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg><p>{{ fehler }}</p></div>{% endif %}
@@ -8,8 +9,13 @@
         {% for a in liste %}
           <li>
             <svg class="symbol" aria-hidden="true"><use href="#s-datei"></use></svg>
-            <a href="{% url 'seiten:anhang_laden' a.pk %}">{{ a.name }}</a>
-            <span class="leise">{{ a.groesse|filesizeformat }}</span>
+            {% if a.art == "nextcloud" %}
+              <a href="{% nextcloud_link a.nextcloud_pfad %}" target="_blank" rel="noopener">{{ a.name }}</a>
+              <span class="leise">aus der Nextcloud</span>
+            {% else %}
+              <a href="{% url 'seiten:anhang_laden' a.pk %}">{{ a.name }}</a>
+              <span class="leise">{{ a.groesse|filesizeformat }}</span>
+            {% endif %}
             {% if darf_bearbeiten %}
               <form method="post" action="{% url 'seiten:anhang_entfernen' a.pk %}" hx-post="{% url 'seiten:anhang_entfernen' a.pk %}" hx-target="#anhaenge" hx-swap="outerHTML" hx-confirm="Diese Datei von der Seite entfernen?">{% csrf_token %}
                 <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg>Entfernen</button>
@@ -30,5 +36,11 @@
       </div>
       <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Hochladen</button>
     </form>
+    <p>
+      <button class="knopf-zweit" type="button" hx-get="{% url 'nextcloud:dialog' 0 %}?seite={{ seite.pk }}" hx-target="#dateidialog" hx-swap="innerHTML">
+        <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>Datei aus der Nextcloud wählen
+      </button>
+    </p>
+    <div id="dateidialog" aria-live="polite"></div>
   {% endif %}
 </section>

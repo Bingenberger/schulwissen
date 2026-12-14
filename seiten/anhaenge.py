@@ -10,6 +10,8 @@ from django.contrib.postgres.search import SearchVector
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Value
 
+from nextcloud.zugriff import pfad_im_ordner
+
 from . import extraktion
 from .models import Anhang
 from .rechte import darf_bearbeiten
@@ -61,3 +63,22 @@ def entfernen(anhang, nutzer) -> None:
     if not darf_bearbeiten(nutzer, anhang.seite):
         raise PermissionDenied
     anhang.delete()
+
+
+def verknuepfen(seite, nutzer, ordner, pfad: str) -> Anhang:
+    """Hängt eine Datei aus einem freigegebenen Nextcloud-Ordner an die Seite."""
+    if not darf_bearbeiten(nutzer, seite):
+        raise PermissionDenied
+    pfad = pfad_im_ordner(ordner, pfad)
+    anhang = seite.anhaenge.filter(art="nextcloud", nextcloud_pfad=pfad).first()
+    if anhang:
+        return anhang
+    return Anhang.objects.create(
+        seite=seite,
+        art="nextcloud",
+        name=pfad.rsplit("/", 1)[-1][:255],
+        nextcloud_pfad=pfad,
+        groesse=0,
+        suchtext="",
+        hochgeladen_von=nutzer,
+    )

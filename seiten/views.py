@@ -15,6 +15,7 @@ from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from kern.rechte import ist_betreuung
+from nextcloud.models import Suchordner
 
 from . import anhaenge as anhang_dienst
 from . import beschluesse as beschluss_dienst
@@ -479,6 +480,17 @@ def anhang_hochladen(request, pk):
         except ValidationError as grund:
             fehler.append(f"„{datei.name}“: {grund.messages[0]}")
     return _anhaenge_antwort(request, seite, " ".join(fehler))
+
+
+@login_required
+@require_POST
+def anhang_verknuepfen(request, pk):
+    seite = get_object_or_404(sichtbare_seiten(request.user), pk=pk)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+    ordner = get_object_or_404(Suchordner, pk=_zahl(request.POST.get("ordner_id")))
+    anhang_dienst.verknuepfen(seite, request.user, ordner, request.POST.get("pfad", ""))
+    return _anhaenge_antwort(request, seite)
 
 
 @login_required
