@@ -1,20 +1,23 @@
 """URL-Zuordnung des Kerns."""
 
-from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from kern import views
+from kern import anmeldung, views
 
 app_name = "kern"
 
 urlpatterns = [
     path("", views.startseite, name="startseite"),
+    path("anmelden", anmeldung.Anmelden.as_view(), name="anmelden"),
+    path("abmelden", anmeldung.Abmelden.as_view(), name="abmelden"),
+    path("konto", anmeldung.konto, name="konto"),
+    path("passwort-vergessen", anmeldung.PasswortVergessen.as_view(), name="passwort_vergessen"),
     path(
-        "anmelden",
-        auth_views.LoginView.as_view(
-            template_name="anmeldung/anmelden.html", redirect_authenticated_user=True
-        ),
-        name="anmelden",
+        "passwort-vergessen/gesendet",
+        anmeldung.PasswortGesendet.as_view(),
+        name="passwort_gesendet",
     ),
-    path("abmelden", auth_views.LogoutView.as_view(), name="abmelden"),
+    path("passwort-neu/<uidb64>/<token>", anmeldung.PasswortNeu.as_view(), name="passwort_neu"),
+    path("passwort-neu/fertig", anmeldung.PasswortFertig.as_view(), name="passwort_fertig"),
+    path("passwort-aendern", anmeldung.PasswortAendern.as_view(), name="passwort_aendern"),
 ]

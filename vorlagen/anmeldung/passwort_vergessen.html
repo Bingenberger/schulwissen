@@ -1,0 +1,27 @@
+{% extends "basis.html" %}
+{% block titel %}Passwort vergessen{% endblock %}
+{% block kopf %}{% endblock %}
+{% block hauptklasse %}empfang{% endblock %}
+
+{% block inhalt %}
+{% include "teile/marke.html" with extra="empfang__marke" %}
+<div class="karte">
+  {% if gesendet %}
+    <h1>Schau in dein Postfach</h1>
+    <div class="hinweis hinweis--gut" role="status">
+      <svg class="symbol" aria-hidden="true"><use href="#s-brief"></use></svg>
+      <p>Wenn es zu dieser Adresse ein Konto gibt, ist jetzt eine E-Mail mit einem Link unterwegs. Damit legst du ein neues Passwort fest.</p>
+    </div>
+    <p class="leise">Keine E-Mail da? Sieh im Spam-Ordner nach oder frag die Betreuung.</p>
+  {% else %}
+    <h1>Passwort vergessen?</h1>
+    <p>Kein Problem. Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Link für ein neues Passwort.</p>
+    {% include "teile/formularfehler.html" %}
+    <form method="post">{% csrf_token %}
+      {% include "teile/feld.html" with feld=form.email %}
+      <button class="knopf knopf--breit" type="submit">Link schicken</button>
+    </form>
+  {% endif %}
+</div>
+<p class="empfang__fuss"><a href="{% url 'kern:anmelden' %}">Zurück zur Anmeldung</a></p>
+{% endblock %}

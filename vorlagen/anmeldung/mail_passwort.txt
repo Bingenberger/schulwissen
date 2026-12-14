@@ -1,0 +1,11 @@
+{% autoescape off %}Hallo {{ user.vorname }},
+
+du möchtest für dein Konto im Schulwissen ein neues Passwort festlegen. Das geht über diesen Link:
+
+{{ adresse }}{% url 'kern:passwort_neu' uidb64=uid token=token %}
+
+Der Link gilt drei Tage und nur einmal. Wenn du kein neues Passwort angefordert hast, lösch diese E-Mail einfach – dein bisheriges Passwort bleibt gültig.
+
+Viele Grüße
+Schulwissen
+{% endautoescape %}

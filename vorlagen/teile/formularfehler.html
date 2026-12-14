@@ -1,0 +1,6 @@
+{% if form.non_field_errors %}
+  <div class="hinweis hinweis--fehler" role="alert">
+    <svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg>
+    <div>{% for fehler in form.non_field_errors %}<p>{{ fehler }}</p>{% endfor %}</div>
+  </div>
+{% endif %}

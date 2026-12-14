@@ -1,7 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Schulwissen">
-  <!-- Aufgeschlagenes Buch: Zeichen für den Arbeitsplan. -->
-  <rect width="32" height="32" rx="6" fill="#477426"/>
-  <path d="M6 9.5c3.4-1.6 6.3-1.6 9.4 0v14c-3.1-1.6-6-1.6-9.4 0z" fill="#fff" opacity=".95"/>
-  <path d="M26 9.5c-3.4-1.6-6.3-1.6-9.4 0v14c3.1-1.6 6-1.6 9.4 0z" fill="#fff" opacity=".75"/>
-  <path d="M16 9.1v14.6" stroke="#477426" stroke-width="1.2"/>
+  <!-- Pausenhof-Zeichen: gekipptes Koralle-Quadrat mit aufgeschlagenem Buch. -->
+  <g transform="rotate(-6 16 16)">
+    <rect x="3" y="3" width="26" height="26" rx="7" fill="#ff8a5b"/>
+    <g fill="none" stroke="#3b2f2a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M8.5 10.5c2.4-1 5-1 7.5.5 2.5-1.5 5.1-1.5 7.5-.5v11c-2.4-1-5-1-7.5.5-2.5-1.5-5.1-1.5-7.5-.5z"/>
+      <path d="M16 11v11"/>
+    </g>
+  </g>
 </svg>

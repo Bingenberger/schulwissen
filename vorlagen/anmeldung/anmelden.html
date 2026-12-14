@@ -1,11 +1,32 @@
-<!doctype html>
-<html lang="de">
-<head><meta charset="utf-8"><title>Anmelden</title></head>
-<body>
-<h1>Anmelden</h1>
-<form method="post">{% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Anmelden</button>
-</form>
-</body>
-</html>
+{% extends "basis.html" %}
+{% block titel %}Anmelden{% endblock %}
+{% block kopf %}{% endblock %}
+{% block hauptklasse %}empfang{% endblock %}
+
+{% block inhalt %}
+{% include "teile/marke.html" with extra="empfang__marke" %}
+<div class="karte">
+  <h1>Hallo! Schön, dass du da bist.</h1>
+  <p class="empfang__unterzeile">Melde dich an, um im Schulwissen zu lesen und zu schreiben.</p>
+
+  {% if nextcloud %}
+    <a class="knopf knopf--gross" href="/anmelden/nextcloud{% if next %}?next={{ next|urlencode }}{% endif %}">
+      <svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>Mit Nextcloud anmelden
+    </a>
+    <p class="leise" style="text-align:center;margin:.6rem 0 0">Mit deinem Schulkonto aus der Nextcloud.</p>
+    <div class="trenner">oder</div>
+  {% endif %}
+
+  <details class="aufklapp"{% if not nextcloud or form.errors %} open{% endif %}>
+    <summary>Mit Passwort anmelden</summary>
+    {% include "teile/formularfehler.html" %}
+    <form method="post" action="{% url 'kern:anmelden' %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {% include "teile/feld.html" with feld=form.username %}
+      {% include "teile/feld.html" with feld=form.password %}
+      <button class="{% if nextcloud %}knopf-zweit{% else %}knopf{% endif %} knopf--breit" type="submit">Anmelden</button>
+    </form>
+    <p class="empfang__fuss"><a href="{% url 'kern:passwort_vergessen' %}">Passwort vergessen?</a></p>
+  </details>
+</div>
+{% endblock %}

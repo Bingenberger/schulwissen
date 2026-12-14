@@ -1,0 +1,18 @@
+{% extends "basis.html" %}
+{% block titel %}Passwort ändern{% endblock %}
+
+{% block inhalt %}
+<div style="max-width:30rem">
+  <p><a href="{% url 'kern:konto' %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg> Mein Konto</a></p>
+  <h1>Passwort ändern</h1>
+  <div class="karte">
+    {% include "teile/formularfehler.html" %}
+    <form method="post">{% csrf_token %}
+      {% include "teile/feld.html" with feld=form.old_password %}
+      {% include "teile/feld.html" with feld=form.new_password1 %}
+      {% include "teile/feld.html" with feld=form.new_password2 %}
+      <button class="knopf" type="submit">Passwort speichern</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

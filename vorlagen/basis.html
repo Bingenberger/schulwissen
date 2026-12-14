@@ -1,0 +1,65 @@
+{% load static %}<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff8ef">
+  <title>{% block titel %}{% endblock %} · {{ schule.schulname|default:"Schulwissen" }}</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'pausenhof.css' %}">
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+  {% block kopf_extra %}{% endblock %}
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {% include "teile/symbole.html" %}
+  <a class="unsichtbar" href="#inhalt">Zum Inhalt springen</a>
+
+  {% block kopf %}
+  <header class="rahmen kopf">
+    {% include "teile/marke.html" %}
+
+    {% if user.is_authenticated %}
+      <form class="kopf__suche suchfeld suchfeld--klein" action="/suche/" method="get" role="search">
+        <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
+        <label class="unsichtbar" for="kopf-suche">Suchen</label>
+        <input id="kopf-suche" type="search" name="q" placeholder="Suchen …" value="{{ request.GET.q|default:'' }}">
+      </form>
+
+      <details class="kopf__person personenmenue" x-data
+               @click.outside="$el.open = false" @keydown.escape="$el.open = false">
+        <summary class="personenmenue__knopf" aria-label="Menü für {{ user.vorname }}">
+          <span class="personenmenue__kuerzel" aria-hidden="true">{{ user.vorname|first|upper }}</span>
+          <span>{{ user.vorname }}</span>
+          <svg class="symbol" aria-hidden="true"><use href="#s-runter"></use></svg>
+        </summary>
+        <ul class="personenmenue__liste">
+          <li class="personenmenue__kopf"><b>{{ user.get_full_name }}</b><small>{{ user.email }}</small></li>
+          <li><a class="personenmenue__punkt" href="{% url 'kern:konto' %}">
+            <svg class="symbol" aria-hidden="true"><use href="#s-person"></use></svg>Mein Konto</a></li>
+          {% if ist_betreuung %}
+          <li><a class="personenmenue__punkt" href="/verwaltung/">
+            <svg class="symbol" aria-hidden="true"><use href="#s-regler"></use></svg>Verwaltung</a></li>
+          {% endif %}
+          <li>
+            <form method="post" action="{% url 'kern:abmelden' %}">{% csrf_token %}
+              <button type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-tuer"></use></svg>Abmelden</button>
+            </form>
+          </li>
+        </ul>
+      </details>
+    {% endif %}
+  </header>
+  {% endblock %}
+
+  <main id="inhalt" class="{% block hauptklasse %}rahmen inhalt{% endblock %}">
+    {% for meldung in messages %}
+      <div class="hinweis{% if meldung.tags == 'success' %} hinweis--gut{% elif meldung.tags == 'error' %} hinweis--fehler{% endif %}" role="status">
+        <svg class="symbol" aria-hidden="true"><use href="#s-{% if meldung.tags == 'success' %}haken{% else %}info{% endif %}"></use></svg>
+        <p>{{ meldung }}</p>
+      </div>
+    {% endfor %}
+    {% block inhalt %}{% endblock %}
+  </main>
+</body>
+</html>

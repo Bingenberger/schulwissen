@@ -1,0 +1,33 @@
+{% extends "basis.html" %}
+{% block titel %}Neues Passwort{% endblock %}
+{% block kopf %}{% endblock %}
+{% block hauptklasse %}empfang{% endblock %}
+
+{% block inhalt %}
+{% include "teile/marke.html" with extra="empfang__marke" %}
+<div class="karte">
+  {% if fertig %}
+    <h1>Geschafft!</h1>
+    <div class="hinweis hinweis--gut" role="status">
+      <svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>
+      <p>Dein neues Passwort gilt ab sofort.</p>
+    </div>
+    <a class="knopf knopf--breit" href="{% url 'kern:anmelden' %}">Jetzt anmelden</a>
+  {% elif validlink %}
+    <h1>Neues Passwort festlegen</h1>
+    {% include "teile/formularfehler.html" %}
+    <form method="post">{% csrf_token %}
+      {% include "teile/feld.html" with feld=form.new_password1 %}
+      {% include "teile/feld.html" with feld=form.new_password2 %}
+      <button class="knopf knopf--breit" type="submit">Passwort speichern</button>
+    </form>
+  {% else %}
+    <h1>Dieser Link geht nicht mehr</h1>
+    <div class="hinweis hinweis--fehler" role="alert">
+      <svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg>
+      <p>Der Link wurde schon benutzt oder ist zu alt. Fordere einfach einen neuen an.</p>
+    </div>
+    <a class="knopf knopf--breit" href="{% url 'kern:passwort_vergessen' %}">Neuen Link anfordern</a>
+  {% endif %}
+</div>
+{% endblock %}

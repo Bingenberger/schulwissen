@@ -1,0 +1,457 @@
+/* Schulwissen – Gestaltung „Pausenhof“
+ *
+ * Warm, freundlich, aufgeräumt. Mobil zuerst; breitere Bildschirme bekommen
+ * nur mehr Platz. Kontraste nach WCAG AA geprüft (siehe Kommentar an den
+ * Farben). Kein dunkler Modus.
+ */
+
+/* --- Farben und Maße ------------------------------------------------------ */
+
+:root {
+  /* Grundfarben (Spec §6) */
+  --grund: #fff8ef;      /* Cremegrund */
+  --text: #3b2f2a;       /* Warmbraun, 12,3:1 auf --grund */
+  --koralle: #ff8a5b;    /* Akzent für Hauptaktionen – nur mit --text darauf (5,6:1) */
+  --pfirsich: #ffe1d3;
+  --mint: #d9f2e4;
+  --himmel: #dfe9ff;
+  --vanille: #fff0b8;
+  --weiss: #ffffff;
+
+  /* Abgeleitete Farben */
+  --leise: #6f5f55;          /* Nebentext, ≥ 4,5:1 auf Grund, Weiß und allen Pastellen */
+  --koralle-text: #9c3d1c;   /* Koralle als Schrift/Link, ≥ 4,5:1 auf Grund, Weiß, Pfirsich */
+  --gruen-text: #2c6b48;     /* Siegel-Schrift auf Mint */
+  --sand: #f1dcc6;           /* Kante von Karten und Suchfeld */
+  --rand: #9e8775;           /* Rahmen von Eingabefeldern, ≥ 3:1 auf Weiß und Grund */
+
+  /* Kanten: jeweils die dunklere Flächenfarbe */
+  --koralle-kante: #d96a3e;
+  --pfirsich-kante: #f5c3ab;
+  --mint-kante: #b3e0c6;
+  --himmel-kante: #bccff7;
+  --vanille-kante: #f0d977;
+
+  --radius: 14px;
+  --pille: 999px;
+  --schrift: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* --- Grundlagen ----------------------------------------------------------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--grund);
+  color: var(--text);
+  font-family: var(--schrift);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+h1, h2, h3 { line-height: 1.2; font-weight: 800; margin: 0 0 .5em; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0 0 .9em; }
+
+a { color: var(--koralle-text); text-underline-offset: .15em; }
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+img { max-width: 100%; height: auto; }
+
+.unsichtbar {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.symbol {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: -.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.leise { color: var(--leise); }
+
+/* --- Rahmen und Kopf ------------------------------------------------------ */
+
+.rahmen {
+  width: 100%;
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.kopf {
+  padding-top: .9rem;
+  padding-bottom: .4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.marke {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+.marke__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marke__zeichen {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9px;
+  background: var(--koralle);
+  box-shadow: 0 3px 0 var(--koralle-kante);
+  transform: rotate(-6deg);
+  display: grid;
+  place-items: center;
+  color: var(--text);
+}
+.marke__zeichen .symbol { width: 1.1rem; height: 1.1rem; }
+.marke__logo { width: 2.25rem; height: 2.25rem; object-fit: contain; border-radius: 8px; }
+
+.kopf__suche { order: 3; flex: 1 1 100%; }
+
+.kopf__person { margin-left: auto; }
+
+@media (min-width: 40rem) {
+  .kopf { flex-wrap: nowrap; gap: 1.25rem; padding-top: 1.1rem; }
+  .kopf .kopf__suche { order: 0; flex: 0 1 18rem; margin-left: auto; }
+  .kopf__person { margin-left: 0; }
+}
+
+.inhalt { padding-top: 1rem; padding-bottom: 3rem; }
+
+/* --- Personenmenü --------------------------------------------------------- */
+
+.personenmenue { position: relative; }
+.personenmenue > summary { list-style: none; cursor: pointer; }
+.personenmenue > summary::-webkit-details-marker { display: none; }
+
+.personenmenue__knopf {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .25rem .6rem .25rem .25rem;
+  border-radius: var(--pille);
+  background: var(--weiss);
+  border: 2px solid var(--sand);
+  box-shadow: 0 3px 0 var(--sand);
+  font-weight: 700;
+}
+.personenmenue__kuerzel {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pfirsich);
+  color: var(--koralle-text);
+  font-weight: 800;
+  font-size: .85rem;
+}
+
+.personenmenue__liste {
+  position: absolute;
+  right: 0;
+  top: calc(100% + .5rem);
+  z-index: 10;
+  min-width: 13rem;
+  margin: 0;
+  padding: .4rem;
+  list-style: none;
+  background: var(--weiss);
+  border-radius: var(--radius);
+  border: 2px solid var(--sand);
+  box-shadow: 0 4px 0 var(--sand);
+}
+.personenmenue__kopf { padding: .5rem .75rem .6rem; border-bottom: 2px solid var(--grund); margin-bottom: .3rem; }
+.personenmenue__kopf b { display: block; }
+.personenmenue__kopf small { color: var(--leise); word-break: break-all; }
+
+.personenmenue__punkt,
+.personenmenue__liste form button {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  padding: .6rem .75rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.personenmenue__punkt:hover,
+.personenmenue__liste form button:hover { background: var(--grund); }
+.personenmenue__liste form { margin: 0; }
+
+/* --- Bausteine ------------------------------------------------------------ */
+
+.karte {
+  background: var(--weiss);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.2rem;
+  box-shadow: 0 4px 0 var(--sand);
+  margin-bottom: 1rem;
+}
+.karte > :last-child { margin-bottom: 0; }
+
+/* Knöpfe: pillenförmig mit „Kante“. Auf Koralle steht immer dunkler Text –
+   weiße Schrift erreicht dort nur 2,3:1. */
+.knopf,
+.knopf-zweit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding: .55rem 1.2rem;
+  border-radius: var(--pille);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.knopf {
+  background: var(--koralle);
+  color: var(--text);
+  border: 0;
+  box-shadow: 0 4px 0 var(--koralle-kante);
+}
+.knopf-zweit {
+  background: var(--weiss);
+  color: var(--text);
+  border: 2px solid var(--sand);
+  box-shadow: 0 4px 0 var(--sand);
+}
+.knopf:hover, .knopf-zweit:hover { transform: translateY(-1px); }
+.knopf:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--koralle-kante); }
+.knopf-zweit:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--sand); }
+.knopf--gross { width: 100%; min-height: 3.25rem; font-size: 1.1rem; }
+.knopf--breit { width: 100%; }
+
+.siegel {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .25rem .7rem;
+  border-radius: var(--pille);
+  background: var(--mint);
+  color: var(--gruen-text);
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.schlagwort {
+  display: inline-block;
+  padding: .1rem .65rem;
+  border-radius: var(--pille);
+  background: var(--vanille);
+  color: var(--text);
+  font-size: .85rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Kacheln: Pastellflächen mit großem Symbol, z. B. auf der Startseite. */
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 1rem 0 1.5rem;
+}
+@media (min-width: 40rem) {
+  .kacheln { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.kachel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 6rem;
+  padding: 1rem .75rem;
+  border-radius: var(--radius);
+  background: var(--pfirsich);
+  box-shadow: 0 4px 0 var(--pfirsich-kante);
+  color: var(--text);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: transform .08s ease;
+}
+.kachel .symbol { width: 1.75rem; height: 1.75rem; }
+.kachel:hover { transform: translateY(-2px); }
+.kachel--pfirsich { background: var(--pfirsich); box-shadow: 0 4px 0 var(--pfirsich-kante); }
+.kachel--mint { background: var(--mint); box-shadow: 0 4px 0 var(--mint-kante); }
+.kachel--himmel { background: var(--himmel); box-shadow: 0 4px 0 var(--himmel-kante); }
+.kachel--vanille { background: var(--vanille); box-shadow: 0 4px 0 var(--vanille-kante); }
+
+/* Suchfeld: pillenförmig, Lupe links. */
+.suchfeld {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  padding: 0 .4rem 0 1rem;
+  background: var(--weiss);
+  border: 2px solid var(--sand);
+  border-radius: var(--pille);
+  box-shadow: 0 4px 0 var(--sand);
+  color: var(--leise);
+}
+.suchfeld:focus-within { border-color: var(--rand); }
+.suchfeld input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.6rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.suchfeld input:focus { outline: none; }
+.suchfeld input::placeholder { color: var(--leise); opacity: 1; }
+.suchfeld--klein input { min-height: 2.3rem; font-size: .95rem; }
+
+/* Hinweise: kurze Rückmeldungen und Fehlermeldungen. */
+.hinweis {
+  display: flex;
+  gap: .6rem;
+  align-items: flex-start;
+  padding: .75rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius);
+  background: var(--vanille);
+  color: var(--text);
+}
+.hinweis .symbol { margin-top: .15em; }
+.hinweis > :last-child { margin-bottom: 0; }
+.hinweis--gut { background: var(--mint); }
+.hinweis--fehler { background: var(--pfirsich); }
+.hinweis--fehler .symbol { color: var(--koralle-text); }
+
+/* Freundlicher Leerzustand: „Hier ist noch nichts – leg los!“ */
+.leer {
+  text-align: center;
+  padding: 2rem 1.25rem;
+  border: 2px dashed var(--sand);
+  border-radius: var(--radius);
+  color: var(--leise);
+}
+.leer__symbol {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 auto .75rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--himmel);
+  color: var(--text);
+}
+.leer__symbol .symbol { width: 1.6rem; height: 1.6rem; }
+.leer strong { display: block; color: var(--text); font-size: 1.1rem; margin-bottom: .25rem; }
+.leer p:last-child { margin-bottom: 0; }
+
+/* --- Formulare ------------------------------------------------------------ */
+
+.feld { margin-bottom: 1rem; }
+.feld label { display: block; font-weight: 700; margin-bottom: .3rem; }
+.feld input[type="text"],
+.feld input[type="email"],
+.feld input[type="password"],
+.feld input:not([type]),
+.feld textarea,
+.feld select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .9rem;
+  border: 2px solid var(--rand);
+  border-radius: 12px;
+  background: var(--weiss);
+  color: var(--text);
+  font: inherit;
+}
+.feld input:focus-visible { outline-offset: 1px; }
+.feld__hilfe { display: block; color: var(--leise); font-size: .9rem; margin-top: .3rem; }
+.feld__fehler { display: block; color: var(--koralle-text); font-weight: 700; font-size: .9rem; margin-top: .3rem; }
+.feld--fehler input { border-color: var(--koralle-text); }
+
+/* --- Anmeldeseiten -------------------------------------------------------- */
+
+.empfang {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 2.5rem 1rem 3rem;
+}
+.empfang__marke { justify-content: center; margin-bottom: 1.5rem; font-size: 1.15rem; }
+.empfang__marke .marke__zeichen { width: 2.6rem; height: 2.6rem; border-radius: 11px; }
+.empfang__marke .marke__logo { width: 3rem; height: 3rem; }
+.empfang h1 { text-align: center; }
+.empfang__unterzeile { text-align: center; color: var(--leise); margin-bottom: 1.5rem; }
+.empfang__fuss { text-align: center; margin-top: 1.25rem; }
+
+.aufklapp { margin-top: 1.25rem; }
+.aufklapp > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: .4rem 0;
+  color: var(--text);
+}
+.aufklapp[open] > summary { margin-bottom: .75rem; }
+
+.trenner {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: 1.25rem 0 0;
+  color: var(--leise);
+  font-size: .9rem;
+}
+.trenner::before, .trenner::after { content: ""; flex: 1; height: 2px; background: var(--sand); }
+
+/* --- Liste von Angaben (z. B. Mein Konto) --------------------------------- */
+
+.angaben { margin: 0 0 1rem; }
+.angaben dt { color: var(--leise); font-size: .9rem; }
+.angaben dd { margin: 0 0 .6rem; font-weight: 700; word-break: break-word; }
+
+.knopfreihe { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

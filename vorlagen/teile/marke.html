@@ -1,0 +1,8 @@
+<a class="marke{% if extra %} {{ extra }}{% endif %}" href="{% url 'kern:startseite' %}">
+  {% if schule.logo %}
+    <img class="marke__logo" src="{{ schule.logo.url }}" alt="">
+  {% else %}
+    <span class="marke__zeichen" aria-hidden="true"><svg class="symbol"><use href="#s-buch"></use></svg></span>
+  {% endif %}
+  <span class="marke__name">{{ schule.schulname|default:"Schulwissen" }}</span>
+</a>
