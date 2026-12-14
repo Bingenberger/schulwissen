@@ -22,11 +22,17 @@ def startseite(request):
         .select_related("aktueller_stand__autor")
         .order_by("-geaendert", "-pk")[:ZULETZT]
     )
-    mit_siegel = set(
-        Beschluss.objects.filter(seite__in=seiten).values_list("seite_id", flat=True)
-    )
+    # Neuester Beschluss je Seite (Meta-Reihenfolge wie bei beschluesse.stand_fuer).
+    neuester: dict[int, int] = {}
+    for seite_id, stand_id in Beschluss.objects.filter(seite__in=seiten).values_list(
+        "seite_id", "stand_id"
+    ):
+        neuester.setdefault(seite_id, stand_id)
     for seite in seiten:
-        seite.hat_siegel = seite.pk in mit_siegel
+        seite.hat_siegel = seite.pk in neuester
+        seite.siegel_geaendert = (
+            seite.hat_siegel and neuester[seite.pk] != seite.aktueller_stand_id
+        )
     einrichtung_offen = ist_betreuung(request.user) and any(
         s.offen for s in checkliste.schritte(request.user)
     )

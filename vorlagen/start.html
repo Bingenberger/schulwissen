@@ -44,6 +44,7 @@
           <span class="liste__titel">{{ s.titel }}</span>
           {% if s.hat_siegel %}
             <span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen</span>
+            {% if s.siegel_geaendert %}<span class="siegel siegel--geaendert">seit dem Beschluss geändert</span>{% endif %}
           {% else %}
             <span class="liste__neben"><time datetime="{{ s.geaendert|date:'c' }}">{{ s.geaendert|vor_wann }}</time></span>
           {% endif %}

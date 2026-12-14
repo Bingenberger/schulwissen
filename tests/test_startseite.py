@@ -83,6 +83,20 @@ def test_zuletzt_geaendert_mit_siegel(client_kollegin, kollegin):
     assert "Hier ist noch alles leer" not in html
 
 
+def test_siegel_zeigt_spaetere_aenderung(client_kollegin, kollegin):
+    seite = dienste.anlegen(kollegin, "Hausaufgabenkonzept", "<p>y</p>")
+    gremium = Gremium.objects.get_or_create(name="Konferenz")[0]
+    beschluesse.eintragen(seite, kollegin, gremium=gremium, datum=dt.date(2026, 11, 2))
+    url = reverse("kern:startseite")
+    assert "seit dem Beschluss geändert" not in _text(client_kollegin.get(url))
+    dienste.speichern(
+        seite, kollegin, titel=seite.titel, inhalt="<p>neu</p>", schlagworte=[],
+        bereich=None, nur_betreuung=False, basis_stand_id=seite.aktueller_stand_id,
+    )
+    html = _text(client_kollegin.get(url))
+    assert "Beschlossen" in html and "seit dem Beschluss geändert" in html
+
+
 def test_nur_acht_und_keine_unsichtbaren(client_kollegin, kollegin):
     for i in range(10):
         dienste.anlegen(kollegin, f"Seite Nummer {i}", "<p>x</p>")
