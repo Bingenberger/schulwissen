@@ -164,3 +164,109 @@ def suchordner(db):
     from nextcloud.models import Suchordner
 
     return Suchordner.objects.create(name="Kollegium", pfad="Kollegium")
+
+
+# --- Anmeldung mit Nextcloud (Task 11) ----------------------------------------
+
+OIDC_ISSUER = "https://cloud.example.org"
+
+
+@pytest.fixture
+def oidc_zugang(db, settings):
+    """Eine eingerichtete Nextcloud-Anmeldung in den Einstellungen (nicht von der Plattform)."""
+    from kern import konfig
+    from kern.geheim import verschluesseln
+    from kern.models import Einstellungen
+
+    for name in ("OIDC_ISSUER", "OIDC_DISCOVERY_URL", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"):
+        setattr(settings, name, "")
+    e = Einstellungen.laden()
+    e.oidc_issuer = OIDC_ISSUER
+    e.oidc_client_id = "schulwissen"
+    e.oidc_client_secret_geheim = verschluesseln("client-geheim")
+    e.save()
+    return konfig.oidc()
+
+
+class _FakeAnbieter:
+    """Steht für den authlib-Client: kein Netz, Antworten aus dem ``OidcFake``."""
+
+    def __init__(self, fake: OidcFake, zugang):
+        self.fake = fake
+        self.zugang = zugang
+
+    def _netz(self):
+        import requests
+
+        if not self.fake.erreichbar:
+            raise requests.ConnectionError("Verbindung abgelehnt")
+
+    def load_server_metadata(self):
+        self._netz()
+        basis = self.fake.issuer
+        return {
+            "issuer": basis,
+            "authorization_endpoint": basis + "/apps/oidc/authorize",
+            "token_endpoint": basis + "/apps/oidc/token",
+            "jwks_uri": basis + "/apps/oidc/jwks",
+            "userinfo_endpoint": basis + "/apps/oidc/userinfo",
+        }
+
+    def authorize_redirect(self, request, redirect_uri=None, **kwargs):
+        from urllib.parse import urlencode
+
+        from django.http import HttpResponseRedirect
+
+        self._netz()
+        self.fake.starts.append({"redirect_uri": redirect_uri, **kwargs})
+        self.fake.nonce = kwargs["nonce"]
+        ziel = self.fake.issuer + "/apps/oidc/authorize?" + urlencode({"state": kwargs["state"]})
+        return HttpResponseRedirect(ziel)
+
+    def authorize_access_token(self, request, **kwargs):
+        self._netz()
+        self.fake.token_optionen = kwargs
+        claims = {"iss": self.fake.issuer, "nonce": self.fake.nonce, **self.fake.claims}
+        return {"access_token": "zugang", "id_token": "kopf.inhalt.signatur", "userinfo": claims}
+
+    def userinfo(self, **kwargs):
+        self._netz()
+        return {"sub": self.fake.claims.get("sub"), **self.fake.userinfo_claims}
+
+
+class OidcFake:
+    """Gefälschte Nextcloud-Anmeldung: Claims, Erreichbarkeit und Ablauf in der Hand des Tests."""
+
+    def __init__(self):
+        self.erreichbar = True
+        self.issuer = OIDC_ISSUER
+        self.claims: dict = {"sub": "nc-nina", "email": "Nina@Example.org", "name": "Nina Neu"}
+        self.userinfo_claims: dict = {}
+        self.nonce: str | None = None
+        self.starts: list[dict] = []
+        self.token_optionen: dict = {}
+
+    def erzeugen(self, zugang):
+        return _FakeAnbieter(self, zugang)
+
+    def durchlaufen(self, client, start=None, methode="get", **start_daten):
+        """Startet den Ablauf und ruft den Callback mit dem ausgegebenen ``state`` auf."""
+        from urllib.parse import parse_qs, urlsplit
+
+        from django.urls import reverse
+
+        start = start or reverse("kern:oidc_anmelden")
+        antwort = getattr(client, methode)(start, start_daten)
+        if antwort.status_code != 302 or not antwort.url.startswith(self.issuer):
+            return antwort
+        state = parse_qs(urlsplit(antwort.url).query)["state"][0]
+        return client.get(reverse("kern:oidc_callback"), {"state": state, "code": "abc"})
+
+
+@pytest.fixture
+def oidc_fake(oidc_zugang, monkeypatch) -> OidcFake:
+    from kern import oidc
+
+    fake = OidcFake()
+    monkeypatch.setattr(oidc, "_anbieter_erzeugen", fake.erzeugen)
+    return fake

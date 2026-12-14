@@ -14,7 +14,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.urls import reverse_lazy
 
-from kern import konfig
+from kern import konfig, oidc
 
 PASSWORT_REGELN = (
     "Mindestens 10 Zeichen, nicht nur Ziffern und nicht zu leicht zu erraten – "
@@ -81,6 +81,8 @@ class Anmelden(auth_views.LoginView):
     def get_context_data(self, **kwargs):
         kontext = super().get_context_data(**kwargs)
         kontext["nextcloud"] = konfig.oidc() is not None
+        # Nach einer gescheiterten Nextcloud-Anmeldung die Passwortanmeldung aufklappen.
+        kontext["passwort_auf"] = self.request.session.pop(oidc.SITZUNG_PASSWORT_AUF, False)
         return kontext
 
 
@@ -136,4 +138,12 @@ class PasswortAendern(auth_views.PasswordChangeView):
 
 @login_required
 def konto(request):
-    return render(request, "anmeldung/konto.html")
+    zugang = konfig.oidc()
+    verbunden = bool(
+        zugang and request.user.oidc_identitaeten.filter(issuer=zugang.issuer).exists()
+    )
+    return render(
+        request,
+        "anmeldung/konto.html",
+        {"nextcloud": zugang is not None, "nextcloud_verbunden": verbunden},
+    )

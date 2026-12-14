@@ -9,12 +9,20 @@
       <dt>Name</dt><dd>{{ user.get_full_name }}</dd>
       <dt>E-Mail-Adresse</dt><dd>{{ user.email }}</dd>
       {% if user.kuerzel %}<dt>Kürzel</dt><dd>{{ user.kuerzel }}</dd>{% endif %}
+      {% if nextcloud %}<dt>Nextcloud</dt><dd>{% if nextcloud_verbunden %}verbunden{% else %}noch nicht verbunden{% endif %}</dd>{% endif %}
       <dt>Rolle</dt><dd>{% if ist_betreuung %}Kollegium und Betreuung{% else %}Kollegium{% endif %}</dd>
     </dl>
     <div class="knopfreihe">
       <a class="knopf-zweit" href="{% url 'kern:passwort_aendern' %}">
         <svg class="symbol" aria-hidden="true"><use href="#s-schluessel"></use></svg>Passwort ändern
       </a>
+      {% if nextcloud and not nextcloud_verbunden %}
+        <form method="post" action="{% url 'kern:oidc_verbinden' %}">{% csrf_token %}
+          <button class="knopf-zweit" type="submit">
+            <svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>Mit Nextcloud verbinden
+          </button>
+        </form>
+      {% endif %}
       {% block konto_extra %}{% endblock %}
     </div>
   </div>

@@ -73,6 +73,27 @@ class Nutzer(AbstractBaseUser, PermissionsMixin):
         return wörter[0] if wörter else self.email.split("@")[0]
 
 
+class OIDCIdentitaet(models.Model):
+    """Feste Zuordnung einer Nextcloud-Identität zu einem Schulkonto (nie über die E-Mail)."""
+
+    nutzer = models.ForeignKey(
+        Nutzer, on_delete=models.CASCADE, related_name="oidc_identitaeten"
+    )
+    issuer = models.CharField("Anbieter (Issuer)", max_length=500)
+    subject = models.CharField("Kennung in der Nextcloud (sub)", max_length=255)
+
+    class Meta:
+        verbose_name = "Nextcloud-Anmeldung"
+        verbose_name_plural = "Nextcloud-Anmeldungen"
+        constraints = [
+            models.UniqueConstraint(fields=["issuer", "subject"], name="oidc_identitaet_eindeutig"),
+            models.UniqueConstraint(fields=["nutzer", "issuer"], name="oidc_konto_je_anbieter"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.nutzer} · {self.issuer}"
+
+
 class Einstellungen(models.Model):
     """Einstellungen der Schule (Singleton, ``pk=1``). Geheimnisse liegen verschlüsselt."""
 

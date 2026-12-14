@@ -2,13 +2,17 @@
 
 from django.urls import path
 
-from kern import anmeldung, views
+from kern import anmeldung, oidc, views
 
 app_name = "kern"
 
 urlpatterns = [
     path("", views.startseite, name="startseite"),
     path("anmelden", anmeldung.Anmelden.as_view(), name="anmelden"),
+    path("anmelden/nextcloud", oidc.anmelden, name="oidc_anmelden"),
+    # Pfad unverändert: so ist die Redirect-URI in der Nextcloud registriert.
+    path("anmelden/nextcloud/callback", oidc.callback, name="oidc_callback"),
+    path("konto/nextcloud-verbinden", oidc.verbinden, name="oidc_verbinden"),
     path("abmelden", anmeldung.Abmelden.as_view(), name="abmelden"),
     path("konto", anmeldung.konto, name="konto"),
     path("passwort-vergessen", anmeldung.PasswortVergessen.as_view(), name="passwort_vergessen"),

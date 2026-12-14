@@ -35,8 +35,6 @@ addopts = "-ra"
 
 [tool.ruff]
 line-length = 100
-# Wird in einer späteren Aufgabe neu geschrieben.
-extend-exclude = ["kern/oidc.py"]
 target-version = "py312"
 
 [tool.ruff.lint]

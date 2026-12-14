@@ -1,167 +1,320 @@
-"""Nextcloud-Anmeldung über OIDC mit expliziter Kontoverknüpfung."""
+"""Anmeldung mit Nextcloud (OIDC) mit ausdrücklicher Kontoverknüpfung.
+
+Sicherheitsregeln: ``state``, ``nonce`` und PKCE (S256) für jeden Ablauf,
+Issuer-Prüfung bei Discovery und im ID-Token, höchstens zehn Minuten
+zwischen Start und Rückkehr. Eine gleiche E-Mail-Adresse verknüpft nie
+ein bestehendes Konto; das geht nur angemeldet über „Mein Konto“.
+"""
+
+from __future__ import annotations
 
 import secrets
 
-from django.conf import settings
+import httpx
+import requests
+from authlib.common.errors import AuthlibBaseError
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
+from joserfc.errors import JoseError
 
-from kern.models import OIDCIdentitaet
+from kern import konfig, rechte
+from kern.models import Einstellungen, Nutzer, OIDCIdentitaet
+
+GUELTIG_SEKUNDEN = 600
+SITZUNG_VORGANG = "oidc_vorgang"
+# Die Anmeldeseite klappt danach die Passwortanmeldung auf.
+SITZUNG_PASSWORT_AUF = "anmeldung_passwort_auf"
+
+# Netz, Discovery, Token- und Signaturfehler: alles führt zu einer freundlichen Meldung.
+NETZFEHLER = (
+    requests.RequestException,
+    httpx.HTTPError,
+    AuthlibBaseError,
+    JoseError,
+    ValueError,
+    KeyError,
+    TypeError,
+)
+
+T_NICHT_ERREICHBAR = (
+    "Die Nextcloud ist gerade nicht erreichbar. Melde dich bitte mit deinem Passwort an "
+    "oder versuch es später noch einmal."
+)
+T_VERBINDEN_NICHT_ERREICHBAR = (
+    "Die Nextcloud ist gerade nicht erreichbar. Versuch es bitte später noch einmal."
+)
+T_FALSCH_EINGERICHTET = (
+    "Die Anmeldung mit Nextcloud ist nicht richtig eingerichtet. Wende dich an die Betreuung."
+)
+T_ABGELAUFEN = "Die Anmeldung ist abgelaufen oder ungültig. Bitte versuch es noch einmal."
+T_NICHT_BESTAETIGT = (
+    "Die Nextcloud-Anmeldung konnte nicht bestätigt werden. Bitte versuch es noch einmal."
+)
+T_KEINE_EMAIL = (
+    "Die Nextcloud hat keine E-Mail-Adresse mitgeschickt. Trag deine E-Mail-Adresse in der "
+    "Nextcloud ein oder melde dich mit Passwort an."
+)
+T_EMAIL_VERGEBEN = (
+    "Zu dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich einmal mit Passwort an "
+    "und verbinde es unter ‚Mein Konto‘ mit der Nextcloud."
+)
+T_AUSGESCHALTET = "Dieses Konto ist ausgeschaltet. Wende dich bitte an die Betreuung."
+T_FALSCHE_GRUPPE = (
+    "Dein Nextcloud-Konto gehört nicht zur Gruppe ‚{gruppe}‘. Wende dich an die Betreuung."
+)
+T_KEINE_GRUPPEN = (
+    "Die Nextcloud meldet keine Gruppen. Die Betreuung muss die Gruppenbeschränkung prüfen."
+)
+T_NICHT_MEHR_ANGEMELDET = (
+    "Zum Verbinden musst du mit demselben Konto angemeldet bleiben. Bitte versuch es noch einmal."
+)
+T_FREMDE_IDENTITAET = "Dieses Nextcloud-Konto ist schon mit einem anderen Konto verbunden."
+T_SCHON_VERBUNDEN = "Dein Konto ist schon mit einem anderen Nextcloud-Konto verbunden."
+T_VERBUNDEN = "Dein Konto ist jetzt mit der Nextcloud verbunden."
 
 
-def ist_eingerichtet():
-    return bool(settings.OIDC_ISSUER and settings.OIDC_CLIENT_ID and settings.OIDC_CLIENT_SECRET)
+class Abbruch(Exception):
+    """Ein für Menschen verständlicher Grund, den Ablauf zu beenden."""
 
 
-def client():
+def redirect_uri() -> str:
+    from django.conf import settings
+
+    return settings.OEFFENTLICHE_URL + reverse("kern:oidc_callback")
+
+
+def _zugang() -> konfig.OidcZugang:
+    zugang = konfig.oidc()
+    if zugang is None:
+        raise Http404("Die Anmeldung mit Nextcloud ist nicht eingerichtet.")
+    return zugang
+
+
+def _anbieter_erzeugen(zugang: konfig.OidcZugang):
+    """authlib-Client für die Nextcloud (in Tests ersetzt durch ``oidc_fake``)."""
     from authlib.integrations.django_client import OAuth
 
-    if not ist_eingerichtet():
-        raise Http404("Die Nextcloud-Anmeldung ist noch nicht eingerichtet.")
-    if not settings.OIDC_ISSUER.startswith(
-        "https://"
-    ) or not settings.OIDC_DISCOVERY_URL.startswith("https://"):
-        raise PermissionDenied("Der Nextcloud-Anbieter muss HTTPS verwenden.")
-    oauth = OAuth()
-    return oauth.register(
+    return OAuth().register(
         "nextcloud",
-        client_id=settings.OIDC_CLIENT_ID,
-        client_secret=settings.OIDC_CLIENT_SECRET,
-        server_metadata_url=settings.OIDC_DISCOVERY_URL,
-        client_kwargs={
-            "scope": "openid profile email",
-            "code_challenge_method": "S256",
-            "timeout": 15,
-        },
+        client_id=zugang.client_id,
+        client_secret=zugang.client_secret,
+        server_metadata_url=zugang.discovery_url,
+        client_kwargs={"scope": _scope(zugang), "code_challenge_method": "S256", "timeout": 15},
     )
 
 
-def _start(request, verknuepfen=False):
-    anbieter = client()
-    metadata = anbieter.load_server_metadata()
-    if metadata.get("issuer") != settings.OIDC_ISSUER:
-        raise PermissionDenied("Die Anbieterkennung stimmt nicht mit der Konfiguration überein.")
+def _scope(zugang: konfig.OidcZugang) -> str:
+    return "openid email profile groups" if zugang.gruppe else "openid email profile"
+
+
+def _metadaten_pruefen(anbieter, zugang: konfig.OidcZugang) -> dict:
+    if not zugang.issuer.startswith("https://") or not zugang.discovery_url.startswith(
+        "https://"
+    ):
+        raise Abbruch(T_FALSCH_EINGERICHTET)
+    metadaten = anbieter.load_server_metadata()
+    if metadaten.get("issuer") != zugang.issuer:
+        raise Abbruch(T_FALSCH_EINGERICHTET)
     for feld in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
-        if not str(metadata.get(feld, "")).startswith("https://"):
-            raise PermissionDenied("Die Nextcloud-Anmeldeendpunkte müssen HTTPS verwenden.")
-    nonce = secrets.token_urlsafe(32)
-    state = secrets.token_urlsafe(32)
-    request.session["oidc_vorgang"] = {
-        "state": state,
-        "nonce": nonce,
-        "zeit": timezone.now().timestamp(),
-        "nutzer": request.user.pk if verknuepfen else None,
-    }
-    return anbieter.authorize_redirect(
-        request,
-        settings.OEFFENTLICHE_URL + "/anmelden/nextcloud/callback",
-        state=state,
-        nonce=nonce,
-        **({"prompt": "login"} if verknuepfen else {}),
-    )
+        if not str(metadaten.get(feld, "")).startswith("https://"):
+            raise Abbruch(T_FALSCH_EINGERICHTET)
+    return metadaten
 
 
-def _start_mit_fehlerhinweis(request, verknuepfen=False):
-    import requests
-    from authlib.integrations.base_client.errors import OAuthError
+def _fehler(request, text: str, verknuepfen: bool):
+    messages.error(request, text)
+    if verknuepfen:
+        return redirect("kern:konto")
+    request.session[SITZUNG_PASSWORT_AUF] = True
+    return redirect("kern:anmelden")
 
+
+def _weiter(request) -> str:
+    ziel = request.GET.get("next", "")
+    if ziel and url_has_allowed_host_and_scheme(
+        ziel, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return ziel
+    return ""
+
+
+def _start(request, verknuepfen: bool):
+    zugang = _zugang()
     try:
-        return _start(request, verknuepfen)
-    except (requests.RequestException, OAuthError, ValueError, KeyError):
-        messages.error(request, "Die Nextcloud-Anmeldung ist vorübergehend nicht erreichbar.")
-        return redirect("kern:startseite" if verknuepfen else "kern:anmelden")
+        anbieter = _anbieter_erzeugen(zugang)
+        _metadaten_pruefen(anbieter, zugang)
+        state = secrets.token_urlsafe(32)
+        nonce = secrets.token_urlsafe(32)
+        request.session[SITZUNG_VORGANG] = {
+            "state": state,
+            "nonce": nonce,
+            "zeit": timezone.now().timestamp(),
+            "nutzer": request.user.pk if verknuepfen else None,
+            "weiter": "" if verknuepfen else _weiter(request),
+        }
+        return anbieter.authorize_redirect(
+            request,
+            redirect_uri(),
+            scope=_scope(zugang),
+            state=state,
+            nonce=nonce,
+            **({"prompt": "login"} if verknuepfen else {}),
+        )
+    except Abbruch as grund:
+        return _fehler(request, str(grund), verknuepfen)
+    except NETZFEHLER:
+        text = T_VERBINDEN_NICHT_ERREICHBAR if verknuepfen else T_NICHT_ERREICHBAR
+        return _fehler(request, text, verknuepfen)
 
 
 @require_GET
 def anmelden(request):
-    return _start_mit_fehlerhinweis(request)
+    return _start(request, verknuepfen=False)
 
 
 @login_required
 @require_POST
 def verbinden(request):
-    return _start_mit_fehlerhinweis(request, verknuepfen=True)
+    return _start(request, verknuepfen=True)
+
+
+def _claims_holen(request, zugang: konfig.OidcZugang, vorgang: dict) -> dict:
+    """Token tauschen und die bestätigten Claims (ID-Token, ergänzt um Userinfo) liefern."""
+    anbieter = _anbieter_erzeugen(zugang)
+    metadaten = _metadaten_pruefen(anbieter, zugang)
+    try:
+        token = anbieter.authorize_access_token(
+            request, claims_options={"iss": {"essential": True, "value": zugang.issuer}}
+        )
+    except (AuthlibBaseError, JoseError) as fehler:
+        raise Abbruch(T_NICHT_BESTAETIGT) from fehler
+    claims = dict(token.get("userinfo") or {})
+    # Zusätzlich zur Bibliotheksprüfung Issuer und die erwartete Nonce erzwingen.
+    if (
+        not token.get("id_token")
+        or claims.get("iss") != zugang.issuer
+        or not isinstance(claims.get("nonce"), str)
+        or not secrets.compare_digest(claims["nonce"].encode(), vorgang["nonce"].encode())
+        or not isinstance(claims.get("sub"), str)
+        or not 0 < len(claims["sub"]) <= 255
+    ):
+        raise Abbruch(T_NICHT_BESTAETIGT)
+    if metadaten.get("userinfo_endpoint"):
+        zusatz = dict(anbieter.userinfo(token=token) or {})
+        if zusatz.get("sub") != claims["sub"]:
+            raise Abbruch(T_NICHT_BESTAETIGT)
+        # Das ID-Token hat Vorrang; Userinfo ergänzt z. B. E-Mail oder Gruppen.
+        claims = {**zusatz, **claims}
+    return claims
+
+
+def _gruppe_pruefen(zugang: konfig.OidcZugang, claims: dict) -> None:
+    if not zugang.gruppe:
+        return
+    if "groups" not in claims:
+        raise Abbruch(T_KEINE_GRUPPEN)
+    gruppen = claims["groups"]
+    if isinstance(gruppen, str):
+        gruppen = [gruppen]
+    if zugang.gruppe not in (gruppen or []):
+        raise Abbruch(T_FALSCHE_GRUPPE.format(gruppe=zugang.gruppe))
+
+
+def _pruefung_merken(claims: dict) -> None:
+    e = Einstellungen.laden()
+    e.oidc_geprueft_am = timezone.now()
+    e.oidc_gruppen_verfuegbar = "groups" in claims
+    e.save(update_fields=["oidc_geprueft_am", "oidc_gruppen_verfuegbar"])
+
+
+def _verknuepfen(request, zugang, claims: dict, vorgang: dict) -> None:
+    nutzer = request.user
+    if not (nutzer.is_authenticated and nutzer.is_active and nutzer.pk == vorgang["nutzer"]):
+        raise Abbruch(T_NICHT_MEHR_ANGEMELDET)
+    if rechte.ist_betreuung(nutzer):
+        _pruefung_merken(claims)
+    _gruppe_pruefen(zugang, claims)
+    vorhanden = OIDCIdentitaet.objects.filter(issuer=zugang.issuer, subject=claims["sub"]).first()
+    if vorhanden and vorhanden.nutzer_id != nutzer.pk:
+        raise Abbruch(T_FREMDE_IDENTITAET)
+    try:
+        with transaction.atomic():
+            OIDCIdentitaet.objects.get_or_create(
+                issuer=zugang.issuer, subject=claims["sub"], defaults={"nutzer": nutzer}
+            )
+    except IntegrityError as fehler:
+        raise Abbruch(T_SCHON_VERBUNDEN) from fehler
+
+
+def _anzeigename(claims: dict, email: str) -> str:
+    for feld in ("name", "preferred_username"):
+        wert = claims.get(feld)
+        if isinstance(wert, str) and wert.strip():
+            return wert.strip()[:120]
+    return email.split("@")[0][:120]
+
+
+def _konto_finden_oder_anlegen(zugang, claims: dict) -> Nutzer:
+    identitaet = (
+        OIDCIdentitaet.objects.select_related("nutzer")
+        .filter(issuer=zugang.issuer, subject=claims["sub"])
+        .first()
+    )
+    if identitaet:
+        return identitaet.nutzer
+    email = claims.get("email")
+    email = email.strip().lower() if isinstance(email, str) else ""
+    if not email:
+        raise Abbruch(T_KEINE_EMAIL)
+    # Eine gleiche E-Mail-Adresse allein ist keine Kontoverknüpfung.
+    if Nutzer.objects.filter(email__iexact=email).exists():
+        raise Abbruch(T_EMAIL_VERGEBEN)
+    try:
+        with transaction.atomic():
+            nutzer = Nutzer.objects.create_user(email, anzeigename=_anzeigename(claims, email))
+            OIDCIdentitaet.objects.create(
+                nutzer=nutzer, issuer=zugang.issuer, subject=claims["sub"]
+            )
+    except IntegrityError as fehler:
+        raise Abbruch(T_EMAIL_VERGEBEN) from fehler
+    return nutzer
 
 
 @require_GET
 def callback(request):
-    import requests
-    from authlib.integrations.base_client.errors import OAuthError
-    from joserfc.errors import JoseError
-
-    if not ist_eingerichtet():
-        raise Http404("Die Nextcloud-Anmeldung ist nicht eingerichtet.")
-    vorgang = request.session.pop("oidc_vorgang", None)
+    zugang = _zugang()
+    vorgang = request.session.pop(SITZUNG_VORGANG, None)
+    verknuepfen = bool(vorgang and vorgang.get("nutzer") is not None)
     if (
         not vorgang
         or not secrets.compare_digest(
             request.GET.get("state", "").encode(), vorgang["state"].encode()
         )
-        or not 0 <= timezone.now().timestamp() - vorgang["zeit"] <= 600
+        or not 0 <= timezone.now().timestamp() - vorgang["zeit"] <= GUELTIG_SEKUNDEN
     ):
-        raise PermissionDenied("Die Anmeldung ist abgelaufen oder ungültig. Bitte erneut beginnen.")
+        return _fehler(request, T_ABGELAUFEN, request.user.is_authenticated)
     try:
-        token = client().authorize_access_token(
-            request, claims_options={"iss": {"essential": True, "value": settings.OIDC_ISSUER}}
-        )
-        claims = token.get("userinfo") or {}
-        # Zusätzlich zur Bibliotheksprüfung die zuvor erwartete Nonce erzwingen.
-        if (
-            not token.get("id_token")
-            or claims.get("iss") != settings.OIDC_ISSUER
-            or claims.get("nonce") != vorgang["nonce"]
-            or not isinstance(claims.get("sub"), str)
-            or not 0 < len(claims["sub"]) <= 255
-        ):
-            raise PermissionDenied("Die Nextcloud-Identität konnte nicht bestätigt werden.")
-    except (OAuthError, JoseError, requests.RequestException, ValueError, KeyError):
-        messages.error(
-            request,
-            "Die Nextcloud-Anmeldung konnte nicht bestätigt werden. Bitte erneut versuchen.",
-        )
-        return redirect("kern:anmelden")
-
-    identitaet = (
-        OIDCIdentitaet.objects.select_related("nutzer")
-        .filter(issuer=settings.OIDC_ISSUER, subject=claims["sub"])
-        .first()
-    )
-    if vorgang["nutzer"] is not None:
-        if (
-            not request.user.is_authenticated
-            or not request.user.is_active
-            or request.user.pk != vorgang["nutzer"]
-        ):
-            raise PermissionDenied("Zum Verbinden muss dasselbe Schulkonto noch angemeldet sein.")
-        if identitaet and identitaet.nutzer_id != request.user.pk:
-            raise PermissionDenied(
-                "Diese Nextcloud-Identität ist bereits einem anderen Konto zugeordnet."
-            )
-        try:
-            with transaction.atomic():
-                OIDCIdentitaet.objects.get_or_create(
-                    issuer=settings.OIDC_ISSUER,
-                    subject=claims["sub"],
-                    defaults={"nutzer": request.user, "erstellt_von": request.user},
-                )
-        except IntegrityError as fehler:
-            raise PermissionDenied(
-                "Für dein Konto ist bereits eine andere Nextcloud-Identität verbunden."
-            ) from fehler
-        messages.success(request, "Dein Konto ist jetzt mit Nextcloud verbunden.")
-        return redirect("kern:startseite")
-    if not identitaet or not identitaet.nutzer.is_active:
-        # Eine gleiche E-Mail-Adresse allein ist keine Kontoverknüpfung.
-        raise PermissionDenied(
-            "Diese Nextcloud-Identität ist keinem aktiven Schulkonto zugeordnet. "
-            "Bitte zuerst lokal anmelden und das Konto verbinden."
-        )
-    login(request, identitaet.nutzer, backend="django.contrib.auth.backends.ModelBackend")
-    return redirect("kern:startseite")
+        claims = _claims_holen(request, zugang, vorgang)
+        if verknuepfen:
+            _verknuepfen(request, zugang, claims, vorgang)
+            messages.success(request, T_VERBUNDEN)
+            return redirect("kern:konto")
+        _gruppe_pruefen(zugang, claims)
+        nutzer = _konto_finden_oder_anlegen(zugang, claims)
+        if not nutzer.is_active:
+            raise Abbruch(T_AUSGESCHALTET)
+    except Abbruch as grund:
+        return _fehler(request, str(grund), verknuepfen)
+    except NETZFEHLER:
+        text = T_VERBINDEN_NICHT_ERREICHBAR if verknuepfen else T_NICHT_ERREICHBAR
+        return _fehler(request, text, verknuepfen)
+    login(request, nutzer, backend="django.contrib.auth.backends.ModelBackend")
+    return redirect(vorgang.get("weiter") or "kern:startseite")
