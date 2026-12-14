@@ -696,3 +696,33 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .anhaenge__liste { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
 .anhaenge__liste li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .anhaenge__liste form { margin-left: auto; }
+
+/* Suche: Trefferliste und Vorschläge unter dem Suchfeld im Kopf */
+.suchseite__feld { margin: 0 0 1.25rem; padding-right: .3rem; }
+.suchseite__feld .knopf { min-height: 2.2rem; }
+.suchseite__beispiele { justify-content: center; }
+.treffer .liste__titel { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.treffer__auszug { display: block; margin: .25rem 0; overflow-wrap: anywhere; }
+.treffer mark, .vorschlaege mark { background: var(--vanille); color: var(--text); border-radius: 4px; padding: 0 .1em; }
+.kopf__suche { position: relative; }
+.vorschlaege { position: absolute; top: calc(100% + .5rem); left: 0; right: 0; z-index: 20; }
+.vorschlaege__liste {
+  list-style: none;
+  margin: 0;
+  padding: .3rem;
+  background: var(--weiss);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 0 var(--sand), 0 0 0 2px var(--sand);
+}
+.vorschlaege__punkt {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .45rem .6rem;
+  border-radius: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+.vorschlaege__punkt:hover, .vorschlaege__punkt:focus-visible { background: var(--grund); }
+.vorschlaege__punkt small { display: block; color: var(--leise); font-size: .8rem; }
+.vorschlaege__alle { color: var(--koralle-text); font-weight: 700; }

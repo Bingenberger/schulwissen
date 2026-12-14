@@ -8,7 +8,7 @@ from django.db.models import Q, Value
 from django.utils import timezone
 
 from .bereinigen import html_bereinigen, nur_text
-from .models import Seite, Stand, Verweis
+from .models import Anhang, Seite, Stand, Verweis
 from .rechte import sichtbare_seiten
 
 _LINK = re.compile(r"""href\s*=\s*["']/seiten/(\d+)/""")
@@ -31,11 +31,23 @@ def _schlagworte(werte) -> list[str]:
     return sauber
 
 
-def _suchvektor_aktualisieren(seite: Seite) -> None:
+def suchvektor_aktualisieren(seite: Seite) -> None:
+    """Suchvektor aus Titel und Schlagworten (A), Inhalt (B) und Text hochgeladener Anhänge (C).
+
+    Liest die gespeicherten Werte frisch aus der Datenbank, damit es keine Rolle
+    spielt, wie aktuell das übergebene Objekt ist.
+    """
+    titel, inhalt, schlagworte = Seite.objects.values_list("titel", "inhalt", "schlagworte").get(
+        pk=seite.pk
+    )
+    anhangstext = " ".join(
+        Anhang.objects.filter(seite_id=seite.pk, art="upload").values_list("suchtext", flat=True)
+    )
     vektor = (
-        SearchVector(Value(seite.titel), weight="A", config="german")
-        + SearchVector(Value(" ".join(seite.schlagworte)), weight="A", config="german")
-        + SearchVector(Value(nur_text(seite.inhalt)), weight="B", config="german")
+        SearchVector(Value(titel), weight="A", config="german")
+        + SearchVector(Value(" ".join(schlagworte)), weight="A", config="german")
+        + SearchVector(Value(nur_text(inhalt)), weight="B", config="german")
+        + SearchVector(Value(anhangstext), weight="C", config="german")
     )
     Seite.objects.filter(pk=seite.pk).update(suchvektor=vektor)
 
@@ -63,7 +75,7 @@ def anlegen(autor, titel, inhalt, *, bereich=None, schlagworte=(), nur_betreuung
         nur_betreuung=nur_betreuung,
     )
     _neuer_stand(seite, autor)
-    _suchvektor_aktualisieren(seite)
+    suchvektor_aktualisieren(seite)
     verweise_aktualisieren(seite)
     return seite
 
@@ -88,7 +100,7 @@ def speichern(
     seite.save()
     if geaendert or seite.aktueller_stand_id is None:
         stand = _neuer_stand(seite, autor)
-        _suchvektor_aktualisieren(seite)
+        suchvektor_aktualisieren(seite)
         verweise_aktualisieren(seite)
         return stand
     return seite.aktueller_stand
@@ -104,7 +116,7 @@ def wiederherstellen(seite, stand, autor) -> Stand:
     seite.schlagworte = list(stand.schlagworte)
     seite.save()
     neu = _neuer_stand(seite, autor)
-    _suchvektor_aktualisieren(seite)
+    suchvektor_aktualisieren(seite)
     verweise_aktualisieren(seite)
     return neu
 

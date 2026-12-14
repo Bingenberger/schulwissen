@@ -8,11 +8,12 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.postgres.search import SearchVector
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Value
 
 from nextcloud.zugriff import pfad_im_ordner
 
-from . import extraktion
+from . import dienste, extraktion
 from .models import Anhang
 from .rechte import darf_bearbeiten
 
@@ -49,10 +50,12 @@ def hochladen(seite, nutzer, datei) -> Anhang:
             except extraktion.NichtLesbar as grund:
                 logger.info("Anhang %s ohne Suchtext: %s", anhang.name, grund)
         anhang.suchtext = suchtext
-        anhang.save()
-        Anhang.objects.filter(pk=anhang.pk).update(
-            suchvektor=SearchVector(Value(suchtext), weight="C", config="german")
-        )
+        with transaction.atomic():
+            anhang.save()
+            Anhang.objects.filter(pk=anhang.pk).update(
+                suchvektor=SearchVector(Value(suchtext), weight="C", config="german")
+            )
+            dienste.suchvektor_aktualisieren(seite)
     except Exception:
         anhang.datei.delete(save=False)
         raise
@@ -62,7 +65,9 @@ def hochladen(seite, nutzer, datei) -> Anhang:
 def entfernen(anhang, nutzer) -> None:
     if not darf_bearbeiten(nutzer, anhang.seite):
         raise PermissionDenied
-    anhang.delete()
+    with transaction.atomic():
+        anhang.delete()
+        dienste.suchvektor_aktualisieren(anhang.seite)
 
 
 def verknuepfen(seite, nutzer, ordner, pfad: str) -> Anhang:

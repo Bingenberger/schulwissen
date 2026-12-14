@@ -1,0 +1,50 @@
+{% extends "basis.html" %}
+{% block titel %}{% if begriff %}Suche: {{ begriff }}{% else %}Suche{% endif %}{% endblock %}
+
+{% block inhalt %}
+<h1>{% if begriff %}Suche nach „{{ begriff }}“{% else %}Suche{% endif %}</h1>
+
+<form class="suchfeld suchseite__feld" action="{% url 'suche:ergebnisse' %}" method="get" role="search">
+  <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
+  <label class="unsichtbar" for="seiten-suche">Suchbegriff</label>
+  <input id="seiten-suche" type="search" name="q" value="{{ begriff }}" placeholder="Wonach suchst du?">
+  <button class="knopf" type="submit">Suchen</button>
+</form>
+
+{% if begriff %}
+  {% if treffer %}
+    <p class="leise">{{ treffer|length }} Treffer</p>
+    <ul class="liste treffer">
+      {% for t in treffer %}
+        <li><a class="liste__punkt" href="{{ t.url }}"{% if t.art == "datei" %} rel="noopener" target="_blank"{% endif %}>
+          <span class="liste__titel">
+            <svg class="symbol" aria-hidden="true"><use href="#s-{% if t.art == 'datei' %}wolke{% elif t.art == 'anhang' %}datei{% else %}buch{% endif %}"></use></svg>
+            {{ t.titel }}
+            {% if t.siegel %}<span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen</span>{% endif %}
+          </span>
+          {% if t.auszug_html %}<span class="treffer__auszug">{{ t.auszug_html }}</span>{% endif %}
+          <span class="liste__neben">{% if t.art == "datei" %}Nextcloud · {{ t.bereich }}{% elif t.bereich %}{{ t.bereich }}{% endif %}</span>
+        </a></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="leer">
+      <div class="leer__symbol"><svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg></div>
+      <strong>Nichts gefunden</strong>
+      <p>Zu „{{ begriff }}“ gibt es noch keine Seite und keine Datei. Probier ein anderes Wort oder einen Wortanfang.</p>
+    </div>
+  {% endif %}
+{% else %}
+  <div class="leer">
+    <div class="leer__symbol"><svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg></div>
+    <strong>Wonach suchst du?</strong>
+    <p>Die Suche findet Seiten, Text in angehängten Dateien und Dateien aus der Nextcloud.</p>
+    {% if beispiele %}
+      <p>Zum Beispiel:</p>
+      <ul class="schlagworte suchseite__beispiele">
+        {% for wort in beispiele %}<li><a class="schlagwort" href="{% url 'suche:ergebnisse' %}?q={{ wort|urlencode }}">{{ wort }}</a></li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

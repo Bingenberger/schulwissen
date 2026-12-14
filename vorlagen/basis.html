@@ -20,10 +20,13 @@
     {% include "teile/marke.html" %}
 
     {% if user.is_authenticated %}
-      <form class="kopf__suche suchfeld suchfeld--klein" action="/suche/" method="get" role="search">
+      <form class="kopf__suche suchfeld suchfeld--klein" action="{% url 'suche:ergebnisse' %}" method="get" role="search">
         <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
         <label class="unsichtbar" for="kopf-suche">Suchen</label>
-        <input id="kopf-suche" type="search" name="q" placeholder="Suchen …" value="{{ request.GET.q|default:'' }}">
+        <input id="kopf-suche" type="search" name="q" placeholder="Suchen …" value="{{ request.GET.q|default:'' }}"
+               autocomplete="off" hx-get="{% url 'suche:vorschlaege' %}" hx-trigger="input changed delay:250ms, search"
+               hx-target="#kopf-vorschlaege" hx-swap="innerHTML">
+        <div id="kopf-vorschlaege" class="vorschlaege" aria-live="polite"></div>
       </form>
 
       <details class="kopf__person personenmenue" x-data

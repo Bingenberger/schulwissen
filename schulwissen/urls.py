@@ -12,4 +12,5 @@ urlpatterns = [
     path("", include("kern.urls")),
     path("", include("seiten.urls")),
     path("", include("nextcloud.urls")),
+    path("", include("suche.urls")),
 ]

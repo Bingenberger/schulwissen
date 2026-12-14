@@ -19,7 +19,7 @@
     {% endif %}
     {% if seite.schlagworte %}
       <ul class="schlagworte" aria-label="Schlagworte">
-        {% for wort in seite.schlagworte %}<li><a class="schlagwort" href="/suche/?q={{ wort|urlencode }}">{{ wort }}</a></li>{% endfor %}
+        {% for wort in seite.schlagworte %}<li><a class="schlagwort" href="{% url 'suche:ergebnisse' %}?q={{ wort|urlencode }}">{{ wort }}</a></li>{% endfor %}
       </ul>
     {% endif %}
     {% include "seiten/_anhaenge.html" %}
