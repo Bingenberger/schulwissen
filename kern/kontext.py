@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.utils.functional import SimpleLazyObject
 
 from kern import rechte, zusatz
@@ -22,4 +23,7 @@ def oberflaeche(request) -> dict:
         "ist_betreuung": rechte.ist_betreuung(getattr(request, "user", None)),
         "zusatz_kacheln": [z.kachel for z in aktive if z.kachel],
         "zusatz_navigation": [eintrag for z in aktive for eintrag in z.navigation],
+        # Für die Prüfung im Browser, bevor eine zu große Datei losgeschickt wird.
+        "anhang_max_bytes": settings.ANHANG_MAX_BYTES,
+        "anhang_max_mb": f"{settings.ANHANG_MAX_BYTES / (1024 * 1024):.1f}".removesuffix(".0"),
     }

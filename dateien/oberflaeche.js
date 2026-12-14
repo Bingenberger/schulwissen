@@ -308,6 +308,114 @@
     pfad.closest("form").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
+  /* Zu große Dateien gar nicht erst losschicken: Der Proxy davor würde sie
+   * abweisen, und die getippte Seite wäre weg. Die Grenze steht am Feld
+   * (data-max-bytes, aus SW_ANHANG_MAX_MB); der Server prüft trotzdem. */
+  function mb(byte) {
+    return (byte / (1024 * 1024)).toFixed(1).replace(/\.0$/, "").replace(".", ",");
+  }
+
+  function dateiPruefen(feld) {
+    const grenze = Number(feld.dataset.maxBytes);
+    const dateien = [...(feld.files || [])];
+    let text = "";
+    if (grenze > 0) {
+      const zuGross = dateien.find((d) => d.size > grenze);
+      const summe = dateien.reduce((s, d) => s + d.size, 0);
+      if (zuGross) {
+        text =
+          `„${zuGross.name}“ ist zu groß. Eine Datei darf höchstens ${mb(grenze)} MB haben. ` +
+          "Lege große Dateien bitte in die Nextcloud und verknüpfe sie.";
+      } else if (summe > grenze) {
+        text =
+          `Zusammen sind die Dateien größer als ${mb(grenze)} MB. ` +
+          "Wähle bitte weniger auf einmal aus und lade den Rest danach hoch.";
+      }
+    }
+    const id = (feld.id || feld.name) + "_zu_gross";
+    let meldung = document.getElementById(id);
+    if (text && !meldung) {
+      meldung = document.createElement("span");
+      meldung.id = id;
+      meldung.className = "feld__fehler";
+      meldung.setAttribute("role", "alert");
+      feld.after(meldung);
+      const beschrieben = feld.getAttribute("aria-describedby");
+      feld.setAttribute("aria-describedby", beschrieben ? `${beschrieben} ${id}` : id);
+    }
+    if (meldung) {
+      meldung.textContent = text;
+      meldung.hidden = !text;
+    }
+    if (text) feld.setAttribute("aria-invalid", "true");
+    else feld.removeAttribute("aria-invalid");
+    feld.setCustomValidity(text);
+    return !text;
+  }
+
+  document.addEventListener("change", (e) => {
+    if (e.target.matches && e.target.matches("input[type=file][data-max-bytes]")) {
+      dateiPruefen(e.target);
+    }
+  });
+  // Auch beim Abschicken (vor HTMX, das am Formular selbst lauscht).
+  document.addEventListener(
+    "submit",
+    (e) => {
+      const felder = [...e.target.querySelectorAll("input[type=file][data-max-bytes]")];
+      const falsch = felder.filter((f) => !dateiPruefen(f));
+      if (falsch.length) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        falsch[0].focus();
+      }
+    },
+    true,
+  );
+
+  /* Scheitert eine HTMX-Anfrage, sagen wir es – statt dass nichts passiert. */
+  const ALLGEMEIN = "Das hat nicht geklappt. Bitte versuch es gleich noch einmal.";
+
+  function netzfehlerZeigen(text) {
+    const platz = document.getElementById("netzfehler");
+    if (!platz) return;
+    platz.querySelector("p").textContent = text;
+    platz.hidden = false;
+  }
+
+  function netzfehlerText(status) {
+    const platz = document.getElementById("netzfehler");
+    if (status === 413) {
+      const grenze = platz && platz.dataset.maxMb;
+      return (
+        "Die Datei ist zu groß" +
+        (grenze ? ` – höchstens ${grenze.replace(".", ",")} MB.` : ".") +
+        " Lege große Dateien bitte in die Nextcloud und verknüpfe sie."
+      );
+    }
+    if (status === 403) {
+      return (
+        "Das darfst du hier nicht – oder du bist nicht mehr angemeldet. " +
+        "Lade die Seite bitte neu und versuch es noch einmal."
+      );
+    }
+    return ALLGEMEIN;
+  }
+
+  document.addEventListener("htmx:responseError", (e) => {
+    netzfehlerZeigen(netzfehlerText(e.detail.xhr ? e.detail.xhr.status : 0));
+  });
+  document.addEventListener("htmx:sendError", () => netzfehlerZeigen(ALLGEMEIN));
+  document.addEventListener("htmx:afterRequest", (e) => {
+    const platz = document.getElementById("netzfehler");
+    if (platz && e.detail.successful) platz.hidden = true;
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("[data-netzfehler-zu]")) {
+      document.getElementById("netzfehler").hidden = true;
+    }
+  });
+
   function aufbauen(wurzel) {
     wurzel.querySelectorAll("[data-kopieren]").forEach(kopierknopfAufbauen);
     wurzel.querySelectorAll(".schlagwort-feld").forEach(schlagworteAufbauen);

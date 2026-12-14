@@ -367,6 +367,21 @@ img { max-width: 100%; height: auto; }
 .hinweis--fehler { background: var(--pfirsich); }
 .hinweis--fehler .symbol { color: var(--koralle-text); }
 
+/* Meldung bei gescheiterten HTMX-Anfragen: unten, immer im Blick. */
+.netzfehler {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 50;
+  width: min(36rem, calc(100% - 2rem));
+  margin: 0;
+  align-items: center;
+  box-shadow: 0 6px 24px rgb(0 0 0 / .18);
+}
+.netzfehler[hidden] { display: none; }
+.netzfehler p { flex: 1; margin: 0; }
+
 /* Freundlicher Leerzustand: „Hier ist noch nichts – leg los!“ */
 .leer {
   text-align: center;
@@ -411,6 +426,7 @@ img { max-width: 100%; height: auto; }
 .feld input:focus-visible { outline-offset: 1px; }
 .feld__hilfe { display: block; color: var(--leise); font-size: .9rem; margin-top: .3rem; }
 .feld__fehler { display: block; color: var(--koralle-text); font-weight: 700; font-size: .9rem; margin-top: .3rem; }
+.feld__fehler[hidden] { display: none; }
 .feld--fehler input { border-color: var(--koralle-text); }
 
 /* --- Anmeldeseiten -------------------------------------------------------- */

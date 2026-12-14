@@ -258,3 +258,67 @@ def test_nur_pausenhof_css_und_favicon_in_pausenfarbe():
     dateien = django_settings.BASIS / "dateien"
     assert "#ff8a5b" in (dateien / "favicon.svg").read_text()
     assert sorted(p.name for p in dateien.glob("*.css")) == ["pausenhof.css"]
+
+
+# --- Zu große Dateien und Netzfehler (Abschlussprüfung) -----------------------
+
+
+def _datei_eingaben(html: str) -> list[str]:
+    return re.findall(r"<input[^>]*type=\"file\"[^>]*>", html)
+
+
+def test_dateifelder_kennen_die_grenze(client_kollegin, kollegin, settings):
+    from seiten.dienste import anlegen
+
+    settings.ANHANG_MAX_BYTES = 3 * 1024 * 1024
+    seite = anlegen(kollegin, "Ausflug", "<p>x</p>")
+    for url in (
+        reverse("seiten:neu") + "?vorlage=0",
+        reverse("seiten:bearbeiten", args=[seite.pk]),
+        reverse("seiten:ansehen", args=[seite.pk]),
+    ):
+        eingaben = _datei_eingaben(client_kollegin.get(url).content.decode())
+        assert eingaben, url
+        for e in eingaben:
+            assert 'data-max-bytes="3145728"' in e, (url, e)
+
+
+def test_logofeld_kennt_die_grenze(client_betreuung):
+    from verwaltung.formulare import LOGO_MAX
+
+    html = client_betreuung.get(reverse("verwaltung:schule")).content.decode()
+    (eingabe,) = _datei_eingaben(html)
+    assert f'data-max-bytes="{LOGO_MAX}"' in eingabe
+
+
+def test_netzfehler_platz_auf_jeder_seite(client_kollegin, kollegin, settings):
+    settings.ANHANG_MAX_BYTES = 25 * 1024 * 1024
+    html = client_kollegin.get(reverse("kern:startseite")).content.decode()
+    (platz,) = re.findall(r'<div[^>]*id="netzfehler"[^>]*>', html)
+    assert 'role="alert"' in platz and "hidden" in platz
+    assert 'data-max-mb="25"' in platz
+    # Die Helfer laufen überall, wo HTMX laufen kann – genau einmal.
+    assert html.count("oberflaeche.js") == 1
+    neu = client_kollegin.get(reverse("seiten:neu") + "?vorlage=0").content.decode()
+    assert neu.count("oberflaeche.js") == 1
+
+
+def test_oberflaeche_js_faengt_fehler_ab():
+    js = (django_settings.BASIS / "dateien" / "oberflaeche.js").read_text()
+    for teil in (
+        "htmx:responseError",
+        "htmx:sendError",
+        "data-max-bytes",
+        "Das hat nicht geklappt. Bitte versuch es gleich noch einmal.",
+        "Die Datei ist zu groß",
+        "413",
+        "403",
+    ):
+        assert teil in js, teil
+
+
+def test_nginx_grenze_passt_zur_app():
+    conf = (django_settings.BASIS / "deploy" / "nginx-schulwissen.conf").read_text()
+    (grenze,) = re.findall(r"client_max_body_size (\d+)m;", conf)
+    assert 25 < int(grenze) <= 35  # etwas über der Vorgabe von SW_ANHANG_MAX_MB (25)
+    assert "SW_ANHANG_MAX_MB" in conf

@@ -78,7 +78,9 @@ class SchuleFormular(forms.Form):
     logo = forms.FileField(
         label="Logo (freiwillig)", required=False,
         help_text="Ein Bild als PNG, JPG oder WebP, höchstens 1 MB. Es erscheint oben links.",
-        widget=forms.ClearableFileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
+        widget=forms.ClearableFileInput(
+            attrs={"accept": "image/png,image/jpeg,image/webp", "data-max-bytes": LOGO_MAX}
+        ),
     )
     logo_weg = forms.BooleanField(label="Logo entfernen", required=False)
 

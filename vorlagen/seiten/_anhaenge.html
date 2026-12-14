@@ -38,7 +38,7 @@
     <form method="post" enctype="multipart/form-data" action="{% url 'seiten:anhang_hochladen' seite.pk %}" hx-post="{% url 'seiten:anhang_hochladen' seite.pk %}" hx-encoding="multipart/form-data" hx-target="#anhaenge" hx-swap="outerHTML">{% csrf_token %}
       <div class="feld">
         <label for="anhang-dateien">Datei anhängen</label>
-        <input id="anhang-dateien" type="file" name="dateien" multiple required>
+        <input id="anhang-dateien" type="file" name="dateien" multiple required data-max-bytes="{{ anhang_max_bytes }}">
       </div>
       <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Hochladen</button>
     </form>

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{% static 'pausenhof.css' %}">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+  <script src="{% static 'oberflaeche.js' %}" defer></script>
   {% block kopf_extra %}{% endblock %}
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -70,5 +71,11 @@
     {% endfor %}
     {% block inhalt %}{% endblock %}
   </main>
+  {# Meldung, wenn eine HTMX-Anfrage scheitert (oberflaeche.js füllt sie). #}
+  <div id="netzfehler" class="hinweis hinweis--fehler netzfehler" role="alert" data-max-mb="{{ anhang_max_mb }}" hidden>
+    <svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg>
+    <p></p>
+    <button class="knopf-zweit" type="button" data-netzfehler-zu>Schließen</button>
+  </div>
 </body>
 </html>

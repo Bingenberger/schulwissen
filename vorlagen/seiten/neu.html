@@ -3,7 +3,6 @@
 {% block titel %}Neue Seite{% endblock %}
 {% block kopf_extra %}{% if formular %}
   <script src="{% static 'vendor/editor.js' %}" defer></script>
-  <script src="{% static 'oberflaeche.js' %}" defer></script>
 {% endif %}{% endblock %}
 
 {% block inhalt %}
@@ -23,7 +22,7 @@
     {% include "seiten/_formular.html" %}
     <div class="feld">
       <label for="neu-dateien">Dateien anhängen (optional)</label>
-      <input id="neu-dateien" type="file" name="dateien" multiple>
+      <input id="neu-dateien" type="file" name="dateien" multiple data-max-bytes="{{ anhang_max_bytes }}">
     </div>
     <div class="knopfreihe">
       <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Seite anlegen</button>
