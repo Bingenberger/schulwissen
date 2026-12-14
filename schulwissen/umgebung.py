@@ -20,16 +20,18 @@ _FEHLT = object()
 
 
 def text(name: str, standard: object = _FEHLT) -> str:
+    """``NAME_FILE`` (Secretdatei) vor ``NAME`` vor der Vorgabe. Leer heißt: nicht gesetzt."""
     datei = os.environ.get(name + "_FILE")
     if datei:
         wert = Path(datei).read_text().strip()
-        if not wert:
-            raise EinstellungFehlt(f"Die Secretdatei für {name} ist leer.")
-        return wert
+        if wert:
+            return wert
     wert = os.environ.get(name)
     if wert:
         return wert
     if standard is _FEHLT:
+        if datei:
+            raise EinstellungFehlt(f"Die Secretdatei für {name} ist leer ({datei}).")
         raise EinstellungFehlt(
             f"Die Umgebungsvariable {name} fehlt. Siehe .env.example und README.md."
         )

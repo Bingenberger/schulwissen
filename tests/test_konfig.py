@@ -155,3 +155,29 @@ def test_leere_oder_leerzeichen_setting_gilt_als_ungesetzt(db, settings):
     settings.NEXTCLOUD_NUTZER = ""
     assert konfig.nextcloud().url == "https://cloud.db"
     assert konfig.von_plattform() == set()
+
+
+# --- Secretdateien (Abschlussprüfung) -----------------------------------------
+
+
+def test_leere_secretdatei_gilt_als_nicht_gesetzt(monkeypatch, tmp_path):
+    from schulwissen import umgebung
+
+    leer = tmp_path / "leer"
+    leer.write_text("  \n")
+    voll = tmp_path / "voll"
+    voll.write_text("geheim\n")
+    monkeypatch.delenv("SW_PROBE", raising=False)
+    monkeypatch.setenv("SW_PROBE_FILE", str(leer))
+    # Mit Vorgabe: die Vorgabe gilt, oder eine gesetzte Variable.
+    assert umgebung.text("SW_PROBE", "vorgabe") == "vorgabe"
+    monkeypatch.setenv("SW_PROBE", "aus-variable")
+    assert umgebung.text("SW_PROBE", "vorgabe") == "aus-variable"
+    # Pflichtwert ohne Ersatz: klarer Fehler, der die leere Datei nennt.
+    monkeypatch.delenv("SW_PROBE")
+    with pytest.raises(umgebung.EinstellungFehlt, match="SW_PROBE.*leer"):
+        umgebung.text("SW_PROBE")
+    # Eine gefüllte Datei hat Vorrang.
+    monkeypatch.setenv("SW_PROBE_FILE", str(voll))
+    monkeypatch.setenv("SW_PROBE", "aus-variable")
+    assert umgebung.text("SW_PROBE", "vorgabe") == "geheim"
