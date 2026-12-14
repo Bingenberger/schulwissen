@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+import re
+
+from django.contrib.postgres.search import SearchVector
+from django.db import transaction
+from django.db.models import Q, Value
+from django.utils import timezone
+
+from .bereinigen import html_bereinigen, nur_text
+from .models import Seite, Stand, Verweis
+from .rechte import sichtbare_seiten
+
+_LINK = re.compile(r"""href\s*=\s*["']/seiten/(\d+)/""")
+
+
+class Konflikt(Exception):
+    """Die Seite wurde inzwischen von jemand anderem geändert."""
+
+    def __init__(self, aktuell: Stand):
+        super().__init__("Die Seite wurde inzwischen geändert.")
+        self.aktuell = aktuell
+
+
+def _schlagworte(werte) -> list[str]:
+    sauber: list[str] = []
+    for w in werte or ():
+        w = " ".join(str(w).split())
+        if w and w not in sauber:
+            sauber.append(w)
+    return sauber
+
+
+def _suchvektor_aktualisieren(seite: Seite) -> None:
+    vektor = (
+        SearchVector(Value(seite.titel), weight="A", config="german")
+        + SearchVector(Value(" ".join(seite.schlagworte)), weight="A", config="german")
+        + SearchVector(Value(nur_text(seite.inhalt)), weight="B", config="german")
+    )
+    Seite.objects.filter(pk=seite.pk).update(suchvektor=vektor)
+
+
+def _neuer_stand(seite: Seite, autor) -> Stand:
+    stand = Stand.objects.create(
+        seite=seite,
+        titel=seite.titel,
+        inhalt=seite.inhalt,
+        schlagworte=list(seite.schlagworte),
+        autor=autor,
+    )
+    seite.aktueller_stand = stand
+    seite.save(update_fields=["aktueller_stand", "geaendert"])
+    return stand
+
+
+@transaction.atomic
+def anlegen(autor, titel, inhalt, *, bereich=None, schlagworte=(), nur_betreuung=False) -> Seite:
+    seite = Seite.objects.create(
+        titel=titel.strip(),
+        inhalt=html_bereinigen(inhalt),
+        schlagworte=_schlagworte(schlagworte),
+        bereich=bereich,
+        nur_betreuung=nur_betreuung,
+    )
+    _neuer_stand(seite, autor)
+    _suchvektor_aktualisieren(seite)
+    verweise_aktualisieren(seite)
+    return seite
+
+
+@transaction.atomic
+def speichern(
+    seite, autor, *, titel, inhalt, schlagworte, bereich, nur_betreuung,
+    basis_stand_id: int | None, trotzdem: bool = False,
+) -> Stand:  # fmt: skip
+    seite = Seite.objects.select_for_update().get(pk=seite.pk)
+    if basis_stand_id != seite.aktueller_stand_id and not trotzdem:
+        raise Konflikt(seite.aktueller_stand)
+
+    titel = titel.strip()
+    inhalt = html_bereinigen(inhalt)
+    schlagworte = _schlagworte(schlagworte)
+    geaendert = (
+        titel != seite.titel or inhalt != seite.inhalt or schlagworte != list(seite.schlagworte)
+    )
+    seite.titel, seite.inhalt, seite.schlagworte = titel, inhalt, schlagworte
+    seite.bereich, seite.nur_betreuung = bereich, nur_betreuung
+    seite.save()
+    if geaendert or seite.aktueller_stand_id is None:
+        stand = _neuer_stand(seite, autor)
+        _suchvektor_aktualisieren(seite)
+        verweise_aktualisieren(seite)
+        return stand
+    return seite.aktueller_stand
+
+
+@transaction.atomic
+def wiederherstellen(seite, stand, autor) -> Stand:
+    seite = Seite.objects.select_for_update().get(pk=seite.pk)
+    seite.titel = stand.titel
+    seite.inhalt = html_bereinigen(stand.inhalt)
+    seite.schlagworte = list(stand.schlagworte)
+    seite.save()
+    neu = _neuer_stand(seite, autor)
+    _suchvektor_aktualisieren(seite)
+    verweise_aktualisieren(seite)
+    return neu
+
+
+def in_papierkorb(seite, nutzer) -> None:
+    Seite.objects.filter(pk=seite.pk).update(geloescht_am=timezone.now(), geloescht_von=nutzer)
+    seite.geloescht_am, seite.geloescht_von = timezone.now(), nutzer
+
+
+def aus_papierkorb(seite) -> None:
+    Seite.objects.filter(pk=seite.pk).update(geloescht_am=None, geloescht_von=None)
+    seite.geloescht_am, seite.geloescht_von = None, None
+
+
+@transaction.atomic
+def endgueltig_loeschen(seite) -> None:
+    Seite.objects.filter(pk=seite.pk).update(aktueller_stand=None)
+    seite.delete()
+
+
+@transaction.atomic
+def verweise_aktualisieren(seite) -> None:
+    ziele = {int(i) for i in _LINK.findall(seite.inhalt or "")}
+    ziele.discard(seite.pk)
+    vorhanden = set(Seite.objects.filter(pk__in=ziele).values_list("pk", flat=True))
+    seite.verweise_ausgehend.filter(von_hand=False).exclude(nach_id__in=vorhanden).delete()
+    bestehend = set(seite.verweise_ausgehend.values_list("nach_id", flat=True))
+    Verweis.objects.bulk_create(
+        [Verweis(von=seite, nach_id=i, von_hand=False) for i in vorhanden - bestehend]
+    )
+
+
+def verwandte(seite, nutzer) -> list[Seite]:
+    return list(
+        sichtbare_seiten(nutzer)
+        .filter(Q(verweise_eingehend__von=seite) | Q(verweise_ausgehend__nach=seite))
+        .exclude(pk=seite.pk)
+        .distinct()
+        .order_by("titel")
+    )
