@@ -261,6 +261,50 @@ def test_lokales_konto_mit_startpasswort(client_betreuung, client, mailoutbox):
     assert client.login(username="clara.neu@example.org", password=passwort)
 
 
+def test_neues_startpasswort(client_betreuung, client, kollegin):
+    url = reverse("verwaltung:person_passwort", args=[kollegin.pk])
+    # Der Knopf steckt in einer Nachfrage – nur bei anderen, nicht bei einem selbst.
+    liste = _text(client_betreuung.get(reverse("verwaltung:personen")))
+    zeile = _zeile(liste, "Anna Kaiser")
+    nachfrage = zeile[zeile.index("Neues Startpasswort"):]
+    assert url in nachfrage[: nachfrage.index("</details>")]
+    assert "Neues Startpasswort" not in _zeile(liste, "Bernd Betreuer")
+
+    assert client_betreuung.get(url).status_code == 405
+    antwort = client_betreuung.post(url)
+    assert antwort.status_code == 200
+    assert "no-store" in antwort["Cache-Control"]
+    passwort = re.search(r"data-startpasswort>([^<]+)<", _text(antwort)).group(1)
+    assert len(passwort) >= 12
+    kollegin.refresh_from_db()
+    assert kollegin.check_password(passwort)
+    assert not kollegin.check_password("pw-1234567890")
+    assert client.login(username="anna@example.org", password=passwort)
+
+
+def test_neues_startpasswort_fuer_nextcloud_konto(client_betreuung):
+    # Ein Konto aus der Nextcloud-Anmeldung hat kein Passwort. Ändert sich die
+    # Nextcloud-Adresse, kommt man so trotzdem wieder hinein.
+    nina = Nutzer.objects.create_user("nina@example.org", None, anzeigename="Nina Neu")
+    assert not nina.has_usable_password()
+    antwort = client_betreuung.post(reverse("verwaltung:person_passwort", args=[nina.pk]))
+    passwort = re.search(r"data-startpasswort>([^<]+)<", _text(antwort)).group(1)
+    nina.refresh_from_db()
+    assert nina.check_password(passwort)
+
+
+def test_neues_startpasswort_nicht_fuer_sich_selbst(client_betreuung, client_kollegin, betreuung):
+    url = reverse("verwaltung:person_passwort", args=[betreuung.pk])
+    antwort = client_betreuung.post(url, follow=True)
+    assert "Dein eigenes Passwort änderst du unter „Mein Konto“." in _meldungen(antwort)
+    betreuung.refresh_from_db()
+    assert betreuung.check_password("pw-1234567890")
+    assert client_kollegin.post(url).status_code == 403
+    assert client_betreuung.post(
+        reverse("verwaltung:person_passwort", args=[99999])
+    ).status_code == 404
+
+
 def test_lokales_konto_email_doppelt(client_betreuung, kollegin):
     antwort = client_betreuung.post(
         reverse("verwaltung:person_neu"), {"anzeigename": "Anna 2", "email": "ANNA@example.org"}

@@ -36,6 +36,13 @@
             {% endif %}
           </form>
           {% if p.pk != request.user.pk %}
+            <details class="pflege__aufklapp">
+              <summary>Neues Startpasswort<span class="unsichtbar">: {{ p }}</span></summary>
+              <p>{{ p }} bekommt ein neues Passwort, das alte gilt dann nicht mehr. Du siehst es einmal und gibst es weiter.</p>
+              <form method="post" action="{% url 'verwaltung:person_passwort' p.pk %}">{% csrf_token %}
+                <button class="knopf-zweit" type="submit">Ja, neues Passwort erzeugen</button>
+              </form>
+            </details>
             <details class="pflege__aufklapp gefahr">
               <summary>Deaktivieren<span class="unsichtbar">: {{ p }}</span></summary>
               <p>{{ p }} kann sich dann nicht mehr anmelden. Die Seiten bleiben, wie sie sind. Du kannst das jederzeit zurücknehmen.</p>

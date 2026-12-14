@@ -1,0 +1,21 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Neues Startpasswort{% endblock %}
+
+{% block verwaltung_inhalt %}
+<p class="zurueck"><a href="{% url 'verwaltung:personen' %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Alle Personen</a></p>
+<h1>Neues Startpasswort für {{ person }}</h1>
+<div class="karte">
+  <p>So meldet sich {{ person.vorname }} jetzt an:</p>
+  <dl class="angaben">
+    <dt>E-Mail-Adresse</dt><dd>{{ person.email }}</dd>
+    <dt>Startpasswort</dt><dd><code class="startpasswort" data-startpasswort>{{ passwort }}</code></dd>
+  </dl>
+  <div class="hinweis">
+    <svg class="symbol" aria-hidden="true"><use href="#s-schluessel"></use></svg>
+    <p>Das Startpasswort siehst du nur jetzt. Schreib es dir auf oder gib es gleich weiter. Danach kann {{ person.vorname }} es unter „Mein Konto“ ändern.</p>
+  </div>
+  <div class="knopfreihe">
+    <a class="knopf" href="{% url 'verwaltung:personen' %}">Fertig</a>
+  </div>
+</div>
+{% endblock %}

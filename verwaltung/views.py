@@ -357,6 +357,24 @@ def person_aktiv(request, pk):
     return redirect("verwaltung:personen")
 
 
+@nur_betreuung
+@never_cache
+@require_POST
+def person_passwort(request, pk):
+    """Neues Startpasswort für jemand anderen – etwa nach vergessenem Passwort ohne Mail
+    oder wenn die Nextcloud-Anmeldung nicht mehr passt. Steht nur auf dieser Antwort."""
+    person = get_object_or_404(Nutzer, pk=pk)
+    if person.pk == request.user.pk:
+        messages.error(request, "Dein eigenes Passwort änderst du unter „Mein Konto“.")
+        return redirect("verwaltung:personen")
+    passwort = startpasswort()
+    person.set_password(passwort)
+    person.save(update_fields=["password"])
+    return render(
+        request, "verwaltung/person_passwort.html", {"person": person, "passwort": passwort}
+    )
+
+
 # --- Listen: Bereiche, Gremien, Vorlagen --------------------------------------
 
 
