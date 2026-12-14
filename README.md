@@ -64,7 +64,7 @@ Im Echtbetrieb steht davor ein Proxy mit HTTPS (Beispiel: `deploy/nginx-schulwis
 Statt selbst zu bauen, kann das veröffentlichte Image verwendet werden (dann `docker compose build` weglassen):
 
 ```sh
-docker pull ghcr.io/bingenberger/schulwissen:0.1.0 && docker tag ghcr.io/bingenberger/schulwissen:0.1.0 schulwissen:0.1.0-dev
+docker pull ghcr.io/bingenberger/schulwissen:0.2.0 && docker tag ghcr.io/bingenberger/schulwissen:0.2.0 schulwissen:0.1.0-dev
 ```
 <!-- /schulplattform:installation -->
 
@@ -128,12 +128,19 @@ Hintergrundarbeit läuft jetzt im App-Container. Ein alter Timer
 (`schulwissen-nextcloud.timer`) kann weg:
 `sudo systemctl disable --now schulwissen-nextcloud.timer`.
 
-**Schulplattform:** Zuerst die Datenbank der App mit den Mitteln der
-Plattform sichern und prüfen, dass die Sicherung da und nicht leer ist – wie
-oben: ohne gültige Sicherung hier aufhören. Erst dann (ab hier wird gelöscht)
-die Datenbank der App neu (leer) anlegen und das neue Image ausrollen. `./install.sh apply` führt `platform_migrate` aus,
-`./install.sh app-setup schulwissen` legt das erste Konto an
-(`admin_anlegen`).
+**Schulplattform:** Auf dem Server im Ordner der Schulplattform, nach dem
+Holen der neuen Plattformversion:
+
+```sh
+./install.sh schulwissen-umstieg   # sichert Schulwissen, fragt nach und leert dann Datenbank und Anhänge
+./install.sh apply --bundle … --trusted-key … --reconfigure
+./install.sh app-setup schulwissen # erstes Konto (admin_anlegen)
+```
+
+`schulwissen-umstieg` fragt vorher nach und tut nichts, wenn die Datenbank schon
+zur neuen Version gehört. Wer zuerst `apply` aufruft, bekommt einen Hinweis auf
+den Befehl; die alte Version läuft bis dahin weiter. Die Sicherung passt nur
+zur alten Version.
 
 Danach richtet die Betreuung alles im Browser ein: [BETREUUNG.md](BETREUUNG.md).
 
