@@ -9,10 +9,17 @@ app_name = "seiten"
 urlpatterns = [
     path("seiten/neu", views.neu, name="neu"),
     path("seiten/schlagworte", views.schlagworte, name="schlagworte"),
+    path("seiten/seitensuche", views.seitensuche, name="seitensuche"),
     path("seiten/<int:pk>/", views.ansehen, name="ansehen"),
     path("seiten/<int:pk>/bearbeiten/", views.bearbeiten, name="bearbeiten"),
     path("seiten/<int:pk>/loeschen/", views.loeschen, name="loeschen"),
     path("seiten/<int:pk>/aus-papierkorb/", views.aus_papierkorb, name="aus_papierkorb"),
+    path("seiten/<int:pk>/verwandt/", views.verwandt_hinzufuegen, name="verwandt_hinzufuegen"),
+    path(
+        "seiten/<int:pk>/verwandt/<int:nach_id>/entfernen/",
+        views.verwandt_entfernen,
+        name="verwandt_entfernen",
+    ),
     path("seiten/<int:pk>/verlauf/", views.verlauf, name="verlauf"),
     path("seiten/<int:pk>/verlauf/<int:stand_id>/", views.stand, name="stand"),
     path(

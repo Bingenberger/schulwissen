@@ -8,6 +8,8 @@ from seiten.dienste import (
     aus_papierkorb,
     in_papierkorb,
     speichern,
+    verwandt_entfernen,
+    verwandt_hinzufuegen,
     verwandte,
     wiederherstellen,
 )  # fmt: skip
@@ -186,3 +188,15 @@ def test_startwerte_vorhanden(db):
     assert Vorlage.objects.filter(name="Ablauf").exists()
     assert Bereich.objects.filter(name="Beschlüsse & Protokolle").exists()
     assert "<h2>Ziele</h2><p></p>" in Vorlage.objects.get(name="Konzept").inhalt
+
+
+def test_verwandt_von_hand_ueberlebt_speichern(kollegin):
+    a = anlegen(kollegin, "A", "")
+    b = anlegen(kollegin, "B", "")
+    with pytest.raises(ValueError):
+        verwandt_hinzufuegen(a, a)
+    verwandt_hinzufuegen(a, b)
+    _speichern(a, kollegin, a.aktueller_stand_id, inhalt="<p>ohne Link</p>")
+    assert verwandte(a, kollegin) == [b] and verwandte(b, kollegin) == [a]
+    verwandt_entfernen(a, b.pk)
+    assert verwandte(a, kollegin) == []

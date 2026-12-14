@@ -1,0 +1,31 @@
+<section class="karte verwandt-hand" id="verwandt-hand" aria-labelledby="verwandt-hand-titel">
+  <h2 id="verwandt-hand-titel">Verwandte Seiten</h2>
+  <p class="leise">Seiten, auf die du im Text verlinkst, erscheinen von selbst. Hier kannst du weitere dazunehmen.</p>
+  {% if hand_verwandte %}
+    <ul class="verwandt-hand__liste">
+      {% for v in hand_verwandte %}
+        <li>
+          <a href="{% url 'seiten:ansehen' v.pk %}">{{ v.titel }}</a>
+          <form method="post" action="{% url 'seiten:verwandt_entfernen' seite.pk v.pk %}"
+                hx-post="{% url 'seiten:verwandt_entfernen' seite.pk v.pk %}" hx-target="#verwandt-hand" hx-swap="outerHTML">
+            {% csrf_token %}
+            <button class="verwandt-hand__weg" type="submit" aria-label="„{{ v.titel }}“ entfernen" title="Entfernen">×</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if fehler %}<p class="feld__fehler" role="alert">{{ fehler }}</p>{% endif %}
+  <form method="post" action="{% url 'seiten:verwandt_hinzufuegen' seite.pk %}" class="seitenwahl"
+        hx-post="{% url 'seiten:verwandt_hinzufuegen' seite.pk %}" hx-target="#verwandt-hand" hx-swap="outerHTML"
+        data-seitensuche="{% url 'seiten:seitensuche' %}?ohne={{ seite.pk }}">
+    {% csrf_token %}
+    <input type="hidden" name="nach" value="">
+    <label class="unsichtbar" for="verwandt-suche">Seite suchen</label>
+    <div class="suchfeld suchfeld--klein">
+      <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
+      <input id="verwandt-suche" type="text" name="suche" placeholder="Seite suchen …" autocomplete="off">
+      <button class="knopf-zweit seitenwahl__knopf" type="submit">Hinzufügen</button>
+    </div>
+  </form>
+</section>

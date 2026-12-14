@@ -177,7 +177,111 @@
     schreiben();
   }
 
+  /* Seitenwahl für „Verwandte Seiten“: Titel tippen, aus der Liste wählen,
+   * die Seite wird sofort verbunden (Formular per HTMX). Ohne JavaScript
+   * schickt das Formular den getippten Titel, der Server sucht ihn. */
+  function seitenwahlAufbauen(formular) {
+    if (formular.dataset.fertig) return;
+    formular.dataset.fertig = "ja";
+    const eingabe = formular.querySelector('input[name="suche"]');
+    const nach = formular.querySelector('input[name="nach"]');
+    const liste = document.createElement("ul");
+    liste.className = "schlagwort-eingabe__vorschlaege";
+    liste.id = eingabe.id + "_liste";
+    liste.setAttribute("role", "listbox");
+    liste.hidden = true;
+    formular.append(liste);
+    eingabe.setAttribute("role", "combobox");
+    eingabe.setAttribute("aria-autocomplete", "list");
+    eingabe.setAttribute("aria-expanded", "false");
+    eingabe.setAttribute("aria-controls", liste.id);
+
+    let treffer = [];
+    let aktiv = -1;
+    let timer;
+    let anfrage = 0;
+
+    function schliessen() {
+      liste.hidden = true;
+      liste.replaceChildren();
+      aktiv = -1;
+      eingabe.setAttribute("aria-expanded", "false");
+      eingabe.removeAttribute("aria-activedescendant");
+    }
+    function waehlen(seite) {
+      nach.value = seite.id;
+      eingabe.value = seite.titel;
+      schliessen();
+      formular.requestSubmit();
+    }
+    function zeigen() {
+      if (!treffer.length || document.activeElement !== eingabe) return schliessen();
+      liste.replaceChildren(
+        ...treffer.map((seite, i) => {
+          const li = document.createElement("li");
+          li.id = `${liste.id}_${i}`;
+          li.setAttribute("role", "option");
+          li.setAttribute("aria-selected", "false");
+          li.textContent = seite.titel;
+          li.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            waehlen(seite);
+          });
+          return li;
+        }),
+      );
+      aktiv = -1;
+      liste.hidden = false;
+      eingabe.setAttribute("aria-expanded", "true");
+    }
+    function laden() {
+      const nummer = ++anfrage;
+      const q = encodeURIComponent(eingabe.value.trim());
+      fetch(`${formular.dataset.seitensuche}&q=${q}`, { credentials: "same-origin" })
+        .then((r) => (r.ok ? r.json() : { seiten: [] }))
+        .then((d) => {
+          if (nummer !== anfrage) return;
+          treffer = d.seiten || [];
+          zeigen();
+        })
+        .catch(schliessen);
+    }
+
+    eingabe.addEventListener("input", () => {
+      nach.value = "";
+      clearTimeout(timer);
+      timer = setTimeout(laden, 150);
+    });
+    eingabe.addEventListener("focus", laden);
+    eingabe.addEventListener("blur", schliessen);
+    eingabe.addEventListener("keydown", (e) => {
+      const optionen = [...liste.children];
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && optionen.length) {
+        e.preventDefault();
+        aktiv = (aktiv + (e.key === "ArrowDown" ? 1 : -1) + optionen.length) % optionen.length;
+        optionen.forEach((o, i) => o.setAttribute("aria-selected", String(i === aktiv)));
+        eingabe.setAttribute("aria-activedescendant", optionen[aktiv].id);
+      } else if (e.key === "Enter" && !liste.hidden && aktiv >= 0) {
+        e.preventDefault();
+        waehlen(treffer[aktiv]);
+      } else if (e.key === "Escape") {
+        schliessen();
+      }
+    });
+  }
+
+  function aufbauen(wurzel) {
+    wurzel.querySelectorAll(".schlagwort-feld").forEach(schlagworteAufbauen);
+    wurzel.querySelectorAll("form[data-seitensuche]").forEach(seitenwahlAufbauen);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll(".schlagwort-feld").forEach(schlagworteAufbauen);
+    aufbauen(document);
+    // Nach dem Austausch durch HTMX neu aufbauen und weiter tippen können.
+    document.body.addEventListener("htmx:afterSettle", (e) => {
+      aufbauen(e.target);
+      const suche = e.target.querySelector && e.target.querySelector("#verwandt-suche");
+      if (suche) suche.focus({ preventScroll: true });
+    });
   });
 })();

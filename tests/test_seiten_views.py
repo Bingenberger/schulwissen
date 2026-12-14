@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from html.parser import HTMLParser
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from seiten.dienste import anlegen, in_papierkorb, speichern
-from seiten.models import Bereich, Seite, Stand, Vorlage
+from seiten.dienste import anlegen, aus_papierkorb, in_papierkorb, speichern
+from seiten.models import Bereich, Seite, Stand, Verweis, Vorlage
 from seiten.templatetags.seitenzeit import vor_wann
 
 JARGON = ("Eintrag", "Fassung", "Zugangsregel", "Dokumenttyp", "abgestimmt")
@@ -309,3 +310,225 @@ def test_kein_jargon_neu_konflikt_papierkorb(client_kollegin, kollegin, betreuun
 def test_vor_wann(abstand, text):
     jetzt = timezone.now()
     assert vor_wann(jetzt - abstand, jetzt) == text
+
+
+# --- Konflikt: was konflikt.html wirklich schickt ------------------------------
+
+
+class _VersteckteFelder(HTMLParser):
+    """Sammelt die versteckten Felder des Formulars mit dem Knopf „trotzdem speichern“."""
+
+    def __init__(self):
+        super().__init__()
+        self.formulare: list[list[tuple[str, str]]] = []
+        self._im_formular = False
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "form" and a.get("method") == "post":
+            self._im_formular = True
+            self.formulare.append([])
+        elif tag == "input" and self._im_formular and a.get("type") == "hidden":
+            self.formulare[-1].append((a["name"], a.get("value") or ""))
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self._im_formular = False
+
+
+def _trotzdem_daten(html: str) -> dict[str, str]:
+    parser = _VersteckteFelder()
+    parser.feed(html)
+    formulare = [f for f in parser.formulare if ("trotzdem", "1") in f]
+    assert len(formulare) == 1
+    daten = dict(formulare[0])
+    assert len(daten) == len(formulare[0]), "doppelte Feldnamen"
+    return daten
+
+
+def _konflikt_herbeifuehren(seite, anderer):
+    alt = seite.aktueller_stand_id
+    speichern(
+        seite, anderer, titel=seite.titel, inhalt="<p>Von jemand anderem</p>", schlagworte=[],
+        bereich=None, nur_betreuung=seite.nur_betreuung, basis_stand_id=alt,
+    )  # fmt: skip
+    return alt
+
+
+@pytest.mark.parametrize("haken", [True, False])
+def test_konflikt_rundreise_mit_gerenderten_feldern(client_betreuung, betreuung, kollegin, haken):
+    seite = anlegen(betreuung, "Plan", "<p>Anfang</p>", nur_betreuung=not haken)
+    alt = _konflikt_herbeifuehren(seite, kollegin)
+    bereich = Bereich.objects.get(name="Organisation")
+    url = reverse("seiten:bearbeiten", args=[seite.pk])
+    eingabe = {
+        "titel": "Plan neu",
+        "inhalt": '<p>Meine <strong>Zeilen</strong> &amp; "Zitat"</p>',
+        "schlagworte": "Aufsicht, Pause",
+        "bereich": bereich.pk,
+        "basis_stand_id": alt,
+    }
+    if haken:
+        eingabe["nur_betreuung"] = "on"
+    antwort = client_betreuung.post(url, eingabe)
+    assert antwort.status_code == 409
+
+    daten = _trotzdem_daten(antwort.content.decode())
+    assert "csrfmiddlewaretoken" in daten
+    antwort = client_betreuung.post(url, daten)
+    assert antwort.status_code == 302
+    seite.refresh_from_db()
+    assert seite.titel == "Plan neu"
+    assert seite.inhalt == '<p>Meine <strong>Zeilen</strong> &amp; "Zitat"</p>'
+    assert seite.schlagworte == ["Aufsicht", "Pause"]
+    assert seite.bereich == bereich
+    assert seite.nur_betreuung is haken
+    assert seite.aktueller_stand.autor == betreuung
+
+
+def test_konflikt_rundreise_kollegium(client_kollegin, kollegin, betreuung):
+    seite = anlegen(kollegin, "A", "<p>1</p>", bereich=Bereich.objects.get(name="Abläufe"))
+    alt = _konflikt_herbeifuehren(seite, betreuung)
+    url = reverse("seiten:bearbeiten", args=[seite.pk])
+    antwort = client_kollegin.post(
+        url, {"titel": "A", "inhalt": "<p>Meins</p>", "schlagworte": "", "bereich": "",
+              "basis_stand_id": alt},
+    )  # fmt: skip
+    daten = _trotzdem_daten(antwort.content.decode())
+    assert "nur_betreuung" not in daten
+    assert client_kollegin.post(url, daten).status_code == 302
+    seite.refresh_from_db()
+    assert seite.inhalt == "<p>Meins</p>" and seite.bereich is None and seite.schlagworte == []
+
+
+# --- Verwandte Seiten von Hand -------------------------------------------------
+
+
+def _hinzufuegen(client, seite, ziel, **kw):
+    return client.post(
+        reverse("seiten:verwandt_hinzufuegen", args=[seite.pk]), {"nach": ziel.pk}, **kw
+    )
+
+
+def test_verwandte_seite_von_hand_hinzufuegen_und_entfernen(client_kollegin, kollegin):
+    a = anlegen(kollegin, "Hausaufgaben", "")
+    b = anlegen(kollegin, "Ganztag", "")
+    antwort = _hinzufuegen(client_kollegin, a, b)
+    assert antwort.status_code == 302
+    assert antwort.url == reverse("seiten:bearbeiten", args=[a.pk])
+    assert Verweis.objects.filter(von=a, nach=b, von_hand=True).exists()
+
+    # In beide Richtungen sichtbar.
+    for seite, andere in ((a, b), (b, a)):
+        html = client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])).content.decode()
+        assert "Verwandte Seiten" in html
+        assert reverse("seiten:ansehen", args=[andere.pk]) in html
+
+    # Der Eintrag erscheint auf der Bearbeiten-Seite mit Entfernen-Knopf.
+    html = client_kollegin.get(reverse("seiten:bearbeiten", args=[a.pk])).content.decode()
+    entfernen = reverse("seiten:verwandt_entfernen", args=[a.pk, b.pk])
+    assert entfernen in html
+
+    # Speichern des Textes lässt die Hand-Verbindung stehen.
+    client_kollegin.post(reverse("seiten:bearbeiten", args=[a.pk]), _formular(a, inhalt="<p>x</p>"))
+    assert Verweis.objects.filter(von=a, nach=b, von_hand=True).exists()
+
+    assert client_kollegin.post(entfernen).status_code == 302
+    assert not Verweis.objects.filter(von=a, nach=b).exists()
+    html = client_kollegin.get(reverse("seiten:ansehen", args=[b.pk])).content.decode()
+    assert "Verwandte Seiten" not in html
+
+
+def test_verwandt_entfernen_laesst_link_aus_dem_text(client_kollegin, kollegin):
+    b = anlegen(kollegin, "B", "")
+    a = anlegen(kollegin, "A", f'<p><a href="/seiten/{b.pk}/">B</a></p>')
+    _hinzufuegen(client_kollegin, a, b)
+    client_kollegin.post(reverse("seiten:verwandt_entfernen", args=[a.pk, b.pk]))
+    # Der Link steht weiter im Text, also bleibt die automatische Verbindung.
+    assert Verweis.objects.filter(von=a, nach=b, von_hand=False).exists()
+
+
+def test_verwandt_htmx_liefert_abschnitt(client_kollegin, kollegin):
+    a = anlegen(kollegin, "A", "")
+    b = anlegen(kollegin, "Bauhof", "")
+    antwort = _hinzufuegen(client_kollegin, a, b, HTTP_HX_REQUEST="true")
+    html = antwort.content.decode()
+    assert antwort.status_code == 200
+    assert 'id="verwandt-hand"' in html and "Bauhof" in html and "<html" not in html
+
+
+def test_verwandt_nicht_mit_sich_selbst(client_kollegin, kollegin):
+    a = anlegen(kollegin, "A", "")
+    _hinzufuegen(client_kollegin, a, a)
+    assert not Verweis.objects.filter(von=a).exists()
+    url = reverse("seiten:seitensuche")
+    titel = [
+        s["titel"] for s in client_kollegin.get(url, {"q": "A", "ohne": a.pk}).json()["seiten"]
+    ]
+    assert "A" not in titel
+
+
+def test_verwandt_unsichtbare_seite_nicht_fuer_kollegium(client_kollegin, kollegin, betreuung):
+    a = anlegen(kollegin, "Ablauf Elternabend", "")
+    intern = anlegen(betreuung, "Ablauf intern", "", nur_betreuung=True)
+    weg = anlegen(kollegin, "Ablauf alt", "")
+    in_papierkorb(weg, kollegin)
+    daten = client_kollegin.get(reverse("seiten:seitensuche"), {"q": "ablauf"}).json()
+    assert [s["titel"] for s in daten["seiten"]] == ["Ablauf Elternabend"]
+    assert daten["seiten"][0]["id"] == a.pk
+
+    _hinzufuegen(client_kollegin, a, intern)
+    _hinzufuegen(client_kollegin, a, weg)
+    assert not Verweis.objects.filter(von=a).exists()
+
+
+def test_verwandt_ohne_js_per_titel(client_kollegin, kollegin):
+    a = anlegen(kollegin, "A", "")
+    b = anlegen(kollegin, "Ganztag und Lernzeit", "")
+    client_kollegin.post(
+        reverse("seiten:verwandt_hinzufuegen", args=[a.pk]), {"suche": "ganztag und lernzeit"}
+    )
+    assert Verweis.objects.filter(von=a, nach=b, von_hand=True).exists()
+
+
+def test_verwandt_braucht_post_und_bearbeitungsrecht(client_kollegin, kollegin, betreuung):
+    a = anlegen(kollegin, "A", "")
+    intern = anlegen(betreuung, "Intern", "", nur_betreuung=True)
+    url = reverse("seiten:verwandt_hinzufuegen", args=[a.pk])
+    assert client_kollegin.get(url).status_code == 405
+    assert _hinzufuegen(client_kollegin, intern, a).status_code == 404
+    in_papierkorb(a, kollegin)
+    assert _hinzufuegen(client_kollegin, a, a).status_code == 410
+
+
+# --- Review-Fokus 4: Papierkorb und Verweise -----------------------------------
+
+
+def test_verwandte_verschwinden_im_papierkorb_und_kommen_zurueck(
+    client_kollegin, client_betreuung, kollegin
+):
+    a = anlegen(kollegin, "Ziel", "")
+    b = anlegen(kollegin, "Quelle", f'<p><a href="/seiten/{a.pk}/">Ziel</a></p>')
+    url_b = reverse("seiten:ansehen", args=[b.pk])
+    ziel = reverse("seiten:ansehen", args=[a.pk])
+    assert ziel in client_kollegin.get(url_b).content.decode()
+
+    client_kollegin.post(reverse("seiten:loeschen", args=[a.pk]))
+    html = client_kollegin.get(url_b).content.decode()
+    assert "Verwandte Seiten" not in html
+
+    client_betreuung.post(reverse("seiten:aus_papierkorb", args=[a.pk]))
+    html = client_kollegin.get(url_b).content.decode()
+    assert "Verwandte Seiten" in html and ziel in html
+    a.refresh_from_db()
+    aus_papierkorb(a)  # zweimal zurückholen schadet nicht
+    assert ziel in client_kollegin.get(url_b).content.decode()
+
+
+def test_verwandt_nicht_gefunden_meldet_es(client_kollegin, kollegin):
+    a = anlegen(kollegin, "A", "")
+    url = reverse("seiten:verwandt_hinzufuegen", args=[a.pk])
+    html = client_kollegin.post(url, {"suche": "gibt es nicht"}, HTTP_HX_REQUEST="true")
+    assert "nicht gefunden" in html.content.decode()
+    antwort = client_kollegin.post(url, {"suche": "gibt es nicht"}, follow=True)
+    assert "nicht gefunden" in antwort.content.decode()

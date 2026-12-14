@@ -145,7 +145,15 @@ def bearbeiten(request, pk):
                 "basis_stand_id": seite.aktueller_stand_id,
             },
         )
-    return render(request, "seiten/bearbeiten.html", {"seite": seite, "formular": formular})
+    return render(
+        request,
+        "seiten/bearbeiten.html",
+        {
+            "seite": seite,
+            "formular": formular,
+            "hand_verwandte": _hand_verwandte(request, seite),
+        },
+    )
 
 
 def _konflikt(request, seite, formular, aktuell: Stand):
@@ -167,6 +175,82 @@ def _konflikt(request, seite, formular, aktuell: Stand):
         },
         status=409,
     )
+
+
+def _hand_verwandte(request, seite) -> list[Seite]:
+    return list(
+        sichtbare_seiten(request.user)
+        .filter(verweise_eingehend__von=seite, verweise_eingehend__von_hand=True)
+        .order_by("titel")
+    )
+
+
+def _verwandt_antwort(request, seite, fehler: str = ""):
+    if request.headers.get("HX-Request"):
+        return render(
+            request,
+            "seiten/_verwandt_hand.html",
+            {"seite": seite, "hand_verwandte": _hand_verwandte(request, seite), "fehler": fehler},
+        )
+    if fehler:
+        messages.error(request, fehler)
+    return redirect("seiten:bearbeiten", pk=seite.pk)
+
+
+def _bearbeitbare_seite(request, pk):
+    """(Seite, None) oder (None, Antwort) für gelöschte Seiten."""
+    seite = _seite(request, pk)
+    if seite.geloescht_am:
+        return None, _papierkorb_hinweis(request, seite)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+    return seite, None
+
+
+@login_required
+@require_POST
+def verwandt_hinzufuegen(request, pk):
+    seite, antwort = _bearbeitbare_seite(request, pk)
+    if antwort:
+        return antwort
+    kandidaten = sichtbare_seiten(request.user).exclude(pk=seite.pk)
+    ziel = None
+    if nach := _zahl(request.POST.get("nach")):
+        ziel = kandidaten.filter(pk=nach).first()
+    elif suche := " ".join((request.POST.get("suche") or "").split()):
+        # Ohne JavaScript: genau passender Titel, sonst ein eindeutiger Treffer.
+        ziel = kandidaten.filter(titel__iexact=suche).first()
+        if ziel is None:
+            treffer = list(kandidaten.filter(titel__icontains=suche)[:2])
+            ziel = treffer[0] if len(treffer) == 1 else None
+    if ziel is None:
+        return _verwandt_antwort(
+            request, seite, "Diese Seite habe ich nicht gefunden. Wähl sie bitte aus der Liste."
+        )
+    dienste.verwandt_hinzufuegen(seite, ziel)
+    return _verwandt_antwort(request, seite)
+
+
+@login_required
+@require_POST
+def verwandt_entfernen(request, pk, nach_id):
+    seite, antwort = _bearbeitbare_seite(request, pk)
+    if antwort:
+        return antwort
+    dienste.verwandt_entfernen(seite, nach_id)
+    return _verwandt_antwort(request, seite)
+
+
+@login_required
+def seitensuche(request):
+    """Seiten zum Verbinden, nach Titel gesucht."""
+    suche = " ".join((request.GET.get("q") or "").split())
+    seiten = sichtbare_seiten(request.user).order_by("titel")
+    if suche:
+        seiten = seiten.filter(titel__icontains=suche)
+    if ohne := _zahl(request.GET.get("ohne")):
+        seiten = seiten.exclude(pk=ohne)
+    return JsonResponse({"seiten": [{"id": s.pk, "titel": s.titel} for s in seiten[:10]]})
 
 
 @login_required

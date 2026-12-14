@@ -537,6 +537,38 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .gefahr { margin-top: 1.5rem; }
 .gefahr > summary { color: var(--leise); font-weight: 600; }
 
+/* Verwandte Seiten von Hand (Bearbeiten) */
+.verwandt-hand h2 { font-size: 1.05rem; }
+.verwandt-hand__liste { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0 0 .9rem; padding: 0; }
+.verwandt-hand__liste li {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  padding: .1rem .2rem .1rem .75rem;
+  border-radius: var(--pille);
+  background: var(--himmel);
+  font-weight: 700;
+}
+.verwandt-hand__liste a { color: var(--text); text-decoration: none; }
+.verwandt-hand__liste form { margin: 0; }
+.verwandt-hand__weg {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.verwandt-hand__weg:hover { background: var(--himmel-kante); }
+.seitenwahl { position: relative; max-width: 30rem; }
+.seitenwahl .suchfeld { padding-right: .25rem; }
+.seitenwahl__knopf { min-height: 2.2rem; padding: .3rem .9rem; box-shadow: none; }
+
 /* Schlagwort-Eingabe (oberflaeche.js) */
 .schlagwort-feld { position: relative; }
 .schlagwort-eingabe {

@@ -137,6 +137,20 @@ def verweise_aktualisieren(seite) -> None:
     )
 
 
+def verwandt_hinzufuegen(seite, ziel) -> None:
+    """Verbindung von Hand; bleibt auch, wenn der Link aus dem Text verschwindet."""
+    if ziel.pk == seite.pk:
+        raise ValueError("Eine Seite kann nicht mit sich selbst verwandt sein.")
+    Verweis.objects.update_or_create(von=seite, nach=ziel, defaults={"von_hand": True})
+
+
+@transaction.atomic
+def verwandt_entfernen(seite, ziel_id: int) -> None:
+    """Hand-Verbindung lösen; ein Link im Text bleibt als automatische Verbindung."""
+    Verweis.objects.filter(von=seite, nach_id=ziel_id, von_hand=True).delete()
+    verweise_aktualisieren(seite)
+
+
 def verwandte(seite, nutzer) -> list[Seite]:
     return list(
         sichtbare_seiten(nutzer)
