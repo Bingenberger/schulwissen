@@ -75,25 +75,50 @@ Version (bisher nur Testdaten) werden nicht übernommen. `platform_migrate`
 erkennt eine alte Datenbank und bricht mit einem Hinweis auf diesen Abschnitt
 ab, statt halb zu migrieren.
 
-**Standalone (Docker Compose):**
+**Standalone (Docker Compose):** Im Ordner des Repositorys, noch mit der alten Version.
+
+*Schritt 1 – alte Datenbank sichern.* Die Datenbank muss dafür laufen:
 
 ```sh
-# 1. Alte Datenbank sichern (nur zur Sicherheit)
-docker compose exec db pg_dump -U schulwissen schulwissen > schulwissen-alt.sql
+docker compose up -d db
+docker compose exec -T db pg_dump -U schulwissen schulwissen > schulwissen-alt.sql
+```
 
-# 2. Alles stoppen und das Datenbank-Volume entfernen
+*Schritt 2 – Sicherung prüfen.* Das musst du selbst ansehen:
+
+```sh
+ls -lh schulwissen-alt.sql
+head -n 3 schulwissen-alt.sql
+```
+
+Die Datei muss größer als 0 sein, und in den ersten Zeilen muss
+`PostgreSQL database dump` stehen.
+**Ist die Datei leer oder fehlt die Zeile, hier aufhören** und erst den Fehler beheben (läuft der Container `db`? stimmt `.env`?).
+
+*Schritt 3 – Ab hier wird gelöscht.* Erst den Namen des Datenbank-Volumes
+heraussuchen; er beginnt mit dem Namen des Compose-Projekts, meist dem Ordnernamen:
+
+```sh
 docker compose down
-docker volume ls | grep pgdaten          # z. B. schulwissen_pgdaten
-docker volume rm schulwissen_pgdaten
-# Alte Anhänge werden auch nicht mehr gebraucht (optional):
-# docker volume rm schulwissen_medien
+docker volume ls | grep pgdaten          # zeigt z. B. schulwissen_pgdaten
+docker volume rm <NAME-AUS-DER-ZEILE-DARÜBER>
+# Alte Anhänge werden auch nicht mehr gebraucht (optional, Name genauso suchen):
+# docker volume ls | grep medien
+```
 
-# 3. Neu bauen, migrieren, starten, erstes Konto anlegen
+*Schritt 4 – neue Version bauen, migrieren, starten, erstes Konto anlegen:*
+
+```sh
+git pull                                 # bzw. die neue Version holen
 docker compose build
 docker compose run --rm app python manage.py platform_migrate
 docker compose up -d
 docker compose exec app python manage.py admin_anlegen deine@adresse.de
 ```
+
+Die Sicherung ist eine SQL-Datei und passt nur zur **alten** Version. Wer zurück
+will: alte Version auschecken, leeres Volume, `docker compose up -d db`, dann
+`docker compose exec -T db psql -U schulwissen schulwissen < schulwissen-alt.sql`.
 
 Prüf vorher `.env` gegen die neue `.env.example`: Einige alte Variablen gibt
 es nicht mehr, neu sind z. B. `SW_ANHANG_MAX_MB` und `SW_HINTERGRUND`. Den
@@ -102,9 +127,10 @@ Hintergrundarbeit läuft jetzt im App-Container. Ein alter Timer
 (`schulwissen-nextcloud.timer`) kann weg:
 `sudo systemctl disable --now schulwissen-nextcloud.timer`.
 
-**Schulplattform:** Die Datenbank der App mit den Mitteln der Plattform
-sichern, dann die Datenbank der App neu (leer) anlegen und das neue Image
-ausrollen. `./install.sh apply` führt `platform_migrate` aus,
+**Schulplattform:** Zuerst die Datenbank der App mit den Mitteln der
+Plattform sichern und prüfen, dass die Sicherung da und nicht leer ist – wie
+oben: ohne gültige Sicherung hier aufhören. Erst dann (ab hier wird gelöscht)
+die Datenbank der App neu (leer) anlegen und das neue Image ausrollen. `./install.sh apply` führt `platform_migrate` aus,
 `./install.sh app-setup schulwissen` legt das erste Konto an
 (`admin_anlegen`).
 

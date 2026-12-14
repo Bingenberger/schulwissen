@@ -78,6 +78,21 @@ def test_readme_erklaert_umstieg():
     assert "pgdaten" in text
 
 
+def test_umstieg_prueft_sicherung_vor_dem_loeschen():
+    text = (BASIS / "README.md").read_text()
+    umstieg = text[text.index("## Umstieg von der alten Version"):text.index("## Betrieb")]
+    sichern = umstieg.index("pg_dump")
+    pruefen = umstieg.index("head -n 3 schulwissen-alt.sql")
+    aufhoeren = umstieg.index("hier aufhören")
+    loeschen_ab = umstieg.index("Ab hier wird gelöscht")
+    loeschen = umstieg.index("docker volume rm")
+    assert sichern < pruefen < aufhoeren < loeschen_ab < loeschen
+    assert "PostgreSQL database dump" in umstieg
+    # Der Volume-Name wird erst gesucht, nicht fest vorgegeben.
+    assert umstieg.index("docker volume ls") < loeschen
+    assert "docker volume rm schulwissen_pgdaten" not in umstieg
+
+
 def test_readme_nennt_kein_altes_indexierkommando():
     assert "anhaenge_indexieren" not in (BASIS / "README.md").read_text()
 

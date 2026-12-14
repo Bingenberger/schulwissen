@@ -382,7 +382,6 @@ def test_gunicorn_ohne_steuersocket_im_schreibgeschuetzten_container():
     assert "control_socket_disable" in Config().settings
 
 
-
 @pytest.mark.parametrize("status", [503, 401, 429])
 def test_voruebergehender_fehler_beim_abruf_bleibt_offen(
     db, nc_zugang, fake_dav, suchordner, status
