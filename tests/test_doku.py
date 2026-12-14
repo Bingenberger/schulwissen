@@ -91,6 +91,10 @@ def test_umstieg_prueft_sicherung_vor_dem_loeschen():
     # Der Volume-Name wird erst gesucht, nicht fest vorgegeben.
     assert umstieg.index("docker volume ls") < loeschen
     assert "docker volume rm schulwissen_pgdaten" not in umstieg
+    # Platzhalter, der in der Shell nichts anrichtet (kein <…> = Umleitung).
+    assert "docker volume rm DEIN_VOLUME_NAME" in umstieg
+    assert "ersetze DEIN_VOLUME_NAME durch den Namen aus der Zeile darüber" in umstieg
+    assert "<NAME" not in umstieg
 
 
 def test_readme_nennt_kein_altes_indexierkommando():

@@ -96,12 +96,13 @@ Die Datei muss größer als 0 sein, und in den ersten Zeilen muss
 **Ist die Datei leer oder fehlt die Zeile, hier aufhören** und erst den Fehler beheben (läuft der Container `db`? stimmt `.env`?).
 
 *Schritt 3 – Ab hier wird gelöscht.* Erst den Namen des Datenbank-Volumes
-heraussuchen; er beginnt mit dem Namen des Compose-Projekts, meist dem Ordnernamen:
+heraussuchen; er beginnt mit dem Namen des Compose-Projekts, meist dem Ordnernamen.
+Im Löschbefehl ersetze DEIN_VOLUME_NAME durch den Namen aus der Zeile darüber:
 
 ```sh
 docker compose down
 docker volume ls | grep pgdaten          # zeigt z. B. schulwissen_pgdaten
-docker volume rm <NAME-AUS-DER-ZEILE-DARÜBER>
+docker volume rm DEIN_VOLUME_NAME
 # Alte Anhänge werden auch nicht mehr gebraucht (optional, Name genauso suchen):
 # docker volume ls | grep medien
 ```
