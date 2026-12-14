@@ -25,6 +25,8 @@ from seiten.rechte import sichtbare_seiten
 logger = logging.getLogger(__name__)
 
 MAX_ZEICHEN = 200
+# ts_headline ist teuer: Auszüge nur aus dem Anfang sehr langer Texte.
+AUSZUG_MAX_ZEICHEN = 50_000
 
 # Markierungen aus dem privaten Unicode-Bereich: kommen im Text nicht vor (werden
 # vorher entfernt) und werden erst nach dem Maskieren zu <mark>-Tags.
@@ -78,10 +80,16 @@ def _auszuege(begriff: str, texte: list[str], pruefen: list[str] | None = None):
     pruefen = pruefen if pruefen is not None else texte
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT ts_headline('german', x.t, q, %s), to_tsvector('german', x.p) @@ q "
+            "SELECT ts_headline('german', left(x.t, %s), q, %s), to_tsvector('german', x.p) @@ q "
             "FROM unnest(%s::text[], %s::text[]) WITH ORDINALITY AS x(t, p, n), "
             "websearch_to_tsquery('german', %s) AS q ORDER BY x.n",
-            [_OPTIONEN, [_sauber(t) for t in texte], [_sauber(p) for p in pruefen], begriff],
+            [
+                AUSZUG_MAX_ZEICHEN,
+                _OPTIONEN,
+                [_sauber(t) for t in texte],
+                [_sauber(p) for p in pruefen],
+                begriff,
+            ],
         )
         return [(_markiert(h or ""), bool(passt)) for h, passt in cursor.fetchall()]
 
@@ -152,7 +160,7 @@ def _dateien(abfrage: SearchQuery, begriff: str | None, grenze: int) -> list[Tre
     if not dateien:
         return []
     try:
-        links = [client.weblink(d.pfad) for d in dateien]
+        links = client.weblinks(d.pfad for d in dateien)
     except client.NextcloudFehler:
         return []  # ohne Nextcloud-Zugang lassen sich die Dateien nicht öffnen
     if begriff is None:

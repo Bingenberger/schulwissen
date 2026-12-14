@@ -149,12 +149,23 @@ def pfad_saeubern(pfad: str) -> str:
     return "/".join(teile)
 
 
-def weblink(pfad: str) -> str:
+def weblink_basis() -> str:
+    """Adresse der Nextcloud für Weblinks. Liest den Zugang – einmal je Anfrage genügt."""
+    return _zugang().url
+
+
+def weblink(pfad: str, basis: str | None = None) -> str:
     """Adresse der Datei in der Nextcloud-Oberfläche (Anmeldung mit eigenem Konto)."""
-    basis = _zugang().url
+    basis = basis if basis is not None else weblink_basis()
     pfad = pfad.strip("/")
     ordner, name = pfad.rsplit("/", 1) if "/" in pfad else ("", pfad)
     return f"{basis}/apps/files/?dir=/{quote(ordner)}&scrollto={quote(name)}"
+
+
+def weblinks(pfade) -> list[str]:
+    """Weblinks für viele Dateien; der Zugang wird nur einmal gelesen."""
+    basis = weblink_basis()
+    return [weblink(p, basis) for p in pfade]
 
 
 def _status_pruefen(status: int) -> None:

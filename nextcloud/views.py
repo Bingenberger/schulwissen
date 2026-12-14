@@ -67,20 +67,18 @@ def uebersicht(request):
     """Je freigegebenem Ordner die zuletzt geänderten Dateien mit Link in die Nextcloud."""
     ordner_liste = list(Suchordner.objects.all())
     ordner = []
-    erreichbar = konfig.nextcloud() is not None
+    try:
+        basis = client.weblink_basis() if ordner_liste else ""
+    except client.NextcloudFehler:
+        basis = ""  # ohne Zugang nur die Namen
     for o in ordner_liste:
         dateien = list(
             o.dateien.order_by(F("geaendert").desc(nulls_last=True), "name", "pk")[:PRO_ORDNER]
         )
-        eintraege = []
-        for d in dateien:
-            link = ""
-            if erreichbar:
-                try:
-                    link = client.weblink(d.pfad)
-                except client.NextcloudFehler:
-                    erreichbar = False
-            eintraege.append({"name": d.name, "link": link})
+        eintraege = [
+            {"name": d.name, "link": client.weblink(d.pfad, basis) if basis else ""}
+            for d in dateien
+        ]
         ordner.append({"ordner": o, "dateien": eintraege})
     return render(
         request, "nextcloud/uebersicht.html", {"ordner": ordner, "keine_ordner": not ordner_liste}

@@ -270,3 +270,75 @@ def test_anhang_fehler_nach_speichern_hinterlaesst_nichts(kollegin, monkeypatch,
         anhaenge.hochladen(seite, kollegin, _txt("liste.txt", "Packliste"))
     assert Anhang.objects.count() == 0
     assert not [p for p in tmp_path.rglob("*") if p.is_file()]
+
+
+# --- Kosten der Suche (Abschlussprüfung) --------------------------------------
+
+
+@pytest.fixture
+def zugaenge(monkeypatch):
+    """Zählt, wie oft der Nextcloud-Zugang (Einstellungen + Entschlüsseln) gelesen wird."""
+    from nextcloud import client
+
+    echt = client._zugang
+    aufrufe = []
+
+    def zaehlen():
+        aufrufe.append(1)
+        return echt()
+
+    monkeypatch.setattr(client, "_zugang", zaehlen)
+    return aufrufe
+
+
+def test_weblinks_lesen_den_zugang_einmal(kollegin, suchordner, nc_zugang, zugaenge):
+    from nextcloud import client
+
+    for i in range(3):
+        _datei(suchordner, f"Kollegium/Konzepte/Plan{i}.pdf", "Vertretungsplan")
+    treffer = suche.suchen(kollegin, "Vertretungsplan")
+    assert len(treffer) == 3 and len(zugaenge) == 1
+    assert {t.url for t in treffer} == {
+        client.weblink(f"Kollegium/Konzepte/Plan{i}.pdf") for i in range(3)
+    }
+    assert client.weblinks(["a/b c.pdf", "x.txt"]) == [
+        "https://cloud.example.org/apps/files/?dir=/a&scrollto=b%20c.pdf",
+        "https://cloud.example.org/apps/files/?dir=/&scrollto=x.txt",
+    ]
+
+
+def test_uebersicht_und_anhaenge_lesen_den_zugang_einmal(
+    client_kollegin, kollegin, suchordner, nc_zugang, zugaenge
+):
+    from django.utils import timezone
+
+    from seiten.models import Anhang
+
+    for i in range(3):
+        d = _datei(suchordner, f"Kollegium/Datei{i}.pdf", "x")
+        NextcloudDatei.objects.filter(pk=d.pk).update(geaendert=timezone.now())
+    html = client_kollegin.get(reverse("nextcloud:uebersicht")).content.decode()
+    assert html.count("https://cloud.example.org/apps/files/") == 3
+    assert len(zugaenge) == 1
+
+    seite = dienste.anlegen(kollegin, "Mit Links", "<p>x</p>")
+    for i in range(3):
+        Anhang.objects.create(
+            seite=seite, art="nextcloud", name=f"Datei{i}.pdf",
+            nextcloud_pfad=f"Kollegium/Datei{i}.pdf",
+        )  # fmt: skip
+    zugaenge.clear()
+    html = client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])).content.decode()
+    link = "https://cloud.example.org/apps/files/?dir=/Kollegium&amp;scrollto=Datei"
+    assert html.count(link) == 3
+    assert len(zugaenge) == 1
+
+
+def test_auszug_nur_aus_dem_textanfang(kollegin):
+    # Sehr lange Texte: ts_headline sieht nur die ersten 50 000 Zeichen.
+    lang = "Füllwort " * 6000 + "Kletterturm am Ende."
+    (t,) = suche._auszuege("Kletterturm", [lang])
+    assert "<mark>" not in t[0]
+    assert t[1] is True  # gefunden wird der Text trotzdem
+    (kurz,) = suche._auszuege("Kletterturm", ["Der Kletterturm ist gesperrt."])
+    assert "<mark>Kletterturm</mark>" in kurz[0]
