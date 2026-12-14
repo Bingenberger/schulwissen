@@ -5,7 +5,9 @@ from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 
 class Bereich(models.Model):
@@ -171,3 +173,11 @@ class Anhang(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+@receiver(post_delete, sender=Anhang)
+def _datei_mitloeschen(sender, instance, **kwargs):
+    """Die Datei verschwindet mit dem Anhang, auch beim Löschen der ganzen Seite."""
+    if instance.datei:
+        datei = instance.datei
+        transaction.on_commit(lambda: datei.delete(save=False))

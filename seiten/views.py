@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections import Counter
 
 from django.contrib import messages
@@ -22,6 +23,8 @@ from .bereinigen import html_bereinigen
 from .formulare import BeschlussFormular, SeitenFormular
 from .models import Anhang, Bereich, Beschluss, Gremium, Seite, Stand, Vorlage
 from .rechte import darf_bearbeiten, sichtbare_seiten
+
+logger = logging.getLogger(__name__)
 
 
 def _seite(request, pk) -> Seite:
@@ -92,6 +95,13 @@ def neu(request):
                     anhang_dienst.hochladen(seite, request.user, datei)
                 except ValidationError as fehler:
                     messages.error(request, f"„{datei.name}“: {fehler.messages[0]}")
+                except Exception:  # noqa: BLE001 – die angelegte Seite darf nicht verloren gehen
+                    logger.exception("Anhang %s konnte nicht gespeichert werden", datei.name)
+                    messages.error(
+                        request,
+                        f"„{datei.name}“ konnte nicht gespeichert werden. "
+                        "Versuch es bitte auf der Seite noch einmal.",
+                    )
             messages.success(request, "Die Seite ist angelegt.")
             return redirect("seiten:ansehen", pk=seite.pk)
         return render(request, "seiten/neu.html", {"formular": formular})

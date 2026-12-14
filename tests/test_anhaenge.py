@@ -95,10 +95,11 @@ def test_hochladen_braucht_bearbeitungsrecht(kollegin, betreuung, seite):
         anhaenge.hochladen(seite, kollegin, datei("a.txt", b"hallo"))
 
 
-def test_entfernen_loescht_datei(kollegin, seite):
+def test_entfernen_loescht_datei(kollegin, seite, django_capture_on_commit_callbacks):
     a = anhaenge.hochladen(seite, kollegin, datei("a.txt", b"hallo"))
     pfad = a.datei.path
-    anhaenge.entfernen(a, kollegin)
+    with django_capture_on_commit_callbacks(execute=True):
+        anhaenge.entfernen(a, kollegin)
     assert not Anhang.objects.exists()
     import os
 
@@ -224,3 +225,58 @@ def test_bearbeitungsformular_hat_upload(client_kollegin, seite):
     assert reverse("seiten:anhang_hochladen", args=[seite.pk]) in html
     neu = client_kollegin.get(reverse("seiten:neu") + "?vorlage=0").content.decode()
     assert 'enctype="multipart/form-data"' in neu and 'name="dateien"' in neu
+
+
+def test_datei_verschwindet_beim_endgueltigen_loeschen(
+    kollegin, seite, django_capture_on_commit_callbacks
+):
+    import os
+
+    a = anhaenge.hochladen(seite, kollegin, datei("a.txt", b"hallo"))
+    pfad = a.datei.path
+    assert os.path.exists(pfad)
+    with django_capture_on_commit_callbacks(execute=True):
+        dienste.endgueltig_loeschen(seite)
+    assert not Anhang.objects.exists()
+    assert not os.path.exists(pfad)
+
+
+def test_pdf_auslese_ist_auf_seiten_begrenzt(kollegin, seite, monkeypatch):
+    from seiten import extraktion
+
+    schreiber = PdfWriter()
+    for wort in ("Erstseite", "Zweitseite"):
+        s = PdfWriter()
+        s.append(io.BytesIO(pdf_bytes(wort)))
+        schreiber.append(s)
+    ziel = io.BytesIO()
+    schreiber.write(ziel)
+    monkeypatch.setattr(extraktion, "PDF_MAX_SEITEN", 1)
+    a = anhaenge.hochladen(seite, kollegin, datei("z.pdf", ziel.getvalue()))
+    assert "Erstseite" in a.suchtext and "Zweitseite" not in a.suchtext
+
+
+def test_fehler_nach_dem_speichern_raeumt_datei_auf(kollegin, seite, monkeypatch, settings):
+    import os
+
+    def kaputt(*a, **k):
+        raise OSError("voll")
+
+    monkeypatch.setattr(Anhang, "save", kaputt)
+    with pytest.raises(OSError):
+        anhaenge.hochladen(seite, kollegin, datei("a.txt", b"hallo"))
+    assert not any(f for _, _, fs in os.walk(settings.MEDIA_ROOT) for f in fs)
+
+
+def test_neu_mit_defektem_anhang_legt_seite_trotzdem_an(client_kollegin, monkeypatch):
+    def kaputt(*a, **k):
+        raise OSError("voll")
+
+    monkeypatch.setattr(anhaenge, "hochladen", kaputt)
+    antwort = client_kollegin.post(
+        reverse("seiten:neu"),
+        {"titel": "Trotzdem", "inhalt": "", "schlagworte": "", "dateien": [datei("a.txt", b"x")]},
+        follow=True,
+    )
+    assert antwort.status_code == 200
+    assert "konnte nicht gespeichert werden" in antwort.content.decode()

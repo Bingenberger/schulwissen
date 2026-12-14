@@ -4,9 +4,9 @@ Unterstützt PDF, DOCX, ODT und einfachen Text. Was sich nicht lesen lässt,
 bleibt ohne Text – die Datei ist dann über Dateiname und Beschreibung
 auffindbar, nur nicht über ihren Inhalt.
 
-Die Extraktion läuft **nicht** beim Hochladen, sondern im Hintergrund
-(``manage.py anhaenge_indexieren``). Ein 200-seitiges PDF soll das Kollegium
-nicht warten lassen.
+Die Extraktion läuft gleich beim Hochladen. Damit das Kollegium nicht lange
+wartet, wird sie begrenzt: bei PDFs zählen nur die ersten ``PDF_MAX_SEITEN``
+Seiten, und der Text wird auf ``HOECHSTLAENGE`` Zeichen gekürzt.
 """
 
 from __future__ import annotations
@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 #: Mehr Text als das braucht kein Suchindex – und PostgreSQL begrenzt einen
 #: tsvector ohnehin auf etwa 1 MB.
 HOECHSTLAENGE = 400_000
+
+#: Mehr Seiten eines PDFs werden für den Suchtext nicht gelesen.
+PDF_MAX_SEITEN = 200
 
 #: Welche Dateiendung mit welcher Funktion gelesen wird.
 LESER_JE_ENDUNG = {
@@ -74,6 +77,8 @@ def _aus_pdf(pfad: Path) -> str:
 
     seiten = []
     for nummer, seite in enumerate(leser.pages, start=1):
+        if nummer > PDF_MAX_SEITEN:
+            break
         try:
             seiten.append(seite.extract_text() or "")
         except Exception as fehler:  # noqa: BLE001

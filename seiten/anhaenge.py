@@ -39,24 +39,25 @@ def hochladen(seite, nutzer, datei) -> Anhang:
         hochgeladen_von=nutzer,
     )
     anhang.datei.save(anhang.name, datei, save=False)
-    suchtext = ""
-    if extraktion.ist_lesbar(anhang.name):
-        try:
-            suchtext = extraktion.text_holen(Path(anhang.datei.path), anhang.name)
-        except extraktion.NichtLesbar as grund:
-            logger.info("Anhang %s ohne Suchtext: %s", anhang.name, grund)
-    anhang.suchtext = suchtext
-    anhang.save()
-    Anhang.objects.filter(pk=anhang.pk).update(
-        suchvektor=SearchVector(Value(suchtext), weight="C", config="german")
-    )
+    try:
+        suchtext = ""
+        if extraktion.ist_lesbar(anhang.name):
+            try:
+                suchtext = extraktion.text_holen(Path(anhang.datei.path), anhang.name)
+            except extraktion.NichtLesbar as grund:
+                logger.info("Anhang %s ohne Suchtext: %s", anhang.name, grund)
+        anhang.suchtext = suchtext
+        anhang.save()
+        Anhang.objects.filter(pk=anhang.pk).update(
+            suchvektor=SearchVector(Value(suchtext), weight="C", config="german")
+        )
+    except Exception:
+        anhang.datei.delete(save=False)
+        raise
     return anhang
 
 
 def entfernen(anhang, nutzer) -> None:
     if not darf_bearbeiten(nutzer, anhang.seite):
         raise PermissionDenied
-    datei = anhang.datei
     anhang.delete()
-    if datei:
-        datei.delete(save=False)
