@@ -71,3 +71,42 @@ class Nutzer(AbstractBaseUser, PermissionsMixin):
     def vorname(self) -> str:
         wörter = self.anzeigename.split()
         return wörter[0] if wörter else self.email.split("@")[0]
+
+
+class Einstellungen(models.Model):
+    """Einstellungen der Schule (Singleton, ``pk=1``). Geheimnisse liegen verschlüsselt."""
+
+    schulname = models.CharField("Schulname", max_length=200, blank=True, default="")
+    logo = models.FileField("Logo", upload_to="schule/", blank=True)
+
+    nextcloud_url = models.CharField(max_length=300, blank=True, default="")
+    nextcloud_nutzer = models.CharField(max_length=200, blank=True, default="")
+    nextcloud_passwort_geheim = models.TextField(blank=True, default="")
+    nextcloud_geprueft_am = models.DateTimeField(null=True, blank=True)
+
+    oidc_issuer = models.CharField(max_length=300, blank=True, default="")
+    oidc_discovery_url = models.CharField(max_length=300, blank=True, default="")
+    oidc_client_id = models.CharField(max_length=200, blank=True, default="")
+    oidc_client_secret_geheim = models.TextField(blank=True, default="")
+    oidc_gruppe = models.CharField(max_length=200, blank=True, default="")
+    oidc_gruppen_verfuegbar = models.BooleanField(null=True, blank=True)
+    oidc_geprueft_am = models.DateTimeField(null=True, blank=True)
+
+    zusatzfunktionen = models.JSONField(default=list, blank=True)
+    uebersprungen = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        verbose_name = "Einstellungen"
+        verbose_name_plural = "Einstellungen"
+
+    def __str__(self) -> str:
+        return self.schulname or "Einstellungen"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def laden(cls) -> Einstellungen:
+        objekt, _ = cls.objects.get_or_create(pk=1)
+        return objekt
