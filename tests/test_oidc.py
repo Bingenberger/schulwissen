@@ -250,9 +250,19 @@ def test_gruppe_erforderlich(client, db, oidc_fake, mit_gruppe):
     assert _angemeldet(client) is not None
 
 
-def test_ohne_gruppe_kein_groups_scope(client, db, oidc_fake):
+def test_scope_fragt_immer_nach_gruppen(client, db, oidc_fake):
     oidc_fake.durchlaufen(client)
-    assert oidc_fake.starts[0]["scope"] == "openid email profile"
+    assert oidc_fake.starts[0]["scope"].split() == ["openid", "email", "profile", "groups"]
+
+
+def test_verbinden_ohne_gruppe_prueft_gruppen(client_betreuung, oidc_fake):
+    # Noch keine Gruppe vorgeschrieben: trotzdem nach Gruppen fragen, sonst bliebe
+    # „Gruppen verfügbar“ für immer aus und die Gruppe ließe sich nie einschalten.
+    assert Einstellungen.laden().oidc_gruppe == ""
+    oidc_fake.claims = {"sub": "nc-bernd", "groups": ["Kollegium"]}
+    oidc_fake.durchlaufen(client_betreuung, start=reverse("kern:oidc_verbinden"), methode="post")
+    assert "groups" in oidc_fake.starts[0]["scope"].split()
+    assert Einstellungen.laden().oidc_gruppen_verfuegbar is True
 
 
 def test_fehlender_gruppenclaim_klare_meldung(client, db, oidc_fake, mit_gruppe):
@@ -347,3 +357,251 @@ def test_deaktiviertes_konto_abgewiesen(client, kollegin, oidc_fake):
     ]
     assert _angemeldet(client) is None
     assert _passwort_offen(client)
+
+
+# --- Nachbesserungen aus der Prüfung --------------------------------------------
+
+
+def test_angemeldet_startet_keinen_neuen_ablauf(client_kollegin, kollegin, oidc_fake):
+    antwort = client_kollegin.get(reverse("kern:oidc_anmelden"), {"next": "/suche"})
+    assert antwort.url == "/suche"
+    antwort = client_kollegin.get(reverse("kern:oidc_anmelden"), {"next": "https://evil.example"})
+    assert antwort.url == "/"
+    assert oidc_fake.starts == []
+    assert _angemeldet(client_kollegin) == kollegin
+
+
+def test_discovery_nur_hs256_klarer_hinweis(client, db, oidc_fake, caplog):
+    oidc_fake.algorithmen = ["HS256", "none"]
+    antwort = client.get(reverse("kern:oidc_anmelden"))
+    assert antwort.url == reverse("kern:anmelden")
+    assert _meldungen(antwort) == [
+        "Die Nextcloud signiert die Anmeldung nicht mit RS256. "
+        "Bitte im OpenID-Connect-Client RS256 einstellen."
+    ]
+    assert oidc_fake.starts == []
+    assert "HS256" in caplog.text
+    assert _passwort_offen(client)
+
+
+def test_unsigniertes_id_token_abgewiesen(client, db, oidc_fake):
+    oidc_fake.token_alg = "none"
+    antwort = oidc_fake.durchlaufen(client)
+    assert antwort.url == reverse("kern:anmelden")
+    assert _angemeldet(client) is None
+    assert not Nutzer.objects.exists()
+
+
+def test_gleichzeitige_erste_anmeldung_nutzt_gewinner(client, db, oidc_fake, monkeypatch):
+    gewinner = Nutzer.objects.create_user("gewinner@example.org", anzeigename="Nina Neu")
+    OIDCIdentitaet.objects.create(nutzer=gewinner, issuer=OIDC_ISSUER, subject="nc-nina")
+    echt = oidc._identitaet_finden
+    aufrufe = []
+
+    def erst_nichts(zugang, subject):
+        # Die erste Suche läuft, bevor die parallele Anmeldung gespeichert hat.
+        aufrufe.append(subject)
+        return None if len(aufrufe) == 1 else echt(zugang, subject)
+
+    monkeypatch.setattr(oidc, "_identitaet_finden", erst_nichts)
+    antwort = oidc_fake.durchlaufen(client)
+    assert antwort.url == reverse("kern:startseite")
+    assert _angemeldet(client) == gewinner
+    assert Nutzer.objects.count() == 1
+    assert len(aufrufe) == 2
+
+
+def test_verbinden_gleichzeitig_fremd_verbunden(client_kollegin, betreuung, oidc_fake, monkeypatch):
+    OIDCIdentitaet.objects.create(nutzer=betreuung, issuer=OIDC_ISSUER, subject="nc-x")
+    # Die Vorabprüfung sieht die fremde Verbindung noch nicht.
+    monkeypatch.setattr(oidc, "_identitaet_finden", lambda zugang, subject: None)
+    oidc_fake.claims = {"sub": "nc-x"}
+    antwort = oidc_fake.durchlaufen(
+        client_kollegin, start=reverse("kern:oidc_verbinden"), methode="post"
+    )
+    assert antwort.url == reverse("kern:konto")
+    assert _meldungen(antwort) == [
+        "Dieses Nextcloud-Konto ist schon mit einem anderen Konto verbunden."
+    ]
+    assert OIDCIdentitaet.objects.get().nutzer == betreuung
+
+
+@pytest.mark.parametrize("email", ["a" * 250 + "@example.org", "keine-mail", "x@", 42])
+def test_ungueltige_email_kein_konto(client, db, oidc_fake, email):
+    oidc_fake.claims = {"sub": "nc-x", "email": email}
+    antwort = oidc_fake.durchlaufen(client)
+    assert antwort.url == reverse("kern:anmelden")
+    assert any("keine E-Mail-Adresse" in m for m in _meldungen(antwort))
+    assert not Nutzer.objects.exists()
+
+
+def test_unerwarteter_fehler_wird_protokolliert(client, db, oidc_fake, caplog):
+    oidc_fake.erreichbar = False
+    client.get(reverse("kern:oidc_anmelden"))
+    assert "Fehler beim Start" in caplog.text
+    assert "Traceback" in caplog.text or any(r.exc_info for r in caplog.records)
+
+
+# --- Ende zu Ende mit dem echten authlib-Client ----------------------------------
+
+
+class EchteNextcloud:
+    """Antwortet auf Discovery, JWKS, Token und Userinfo wie eine Nextcloud (ohne Netz)."""
+
+    def __init__(self):
+        from joserfc.jwk import RSAKey
+
+        self.schluessel = RSAKey.generate_key(2048, parameters={"kid": "k1"})
+        self.signierer = self.schluessel
+        self.kopf = {"alg": "RS256", "kid": "k1"}
+        self.claims_extra: dict = {}
+        self.autorisierung: dict = {}
+
+    def autorisiert(self, url: str) -> None:
+        from urllib.parse import parse_qs, urlsplit
+
+        self.autorisierung = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+
+    def _id_token(self) -> str:
+        import base64
+        import json
+        import time
+
+        from joserfc import jwt
+
+        jetzt = int(time.time())
+        claims = {
+            "iss": OIDC_ISSUER,
+            "sub": "nc-echt",
+            "aud": "schulwissen",
+            "iat": jetzt,
+            "exp": jetzt + 300,
+            "nonce": self.autorisierung["nonce"],
+            "email": "echt@example.org",
+            "name": "Erika Echt",
+            **self.claims_extra,
+        }
+        if self.kopf["alg"] == "none":
+            def b64(d):
+                return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+
+            return f"{b64(self.kopf)}.{b64(claims)}."
+        return jwt.encode(self.kopf, claims, self.signierer)
+
+    def __call__(self, session, method, url, *args, **kwargs):
+        import base64
+        import hashlib
+        import json
+        from urllib.parse import parse_qs
+
+        import requests
+
+        def json_antwort(daten, status=200):
+            antwort = requests.Response()
+            antwort.status_code = status
+            antwort._content = json.dumps(daten).encode()
+            antwort.headers["Content-Type"] = "application/json"
+            antwort.url = url
+            return antwort
+
+        basis = OIDC_ISSUER + "/apps/oidc"
+        if url == OIDC_ISSUER + "/.well-known/openid-configuration":
+            return json_antwort({
+                "issuer": OIDC_ISSUER,
+                "authorization_endpoint": basis + "/authorize",
+                "token_endpoint": basis + "/token",
+                "jwks_uri": basis + "/jwks",
+                "userinfo_endpoint": basis + "/userinfo",
+                "id_token_signing_alg_values_supported": ["RS256", "HS256", "none"],
+            })
+        if url == basis + "/jwks":
+            return json_antwort({"keys": [self.schluessel.as_dict(private=False)]})
+        if url == basis + "/token":
+            daten = kwargs.get("data") or {}
+            if isinstance(daten, (str, bytes)):
+                daten = {k: v[0] for k, v in parse_qs(daten if isinstance(daten, str)
+                                                       else daten.decode()).items()}
+            # PKCE: der Verifier muss zur Challenge aus dem Start passen.
+            challenge = base64.urlsafe_b64encode(
+                hashlib.sha256(daten["code_verifier"].encode()).digest()
+            ).decode().rstrip("=")
+            if daten.get("code") != "abc" or challenge != self.autorisierung["code_challenge"]:
+                return json_antwort({"error": "invalid_grant"}, 400)
+            return json_antwort({
+                "access_token": "zugang", "token_type": "Bearer", "expires_in": 300,
+                "id_token": self._id_token(),
+            })
+        if url == basis + "/userinfo":
+            return json_antwort({"sub": "nc-echt", "email": "echt@example.org"})
+        raise requests.ConnectionError(url)
+
+
+@pytest.fixture
+def echte_nextcloud(oidc_zugang, monkeypatch) -> EchteNextcloud:
+    import requests
+
+    nc = EchteNextcloud()
+    def anfrage(session, method, url, *args, **kwargs):
+        return nc(session, method, url, *args, **kwargs)
+
+    monkeypatch.setattr(requests.Session, "request", anfrage)
+    return nc
+
+
+def _echt_durchlaufen(client, nc: EchteNextcloud):
+    start = client.get(reverse("kern:oidc_anmelden"))
+    assert start.status_code == 302 and start.url.startswith(OIDC_ISSUER + "/apps/oidc/authorize")
+    nc.autorisiert(start.url)
+    assert nc.autorisierung["code_challenge_method"] == "S256"
+    return client.get(
+        reverse("kern:oidc_callback"), {"state": nc.autorisierung["state"], "code": "abc"}
+    )
+
+
+def test_echter_client_meldet_an(client, db, echte_nextcloud):
+    antwort = _echt_durchlaufen(client, echte_nextcloud)
+    assert antwort.url == reverse("kern:startseite")
+    nutzer = _angemeldet(client)
+    assert nutzer.email == "echt@example.org"
+    assert nutzer.anzeigename == "Erika Echt"
+    assert set(echte_nextcloud.autorisierung["scope"].split()) == {
+        "openid", "email", "profile", "groups"
+    }
+
+
+def test_echter_client_falsche_audience(client, db, echte_nextcloud):
+    echte_nextcloud.claims_extra = {"aud": "jemand-anderes"}
+    antwort = _echt_durchlaufen(client, echte_nextcloud)
+    assert antwort.url == reverse("kern:anmelden")
+    assert any("nicht bestätigt" in m for m in _meldungen(antwort))
+    assert _angemeldet(client) is None
+    assert not Nutzer.objects.exists()
+
+
+def test_echter_client_falsche_signatur(client, db, echte_nextcloud):
+    from joserfc.jwk import RSAKey
+
+    echte_nextcloud.signierer = RSAKey.generate_key(2048, parameters={"kid": "k1"})
+    antwort = _echt_durchlaufen(client, echte_nextcloud)
+    assert antwort.url == reverse("kern:anmelden")
+    assert any("nicht bestätigt" in m for m in _meldungen(antwort))
+    assert _angemeldet(client) is None
+
+
+def test_echter_client_unsigniertes_token(client, db, echte_nextcloud):
+    echte_nextcloud.kopf = {"alg": "none"}
+    antwort = _echt_durchlaufen(client, echte_nextcloud)
+    assert antwort.url == reverse("kern:anmelden")
+    assert any("nicht bestätigt" in m for m in _meldungen(antwort))
+    assert _angemeldet(client) is None
+
+
+def test_echter_client_hs256_mit_client_geheimnis(client, db, echte_nextcloud):
+    from joserfc.jwk import OctKey
+
+    echte_nextcloud.kopf = {"alg": "HS256"}
+    echte_nextcloud.signierer = OctKey.import_key("client-geheim-nur-fuer-tests")
+    antwort = _echt_durchlaufen(client, echte_nextcloud)
+    assert antwort.url == reverse("kern:anmelden")
+    assert any("nicht bestätigt" in m for m in _meldungen(antwort))
+    assert _angemeldet(client) is None

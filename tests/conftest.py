@@ -183,7 +183,7 @@ def oidc_zugang(db, settings):
     e = Einstellungen.laden()
     e.oidc_issuer = OIDC_ISSUER
     e.oidc_client_id = "schulwissen"
-    e.oidc_client_secret_geheim = verschluesseln("client-geheim")
+    e.oidc_client_secret_geheim = verschluesseln("client-geheim-nur-fuer-tests")
     e.save()
     return konfig.oidc()
 
@@ -210,6 +210,7 @@ class _FakeAnbieter:
             "token_endpoint": basis + "/apps/oidc/token",
             "jwks_uri": basis + "/apps/oidc/jwks",
             "userinfo_endpoint": basis + "/apps/oidc/userinfo",
+            "id_token_signing_alg_values_supported": self.fake.algorithmen,
         }
 
     def authorize_redirect(self, request, redirect_uri=None, **kwargs):
@@ -223,15 +224,27 @@ class _FakeAnbieter:
         ziel = self.fake.issuer + "/apps/oidc/authorize?" + urlencode({"state": kwargs["state"]})
         return HttpResponseRedirect(ziel)
 
+    def _gefiltert(self, claims: dict) -> dict:
+        # Gruppen schickt die Nextcloud nur, wenn danach gefragt wurde.
+        scope = (self.fake.starts[-1].get("scope") or "").split() if self.fake.starts else []
+        if "groups" not in scope:
+            claims = {k: v for k, v in claims.items() if k != "groups"}
+        return claims
+
     def authorize_access_token(self, request, **kwargs):
+        import base64
+        import json
+
         self._netz()
         self.fake.token_optionen = kwargs
         claims = {"iss": self.fake.issuer, "nonce": self.fake.nonce, **self.fake.claims}
-        return {"access_token": "zugang", "id_token": "kopf.inhalt.signatur", "userinfo": claims}
+        kopf = base64.urlsafe_b64encode(json.dumps({"alg": self.fake.token_alg}).encode())
+        id_token = kopf.decode().rstrip("=") + ".inhalt.signatur"
+        return {"access_token": "zugang", "id_token": id_token, "userinfo": self._gefiltert(claims)}
 
     def userinfo(self, **kwargs):
         self._netz()
-        return {"sub": self.fake.claims.get("sub"), **self.fake.userinfo_claims}
+        return self._gefiltert({"sub": self.fake.claims.get("sub"), **self.fake.userinfo_claims})
 
 
 class OidcFake:
@@ -242,6 +255,8 @@ class OidcFake:
         self.issuer = OIDC_ISSUER
         self.claims: dict = {"sub": "nc-nina", "email": "Nina@Example.org", "name": "Nina Neu"}
         self.userinfo_claims: dict = {}
+        self.algorithmen: list[str] = ["RS256"]
+        self.token_alg = "RS256"
         self.nonce: str | None = None
         self.starts: list[dict] = []
         self.token_optionen: dict = {}
