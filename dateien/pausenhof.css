@@ -686,3 +686,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+.siegelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .25rem 0 .75rem; }
+.siegel--geaendert { background: var(--vanille); color: var(--text); }
+.siegel--geaendert a { color: #9c3d1c; }

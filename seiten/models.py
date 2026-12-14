@@ -109,3 +109,39 @@ class Verweis(models.Model):
 
     def __str__(self) -> str:
         return f"{self.von_id} -> {self.nach_id}"
+
+
+class Gremium(models.Model):
+    name = models.CharField("Name", max_length=120, unique=True)
+    reihenfolge = models.PositiveIntegerField("Reihenfolge", default=0)
+
+    class Meta:
+        ordering = ["reihenfolge", "name"]
+        verbose_name = "Gremium"
+        verbose_name_plural = "Gremien"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Beschluss(models.Model):
+    seite = models.ForeignKey(Seite, on_delete=models.CASCADE, related_name="beschluesse")
+    gremium = models.ForeignKey(Gremium, on_delete=models.PROTECT, related_name="beschluesse")
+    datum = models.DateField("Datum")
+    stand = models.ForeignKey(Stand, on_delete=models.PROTECT, related_name="+")
+    protokoll_seite = models.ForeignKey(
+        Seite, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    protokoll_link = models.URLField("Link zum Protokoll", blank=True)
+    eingetragen_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    erstellt = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-datum", "-erstellt", "-id"]
+        verbose_name = "Beschluss"
+        verbose_name_plural = "Beschlüsse"
+
+    def __str__(self) -> str:
+        return f"{self.gremium} {self.datum:%d.%m.%Y}: {self.seite_id}"

@@ -9,14 +9,16 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from kern.rechte import ist_betreuung
 
+from . import beschluesse as beschluss_dienst
 from . import dienste
 from .bereinigen import html_bereinigen
-from .formulare import SeitenFormular
-from .models import Bereich, Seite, Stand, Vorlage
+from .formulare import BeschlussFormular, SeitenFormular
+from .models import Bereich, Beschluss, Gremium, Seite, Stand, Vorlage
 from .rechte import darf_bearbeiten, sichtbare_seiten
 
 
@@ -64,6 +66,7 @@ def ansehen(request, pk):
             "brotkrumen": _brotkrumen(seite.bereich),
             "verwandte": dienste.verwandte(seite, request.user),
             "darf_bearbeiten": darf_bearbeiten(request.user, seite),
+            "beschluss": beschluss_dienst.stand_fuer(seite),
         },
     )
 
@@ -369,3 +372,52 @@ def schlagworte(request):
         zaehler.update(w for w in werte if suche in w.casefold())
     vorschlaege = [w for w, _ in sorted(zaehler.items(), key=lambda p: (-p[1], p[0].casefold()))]
     return JsonResponse({"vorschlaege": vorschlaege[:10]})
+
+
+@login_required
+def beschluss_eintragen(request, pk):
+    sichtbar = sichtbare_seiten(request.user)
+    seite = get_object_or_404(sichtbar, pk=pk)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+    if request.method == "POST":
+        formular = BeschlussFormular(request.POST, sichtbar=sichtbar)
+        if formular.is_valid():
+            beschluss_dienst.eintragen(
+                seite,
+                request.user,
+                gremium=formular.cleaned_data["gremium"],
+                datum=formular.cleaned_data["datum"],
+                protokoll_seite=formular.cleaned_data["protokoll_seite"],
+                protokoll_link=formular.cleaned_data["protokoll_link"],
+            )
+            messages.success(request, "Der Beschluss ist eingetragen.")
+            return redirect("seiten:ansehen", pk=seite.pk)
+    else:
+        formular = BeschlussFormular(initial={"datum": timezone.localdate()}, sichtbar=sichtbar)
+    return render(request, "seiten/beschluss_formular.html", {"seite": seite, "formular": formular})
+
+
+@login_required
+def beschluesse(request):
+    """Jüngster Beschluss je sichtbarer Seite, optional nach Gremium gefiltert."""
+    alle = list(
+        Beschluss.objects.filter(seite__in=sichtbare_seiten(request.user))
+        .select_related("seite", "gremium")
+        .order_by("seite_id", "-datum", "-erstellt", "-id")
+        .distinct("seite_id")
+    )
+    gremien = Gremium.objects.all()
+    gewaehlt = None
+    wert = request.GET.get("gremium", "")
+    if wert.isdigit():
+        gewaehlt = gremien.filter(pk=int(wert)).first()
+    if gewaehlt:
+        alle = [b for b in alle if b.gremium_id == gewaehlt.pk]
+    alle.sort(key=lambda b: (b.datum, b.erstellt, b.pk), reverse=True)
+    zeilen = [(b, b.stand_id != b.seite.aktueller_stand_id) for b in alle]
+    return render(
+        request,
+        "seiten/beschluesse.html",
+        {"zeilen": zeilen, "gremien": gremien, "gewaehlt": gewaehlt},
+    )

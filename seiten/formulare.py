@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from django import forms
 
-from .models import Bereich
+from .models import Bereich, Gremium, Seite
 
 SCHLAGWORT_LAENGE = 60
 
@@ -86,3 +86,39 @@ class SeitenFormular(forms.Form):
                 f"„{zu_lang[0][:30]}…“"
             )
         return werte
+
+
+class BeschlussFormular(forms.Form):
+    gremium = forms.ModelChoiceField(
+        label="Wer hat beschlossen?",
+        queryset=Gremium.objects.all(),
+        empty_label="Bitte wählen",
+        error_messages={"required": "Bitte wähle das Gremium aus."},
+    )
+    datum = forms.DateField(
+        label="Wann?",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        error_messages={
+            "required": "Bitte gib das Datum des Beschlusses an.",
+            "invalid": "Dieses Datum kann ich nicht lesen – bitte wähle es im Kalender aus.",
+        },
+    )
+    protokoll_seite = forms.ModelChoiceField(
+        label="Protokoll als Seite (optional)",
+        queryset=Seite.objects.none(),
+        required=False,
+        empty_label="Keine",
+    )
+    protokoll_link = forms.URLField(
+        label="Oder Link zum Protokoll (optional)",
+        assume_scheme="https",
+        required=False,
+        error_messages={
+            "invalid": "Das sieht nicht nach einem Link aus (er beginnt mit https://)."
+        },
+    )
+
+    def __init__(self, *args, sichtbar=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if sichtbar is not None:
+            self.fields["protokoll_seite"].queryset = sichtbar.order_by("titel")

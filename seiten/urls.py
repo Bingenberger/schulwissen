@@ -27,6 +27,8 @@ urlpatterns = [
         views.wiederherstellen,
         name="wiederherstellen",
     ),
+    path("seiten/<int:pk>/beschluss", views.beschluss_eintragen, name="beschluss_eintragen"),
+    path("beschluesse/", views.beschluesse, name="beschluesse"),
     path("bereiche/", views.bereiche, name="bereiche"),
     path("bereiche/<int:pk>/", views.bereich, name="bereich"),
 ]
