@@ -145,3 +145,29 @@ class Beschluss(models.Model):
 
     def __str__(self) -> str:
         return f"{self.gremium} {self.datum:%d.%m.%Y}: {self.seite_id}"
+
+
+class Anhang(models.Model):
+    ART = [("upload", "Hochgeladen"), ("nextcloud", "Aus der Nextcloud")]
+
+    seite = models.ForeignKey(Seite, on_delete=models.CASCADE, related_name="anhaenge")
+    art = models.CharField(max_length=10, choices=ART, default="upload")
+    name = models.CharField("Name", max_length=255)
+    datei = models.FileField(upload_to="anhaenge/%Y/", blank=True)
+    nextcloud_pfad = models.CharField(max_length=1000, blank=True)
+    groesse = models.PositiveBigIntegerField(default=0)
+    suchtext = models.TextField(blank=True)
+    suchvektor = SearchVectorField(null=True, editable=False)
+    hochgeladen_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    erstellt = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["erstellt", "id"]
+        verbose_name = "Anhang"
+        verbose_name_plural = "Anhänge"
+        indexes = [GinIndex(fields=["suchvektor"], name="anhang_suchvektor_gin")]
+
+    def __str__(self) -> str:
+        return self.name

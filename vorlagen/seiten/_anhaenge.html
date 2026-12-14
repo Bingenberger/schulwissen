@@ -1,1 +1,34 @@
-{% comment %}Platzhalter: Hier zeigt Task 7 die Anhänge der Seite.{% endcomment %}
+{# Anhänge einer Seite; wird auch als HTMX-Teilantwort ausgeliefert. Erwartet: seite, darf_bearbeiten, optional fehler. #}
+<section class="anhaenge" id="anhaenge" aria-labelledby="anhaenge-titel">
+  <h2 id="anhaenge-titel">Dateien</h2>
+  {% if fehler %}<div class="hinweis hinweis--fehler" role="alert"><svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg><p>{{ fehler }}</p></div>{% endif %}
+  {% with liste=seite.anhaenge.all %}
+    {% if liste %}
+      <ul class="anhaenge__liste">
+        {% for a in liste %}
+          <li>
+            <svg class="symbol" aria-hidden="true"><use href="#s-datei"></use></svg>
+            <a href="{% url 'seiten:anhang_laden' a.pk %}">{{ a.name }}</a>
+            <span class="leise">{{ a.groesse|filesizeformat }}</span>
+            {% if darf_bearbeiten %}
+              <form method="post" action="{% url 'seiten:anhang_entfernen' a.pk %}" hx-post="{% url 'seiten:anhang_entfernen' a.pk %}" hx-target="#anhaenge" hx-swap="outerHTML" hx-confirm="Diese Datei von der Seite entfernen?">{% csrf_token %}
+                <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg>Entfernen</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% elif not darf_bearbeiten %}
+      <p class="leise">Keine Dateien angehängt.</p>
+    {% endif %}
+  {% endwith %}
+  {% if darf_bearbeiten %}
+    <form method="post" enctype="multipart/form-data" action="{% url 'seiten:anhang_hochladen' seite.pk %}" hx-post="{% url 'seiten:anhang_hochladen' seite.pk %}" hx-encoding="multipart/form-data" hx-target="#anhaenge" hx-swap="outerHTML">{% csrf_token %}
+      <div class="feld">
+        <label for="anhang-dateien">Datei anhängen</label>
+        <input id="anhang-dateien" type="file" name="dateien" multiple required>
+      </div>
+      <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Hochladen</button>
+    </form>
+  {% endif %}
+</section>

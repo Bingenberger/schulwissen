@@ -7,7 +7,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from eintragstypen.dienste import suchtext_aktualisieren
-from kern import extraktion, nextcloud
+from kern import nextcloud
+from seiten import extraktion
 from kern.models import Anhang, NextcloudOrdner
 from kern.nextcloud_ordner import konfiguration
 

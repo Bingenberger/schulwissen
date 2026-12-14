@@ -690,3 +690,9 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .siegelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .25rem 0 .75rem; }
 .siegel--geaendert { background: var(--vanille); color: var(--text); }
 .siegel--geaendert a { color: #9c3d1c; }
+
+/* Anhänge */
+.anhaenge { margin-top: 1.5rem; }
+.anhaenge__liste { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.anhaenge__liste li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.anhaenge__liste form { margin-left: auto; }

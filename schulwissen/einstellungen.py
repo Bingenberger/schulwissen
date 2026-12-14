@@ -191,6 +191,9 @@ WHITENOISE_AUTOREFRESH = DEBUG
 MEDIA_URL = "medien/"
 MEDIA_ROOT = Path(umgebung.text("SW_MEDIEN_VERZEICHNIS", str(BASIS / "medien")))
 
+# Höchstgröße eines hochgeladenen Anhangs (größere Dateien gehören in die Nextcloud).
+ANHANG_MAX_BYTES = int(umgebung.text("SW_ANHANG_MAX_MB", "25")) * 1024 * 1024
+
 # Anhänge: 50 MB je Datei genügen für Konzepte und Scans.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 52_428_800
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5_242_880

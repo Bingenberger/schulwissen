@@ -6,19 +6,21 @@ from collections import Counter
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
-from django.http import Http404, JsonResponse
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from kern.rechte import ist_betreuung
 
+from . import anhaenge as anhang_dienst
 from . import beschluesse as beschluss_dienst
 from . import dienste
 from .bereinigen import html_bereinigen
 from .formulare import BeschlussFormular, SeitenFormular
-from .models import Bereich, Beschluss, Gremium, Seite, Stand, Vorlage
+from .models import Anhang, Bereich, Beschluss, Gremium, Seite, Stand, Vorlage
 from .rechte import darf_bearbeiten, sichtbare_seiten
 
 
@@ -85,6 +87,11 @@ def neu(request):
                 schlagworte=d["schlagworte"],
                 nur_betreuung=_nur_betreuung(formular),
             )
+            for datei in request.FILES.getlist("dateien"):
+                try:
+                    anhang_dienst.hochladen(seite, request.user, datei)
+                except ValidationError as fehler:
+                    messages.error(request, f"„{datei.name}“: {fehler.messages[0]}")
             messages.success(request, "Die Seite ist angelegt.")
             return redirect("seiten:ansehen", pk=seite.pk)
         return render(request, "seiten/neu.html", {"formular": formular})
@@ -155,6 +162,7 @@ def bearbeiten(request, pk):
             "seite": seite,
             "formular": formular,
             "hand_verwandte": _hand_verwandte(request, seite),
+            "darf_bearbeiten": True,
         },
     )
 
@@ -421,3 +429,73 @@ def beschluesse(request):
         "seiten/beschluesse.html",
         {"zeilen": zeilen, "gremien": gremien, "gewaehlt": gewaehlt},
     )
+
+
+# Nur diese Arten dürfen im Browser direkt angezeigt werden; alles andere
+# (auch HTML und SVG) wird immer zum Herunterladen ausgeliefert.
+_INLINE = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+}
+
+
+def _anhaenge_antwort(request, seite, fehler: str = ""):
+    if request.headers.get("HX-Request"):
+        return render(
+            request,
+            "seiten/_anhaenge.html",
+            {"seite": seite, "darf_bearbeiten": True, "fehler": fehler},
+        )
+    if fehler:
+        messages.error(request, fehler)
+    return redirect("seiten:ansehen", pk=seite.pk)
+
+
+@login_required
+@require_POST
+def anhang_hochladen(request, pk):
+    seite = get_object_or_404(sichtbare_seiten(request.user), pk=pk)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+    dateien = request.FILES.getlist("dateien")
+    fehler = [] if dateien else ["Wähl bitte erst eine Datei aus."]
+    for datei in dateien:
+        try:
+            anhang_dienst.hochladen(seite, request.user, datei)
+        except ValidationError as grund:
+            fehler.append(f"„{datei.name}“: {grund.messages[0]}")
+    return _anhaenge_antwort(request, seite, " ".join(fehler))
+
+
+@login_required
+@require_POST
+def anhang_entfernen(request, pk):
+    anhang = get_object_or_404(Anhang.objects.select_related("seite"), pk=pk)
+    seite = get_object_or_404(sichtbare_seiten(request.user), pk=anhang.seite_id)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+    anhang_dienst.entfernen(anhang, request.user)
+    return _anhaenge_antwort(request, seite)
+
+
+@login_required
+def anhang_laden(request, pk):
+    anhang = get_object_or_404(Anhang.objects.select_related("seite"), pk=pk)
+    get_object_or_404(sichtbare_seiten(request.user), pk=anhang.seite_id)
+    if anhang.art != "upload" or not anhang.datei:
+        raise Http404
+    endung = "." + anhang.name.rsplit(".", 1)[-1].lower() if "." in anhang.name else ""
+    typ = _INLINE.get(endung)
+    try:
+        antwort = FileResponse(
+            anhang.datei.open("rb"), content_type=typ or "application/octet-stream"
+        )
+    except FileNotFoundError:
+        raise Http404 from None
+    antwort["Content-Disposition"] = content_disposition_header(not typ, anhang.name)
+    antwort["X-Content-Type-Options"] = "nosniff"
+    return antwort

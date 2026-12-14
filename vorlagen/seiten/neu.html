@@ -19,8 +19,12 @@
   </ul>
 {% else %}
   {% if vorlage and vorlage.inhalt %}<p class="leise">Vorlage „{{ vorlage.name }}“ – füll einfach aus, was passt.</p>{% endif %}
-  <form method="post" action="{% url 'seiten:neu' %}" class="karte seitenformular">
+  <form method="post" enctype="multipart/form-data" action="{% url 'seiten:neu' %}" class="karte seitenformular">
     {% include "seiten/_formular.html" %}
+    <div class="feld">
+      <label for="neu-dateien">Dateien anhängen (optional)</label>
+      <input id="neu-dateien" type="file" name="dateien" multiple>
+    </div>
     <div class="knopfreihe">
       <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Seite anlegen</button>
       <a class="knopf-zweit" href="{% url 'seiten:bereiche' %}">Abbrechen</a>

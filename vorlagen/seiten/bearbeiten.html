@@ -19,6 +19,8 @@
 
 {% include "seiten/_verwandt_hand.html" %}
 
+{% include "seiten/_anhaenge.html" %}
+
 <details class="aufklapp gefahr">
   <summary>Seite löschen …</summary>
   <form method="post" action="{% url 'seiten:loeschen' seite.pk %}">{% csrf_token %}
