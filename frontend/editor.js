@@ -5,7 +5,7 @@
  * Werkzeugleiste und schreibt das Ergebnis beim Tippen in das Textfeld zurück.
  * Ohne JavaScript bleibt das Textfeld bedienbar – dann steht dort HTML.
  *
- * Erlaubt wird nur, was der Server in eintragstypen/html.py durchlässt:
+ * Erlaubt wird nur, was der Server in seiten/bereinigen.py durchlässt:
  * Überschriften (h2–h4), Listen, einfache Tabellen, Fettung, Kursivierung,
  * Zitate und Links.
  *
@@ -116,12 +116,6 @@ const WERKZEUGE = [
       if (!adresse) return;
       editor.chain().focus().setLink({ href: adresse }).run();
     },
-  },
-  {
-    beschriftung: "[[ Verweis",
-    titel: "Verweis auf einen Eintrag beginnen",
-    haupt: true,
-    tun: (e) => e.chain().focus().insertContent("[[").run(),
   },
   {
     beschriftung: "Format entfernen",

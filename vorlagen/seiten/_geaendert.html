@@ -1,0 +1,1 @@
+{% load seitenzeit %}{% with s=seite.aktueller_stand %}{% if s %}Zuletzt geändert{% if s.autor %} von {{ s.autor.get_full_name }}{% endif %} <time datetime="{{ s.erstellt|date:'c' }}" title="{{ s.erstellt|date:'j. F Y, H:i' }} Uhr">{{ s.erstellt|vor_wann }}</time>{% endif %}{% endwith %}

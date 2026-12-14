@@ -1,0 +1,22 @@
+{% load static %}
+{% include "teile/formularfehler.html" with form=formular %}
+{% csrf_token %}
+{{ formular.basis_stand_id }}{{ formular.trotzdem }}
+{% include "teile/feld.html" with feld=formular.titel %}
+{% include "teile/feld.html" with feld=formular.inhalt %}
+<div class="formular-zeile">
+  <div class="feld schlagwort-feld{% if formular.schlagworte.errors %} feld--fehler{% endif %}"
+       data-vorschlaege="{% url 'seiten:schlagworte' %}">
+    <label for="{{ formular.schlagworte.id_for_label }}">{{ formular.schlagworte.label }}</label>
+    {{ formular.schlagworte }}
+    <small class="feld__hilfe">{{ formular.schlagworte.help_text }}</small>
+    {% for fehler in formular.schlagworte.errors %}<span class="feld__fehler">{{ fehler }}</span>{% endfor %}
+  </div>
+  {% include "teile/feld.html" with feld=formular.bereich %}
+</div>
+{% if formular.nur_betreuung %}
+  <div class="feld feld--haken">
+    <label>{{ formular.nur_betreuung }} {{ formular.nur_betreuung.label }}</label>
+    <small class="feld__hilfe">{{ formular.nur_betreuung.help_text }}</small>
+  </div>
+{% endif %}

@@ -1,0 +1,17 @@
+{% extends "basis.html" %}
+{% block titel %}Im Papierkorb{% endblock %}
+
+{% block inhalt %}
+<div class="leer">
+  <div class="leer__symbol"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg></div>
+  <strong>Diese Seite liegt im Papierkorb</strong>
+  <p>„{{ seite.titel }}“ wurde {% if seite.geloescht_von %}von {{ seite.geloescht_von.get_full_name }} {% endif %}am {{ seite.geloescht_am|date:"j. F Y" }} gelöscht.</p>
+  {% if ist_betreuung %}
+    <form method="post" action="{% url 'seiten:aus_papierkorb' seite.pk %}">{% csrf_token %}
+      <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-kreislauf"></use></svg>Wiederherstellen</button>
+    </form>
+  {% else %}
+    <p>Brauchst du sie noch? Die Betreuung kann sie zurückholen.</p>
+  {% endif %}
+</div>
+{% endblock %}

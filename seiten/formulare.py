@@ -1,0 +1,88 @@
+"""Formular zum Anlegen und Bearbeiten einer Seite."""
+
+from __future__ import annotations
+
+from django import forms
+
+from .models import Bereich
+
+SCHLAGWORT_LAENGE = 60
+
+
+class BereichAuswahl(forms.ModelChoiceField):
+    def label_from_instance(self, bereich: Bereich) -> str:
+        if bereich.eltern_id:
+            return f"{bereich.eltern.name} › {bereich.name}"
+        return bereich.name
+
+
+def _bereiche_sortiert():
+    """Oberbereiche, jeweils direkt gefolgt von ihren Unterbereichen."""
+    alle = list(Bereich.objects.select_related("eltern"))
+    oben = [b for b in alle if not b.eltern_id]
+    reihe: list[int] = []
+    for b in oben:
+        reihe.append(b.pk)
+        reihe.extend(u.pk for u in alle if u.eltern_id == b.pk)
+    return reihe
+
+
+class SeitenFormular(forms.Form):
+    titel = forms.CharField(
+        label="Titel",
+        max_length=200,
+        error_messages={
+            "required": "Bitte gib der Seite einen Titel.",
+            "max_length": "Der Titel darf höchstens 200 Zeichen lang sein – bitte kürze ihn etwas.",
+        },
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    inhalt = forms.CharField(
+        label="Inhalt",
+        required=False,
+        widget=forms.Textarea(attrs={"data-editor": "richtext", "rows": 14}),
+    )
+    schlagworte = forms.CharField(
+        label="Schlagworte",
+        required=False,
+        help_text="Mehrere Schlagworte mit Komma trennen.",
+        widget=forms.TextInput(attrs={"data-schlagworte": "", "autocomplete": "off"}),
+    )
+    bereich = BereichAuswahl(
+        label="Bereich",
+        queryset=Bereich.objects.none(),
+        required=False,
+        empty_label="Kein Bereich",
+    )
+    nur_betreuung = forms.BooleanField(
+        label="Nur für die Betreuung sichtbar",
+        required=False,
+        help_text="Zum Beispiel für Entwürfe zu heiklen Themen.",
+    )
+    basis_stand_id = forms.IntegerField(required=False, widget=forms.HiddenInput)
+    trotzdem = forms.BooleanField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, betreuung: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        reihe = _bereiche_sortiert()
+        feld = self.fields["bereich"]
+        feld.queryset = Bereich.objects.select_related("eltern")
+        rang = {pk: i for i, pk in enumerate(reihe)}
+        feld.choices = [("", feld.empty_label)] + [
+            (feld.prepare_value(b), feld.label_from_instance(b))
+            for b in sorted(feld.queryset, key=lambda b: rang.get(b.pk, len(rang)))
+        ]
+        if not betreuung:
+            del self.fields["nur_betreuung"]
+
+    def clean_schlagworte(self) -> list[str]:
+        roh = self.cleaned_data.get("schlagworte") or ""
+        werte = [" ".join(w.split()) for w in roh.split(",")]
+        werte = [w for w in werte if w]
+        zu_lang = [w for w in werte if len(w) > SCHLAGWORT_LAENGE]
+        if zu_lang:
+            raise forms.ValidationError(
+                f"Ein Schlagwort darf höchstens {SCHLAGWORT_LAENGE} Zeichen lang sein: "
+                f"„{zu_lang[0][:30]}…“"
+            )
+        return werte

@@ -20,7 +20,7 @@ def sichtbare_seiten(nutzer):
 
 
 def darf_bearbeiten(nutzer, seite) -> bool:
-    if not _aktiv(nutzer):
+    if not _aktiv(nutzer) or seite.geloescht_am is not None:
         return False
     if seite.nur_betreuung and not ist_betreuung(nutzer):
         return False

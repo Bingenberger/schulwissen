@@ -1,0 +1,8 @@
+<ul class="liste">
+  {% for s in seiten %}
+    <li><a class="liste__punkt" href="{% url 'seiten:ansehen' s.pk %}">
+      <span class="liste__titel">{{ s.titel }}</span>
+      {% if s.schlagworte %}<span class="liste__neben">{{ s.schlagworte|join:" · " }}</span>{% endif %}
+    </a></li>
+  {% endfor %}
+</ul>

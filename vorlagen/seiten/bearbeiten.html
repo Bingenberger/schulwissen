@@ -1,0 +1,27 @@
+{% extends "basis.html" %}
+{% load static %}
+{% block titel %}{{ seite.titel }} bearbeiten{% endblock %}
+{% block kopf_extra %}
+  <script src="{% static 'vendor/editor.js' %}" defer></script>
+  <script src="{% static 'oberflaeche.js' %}" defer></script>
+{% endblock %}
+
+{% block inhalt %}
+<p class="zurueck"><a href="{% url 'seiten:ansehen' seite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zur Seite</a></p>
+<h1>Seite bearbeiten</h1>
+<form method="post" action="{% url 'seiten:bearbeiten' seite.pk %}" class="karte seitenformular">
+  {% include "seiten/_formular.html" %}
+  <div class="knopfreihe">
+    <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Speichern</button>
+    <a class="knopf-zweit" href="{% url 'seiten:ansehen' seite.pk %}">Abbrechen</a>
+  </div>
+</form>
+
+<details class="aufklapp gefahr">
+  <summary>Seite löschen …</summary>
+  <form method="post" action="{% url 'seiten:loeschen' seite.pk %}">{% csrf_token %}
+    <p>Die Seite wandert in den Papierkorb. Die Betreuung kann sie von dort zurückholen.</p>
+    <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg>In den Papierkorb legen</button>
+  </form>
+</details>
+{% endblock %}

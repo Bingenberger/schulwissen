@@ -1,0 +1,30 @@
+{% extends "basis.html" %}
+{% load static %}
+{% block titel %}Neue Seite{% endblock %}
+{% block kopf_extra %}{% if formular %}
+  <script src="{% static 'vendor/editor.js' %}" defer></script>
+  <script src="{% static 'oberflaeche.js' %}" defer></script>
+{% endif %}{% endblock %}
+
+{% block inhalt %}
+<h1>Neue Seite</h1>
+{% if vorlagen %}
+  <p class="leise">Womit möchtest du anfangen? Eine Vorlage gibt nur ein paar Zwischenüberschriften vor – du kannst alles ändern.</p>
+  <ul class="vorlagen">
+    {% for v in vorlagen %}
+      <li><a class="kachel kachel--{% cycle 'himmel' 'pfirsich' 'mint' 'vanille' %}" href="?vorlage={{ v.pk }}{% if bereich %}&amp;bereich={{ bereich.pk }}{% endif %}">
+        <svg class="symbol" aria-hidden="true"><use href="#s-{% if forloop.first %}plus{% else %}datei{% endif %}"></use></svg>{{ v.name }}
+      </a></li>
+    {% endfor %}
+  </ul>
+{% else %}
+  {% if vorlage and vorlage.inhalt %}<p class="leise">Vorlage „{{ vorlage.name }}“ – füll einfach aus, was passt.</p>{% endif %}
+  <form method="post" action="{% url 'seiten:neu' %}" class="karte seitenformular">
+    {% include "seiten/_formular.html" %}
+    <div class="knopfreihe">
+      <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Seite anlegen</button>
+      <a class="knopf-zweit" href="{% url 'seiten:bereiche' %}">Abbrechen</a>
+    </div>
+  </form>
+{% endif %}
+{% endblock %}

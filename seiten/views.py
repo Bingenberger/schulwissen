@@ -1,0 +1,287 @@
+"""Seiten ansehen, anlegen, bearbeiten; Verlauf, Papierkorb und Bereiche."""
+
+from __future__ import annotations
+
+from collections import Counter
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from kern.rechte import ist_betreuung
+
+from . import dienste
+from .bereinigen import html_bereinigen
+from .formulare import SeitenFormular
+from .models import Bereich, Seite, Stand, Vorlage
+from .rechte import darf_bearbeiten, sichtbare_seiten
+
+
+def _seite(request, pk) -> Seite:
+    """Seite holen; „Nur Betreuung“ ist für das Kollegium nicht vorhanden (404)."""
+    seite = get_object_or_404(
+        Seite.objects.select_related("bereich__eltern", "aktueller_stand__autor", "geloescht_von"),
+        pk=pk,
+    )
+    if seite.nur_betreuung and not ist_betreuung(request.user):
+        raise Http404
+    return seite
+
+
+def _papierkorb_hinweis(request, seite):
+    return render(request, "seiten/papierkorb_hinweis.html", {"seite": seite}, status=410)
+
+
+def _brotkrumen(bereich) -> list[Bereich]:
+    if bereich is None:
+        return []
+    return [bereich.eltern, bereich] if bereich.eltern_id else [bereich]
+
+
+def _formular(request, daten=None, **kw) -> SeitenFormular:
+    return SeitenFormular(daten, betreuung=ist_betreuung(request.user), **kw)
+
+
+def _nur_betreuung(formular, vorher=False) -> bool:
+    if "nur_betreuung" in formular.cleaned_data:
+        return formular.cleaned_data["nur_betreuung"]
+    return vorher
+
+
+@login_required
+def ansehen(request, pk):
+    seite = _seite(request, pk)
+    if seite.geloescht_am:
+        return _papierkorb_hinweis(request, seite)
+    return render(
+        request,
+        "seiten/ansehen.html",
+        {
+            "seite": seite,
+            "brotkrumen": _brotkrumen(seite.bereich),
+            "verwandte": dienste.verwandte(seite, request.user),
+            "darf_bearbeiten": darf_bearbeiten(request.user, seite),
+        },
+    )
+
+
+@login_required
+def neu(request):
+    if request.method == "POST":
+        formular = _formular(request, request.POST)
+        if formular.is_valid():
+            d = formular.cleaned_data
+            seite = dienste.anlegen(
+                request.user,
+                d["titel"],
+                d["inhalt"],
+                bereich=d["bereich"],
+                schlagworte=d["schlagworte"],
+                nur_betreuung=_nur_betreuung(formular),
+            )
+            messages.success(request, "Die Seite ist angelegt.")
+            return redirect("seiten:ansehen", pk=seite.pk)
+        return render(request, "seiten/neu.html", {"formular": formular})
+
+    bereich = Bereich.objects.filter(pk=_zahl(request.GET.get("bereich"))).first()
+    vorlagen = list(Vorlage.objects.all())
+    if "vorlage" not in request.GET and vorlagen:
+        return render(request, "seiten/neu.html", {"vorlagen": vorlagen, "bereich": bereich})
+    vorlage = Vorlage.objects.filter(pk=_zahl(request.GET.get("vorlage"))).first()
+    formular = _formular(
+        request,
+        initial={"inhalt": vorlage.inhalt if vorlage else "", "bereich": bereich},
+    )
+    return render(request, "seiten/neu.html", {"formular": formular, "vorlage": vorlage})
+
+
+def _zahl(wert) -> int | None:
+    try:
+        return int(wert)
+    except (TypeError, ValueError):
+        return None
+
+
+@login_required
+def bearbeiten(request, pk):
+    seite = _seite(request, pk)
+    if seite.geloescht_am:
+        return _papierkorb_hinweis(request, seite)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+
+    if request.method == "POST":
+        formular = _formular(request, request.POST)
+        if formular.is_valid():
+            d = formular.cleaned_data
+            try:
+                dienste.speichern(
+                    seite,
+                    request.user,
+                    titel=d["titel"],
+                    inhalt=d["inhalt"],
+                    schlagworte=d["schlagworte"],
+                    bereich=d["bereich"],
+                    nur_betreuung=_nur_betreuung(formular, seite.nur_betreuung),
+                    basis_stand_id=d["basis_stand_id"],
+                    trotzdem=d["trotzdem"],
+                )
+            except dienste.Konflikt as konflikt:
+                return _konflikt(request, seite, formular, konflikt.aktuell)
+            messages.success(request, "Gespeichert.")
+            return redirect("seiten:ansehen", pk=seite.pk)
+    else:
+        formular = _formular(
+            request,
+            initial={
+                "titel": seite.titel,
+                "inhalt": seite.inhalt,
+                "schlagworte": ", ".join(seite.schlagworte),
+                "bereich": seite.bereich,
+                "nur_betreuung": seite.nur_betreuung,
+                "basis_stand_id": seite.aktueller_stand_id,
+            },
+        )
+    return render(request, "seiten/bearbeiten.html", {"seite": seite, "formular": formular})
+
+
+def _konflikt(request, seite, formular, aktuell: Stand):
+    # Das Formular schickt beim zweiten Versuch alles noch einmal mit – jetzt
+    # auf dem neuen Stand und ausdrücklich „trotzdem“.
+    daten = request.POST.copy()
+    daten["basis_stand_id"] = str(aktuell.pk) if aktuell else ""
+    daten["trotzdem"] = "1"
+    erneut = _formular(request, daten)
+    return render(
+        request,
+        "seiten/konflikt.html",
+        {
+            "seite": seite,
+            "aktuell": aktuell,
+            "meine_titel": formular.cleaned_data["titel"],
+            "mein_inhalt": html_bereinigen(formular.cleaned_data["inhalt"]),
+            "formular": erneut,
+        },
+        status=409,
+    )
+
+
+@login_required
+def verlauf(request, pk):
+    seite = _seite(request, pk)
+    if seite.geloescht_am:
+        return _papierkorb_hinweis(request, seite)
+    staende = seite.staende.select_related("autor")
+    return render(request, "seiten/verlauf.html", {"seite": seite, "staende": staende})
+
+
+@login_required
+def stand(request, pk, stand_id):
+    seite = _seite(request, pk)
+    if seite.geloescht_am:
+        return _papierkorb_hinweis(request, seite)
+    stand = get_object_or_404(Stand.objects.select_related("autor"), pk=stand_id, seite=seite)
+    return render(
+        request,
+        "seiten/stand.html",
+        {
+            "seite": seite,
+            "stand": stand,
+            "ist_aktuell": stand.pk == seite.aktueller_stand_id,
+            "darf_bearbeiten": darf_bearbeiten(request.user, seite),
+        },
+    )
+
+
+@login_required
+@require_POST
+def wiederherstellen(request, pk, stand_id):
+    seite = _seite(request, pk)
+    if seite.geloescht_am:
+        return _papierkorb_hinweis(request, seite)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+    stand = get_object_or_404(Stand, pk=stand_id, seite=seite)
+    dienste.wiederherstellen(seite, stand, request.user)
+    messages.success(request, f"Der Stand vom {stand.erstellt:%d.%m.%Y} ist wieder aktuell.")
+    return redirect("seiten:ansehen", pk=seite.pk)
+
+
+@login_required
+@require_POST
+def loeschen(request, pk):
+    seite = _seite(request, pk)
+    if seite.geloescht_am:
+        return _papierkorb_hinweis(request, seite)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+    dienste.in_papierkorb(seite, request.user)
+    messages.success(request, f"„{seite.titel}“ liegt jetzt im Papierkorb.")
+    if seite.bereich_id:
+        return redirect("seiten:bereich", pk=seite.bereich_id)
+    return redirect("seiten:bereiche")
+
+
+@login_required
+@require_POST
+def aus_papierkorb(request, pk):
+    if not ist_betreuung(request.user):
+        raise PermissionDenied
+    seite = _seite(request, pk)
+    dienste.aus_papierkorb(seite)
+    messages.success(request, "Die Seite ist wieder da.")
+    return redirect("seiten:ansehen", pk=seite.pk)
+
+
+@login_required
+def bereiche(request):
+    sichtbar = sichtbare_seiten(request.user)
+    oben = Bereich.objects.filter(eltern__isnull=True).prefetch_related("unterbereiche")
+    anzahl = Counter(sichtbar.exclude(bereich=None).values_list("bereich_id", flat=True))
+    kacheln = [
+        {
+            "bereich": b,
+            "unter": list(b.unterbereiche.all()),
+            "anzahl": anzahl[b.pk] + sum(anzahl[u.pk] for u in b.unterbereiche.all()),
+        }
+        for b in oben
+    ]
+    return render(
+        request,
+        "seiten/bereiche.html",
+        {"bereiche": kacheln, "ohne_bereich": sichtbar.filter(bereich=None)},
+    )
+
+
+@login_required
+def bereich(request, pk):
+    bereich = get_object_or_404(Bereich.objects.select_related("eltern"), pk=pk)
+    seiten = (
+        sichtbare_seiten(request.user)
+        .filter(bereich=bereich)
+        .select_related("aktueller_stand__autor")
+    )
+    return render(
+        request,
+        "seiten/bereich.html",
+        {
+            "bereich": bereich,
+            "brotkrumen": _brotkrumen(bereich.eltern),
+            "unterbereiche": bereich.unterbereiche.all(),
+            "seiten": seiten,
+        },
+    )
+
+
+@login_required
+def schlagworte(request):
+    """Vorschläge für die Schlagwort-Eingabe, die häufigsten zuerst."""
+    suche = (request.GET.get("q") or "").strip().casefold()
+    zaehler: Counter[str] = Counter()
+    for werte in sichtbare_seiten(request.user).values_list("schlagworte", flat=True):
+        zaehler.update(w for w in werte if suche in w.casefold())
+    vorschlaege = [w for w, _ in sorted(zaehler.items(), key=lambda p: (-p[1], p[0].casefold()))]
+    return JsonResponse({"vorschlaege": vorschlaege[:10]})

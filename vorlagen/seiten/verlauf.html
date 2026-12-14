@@ -1,0 +1,19 @@
+{% extends "basis.html" %}
+{% block titel %}Verlauf: {{ seite.titel }}{% endblock %}
+
+{% block inhalt %}
+<p class="zurueck"><a href="{% url 'seiten:ansehen' seite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zur Seite</a></p>
+<h1>Verlauf</h1>
+<p class="leise">Jedes Speichern von „{{ seite.titel }}“ hinterlässt hier einen Stand. Du kannst jeden früheren Stand ansehen und wiederherstellen.</p>
+<ol class="liste verlauf">
+  {% for s in staende %}
+    <li>
+      <a class="liste__punkt" href="{% url 'seiten:stand' seite.pk s.pk %}">
+        <span class="liste__titel">{{ s.erstellt|date:"j. F Y, H:i" }} Uhr
+          {% if s.pk == seite.aktueller_stand_id %}<span class="marke-aktuell">aktuell</span>{% endif %}</span>
+        <span class="liste__neben">{% if s.autor %}{{ s.autor.get_full_name }}{% else %}unbekannt{% endif %}{% if s.titel != seite.titel %} · Titel damals: „{{ s.titel }}“{% endif %}</span>
+      </a>
+    </li>
+  {% endfor %}
+</ol>
+{% endblock %}

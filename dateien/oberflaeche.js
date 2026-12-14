@@ -1,0 +1,183 @@
+/* Schulwissen – kleine Helfer für die Oberfläche.
+ *
+ * Schlagwort-Eingabe: Aus dem Textfeld „Schlagworte“ (Komma-getrennt) werden
+ * Pillen mit einem Eingabefeld daneben. Enter oder Komma fügt ein Schlagwort
+ * hinzu, Rücktaste im leeren Feld entfernt das letzte. Vorschläge kommen vom
+ * Server (data-vorschlaege). Ohne JavaScript bleibt das einfache Textfeld.
+ */
+(function () {
+  "use strict";
+
+  function teilen(wert) {
+    const liste = [];
+    wert.split(",").forEach((w) => {
+      w = w.trim().replace(/\s+/g, " ");
+      if (w && !liste.includes(w)) liste.push(w);
+    });
+    return liste;
+  }
+
+  function schlagworteAufbauen(feld) {
+    const quelle = feld.querySelector("input[data-schlagworte]");
+    if (!quelle || feld.dataset.fertig) return;
+    feld.dataset.fertig = "ja";
+    const adresse = feld.dataset.vorschlaege;
+    let worte = teilen(quelle.value);
+
+    const rahmen = document.createElement("div");
+    rahmen.className = "schlagwort-eingabe";
+    const pillen = document.createElement("ul");
+    pillen.className = "schlagwort-eingabe__pillen";
+    pillen.setAttribute("aria-label", "Gewählte Schlagworte");
+    const eingabe = document.createElement("input");
+    eingabe.type = "text";
+    eingabe.id = quelle.id;
+    eingabe.autocomplete = "off";
+    eingabe.placeholder = "Schlagwort eingeben …";
+    eingabe.setAttribute("role", "combobox");
+    eingabe.setAttribute("aria-autocomplete", "list");
+    eingabe.setAttribute("aria-expanded", "false");
+    const hilfe = feld.querySelector(".feld__hilfe");
+    if (hilfe) {
+      hilfe.textContent = "Mit Enter oder Komma hinzufügen.";
+      hilfe.id = quelle.id + "_hilfe";
+      eingabe.setAttribute("aria-describedby", hilfe.id);
+    }
+    const liste = document.createElement("ul");
+    liste.className = "schlagwort-eingabe__vorschlaege";
+    liste.id = quelle.id + "_vorschlaege";
+    liste.setAttribute("role", "listbox");
+    liste.hidden = true;
+    eingabe.setAttribute("aria-controls", liste.id);
+
+    // Das ursprüngliche Feld trägt weiter den Wert, ist aber unsichtbar.
+    quelle.type = "hidden";
+    quelle.removeAttribute("id");
+    rahmen.append(pillen, eingabe);
+    quelle.after(rahmen, liste);
+
+    let aktiv = -1;
+    let timer;
+    let anfrage = 0;
+
+    function schreiben() {
+      quelle.value = worte.join(", ");
+      pillen.replaceChildren(
+        ...worte.map((wort, i) => {
+          const li = document.createElement("li");
+          li.className = "schlagwort";
+          li.append(wort);
+          const weg = document.createElement("button");
+          weg.type = "button";
+          weg.className = "schlagwort__weg";
+          weg.textContent = "×";
+          weg.setAttribute("aria-label", `„${wort}“ entfernen`);
+          weg.addEventListener("click", () => {
+            worte.splice(i, 1);
+            schreiben();
+            eingabe.focus();
+          });
+          li.append(weg);
+          return li;
+        }),
+      );
+    }
+
+    function hinzufuegen(text) {
+      teilen(text).forEach((w) => {
+        if (!worte.some((x) => x.toLowerCase() === w.toLowerCase())) worte.push(w);
+      });
+      eingabe.value = "";
+      schliessen();
+      schreiben();
+    }
+
+    function schliessen() {
+      liste.hidden = true;
+      liste.replaceChildren();
+      aktiv = -1;
+      eingabe.setAttribute("aria-expanded", "false");
+      eingabe.removeAttribute("aria-activedescendant");
+    }
+
+    function markieren(index) {
+      const optionen = [...liste.children];
+      if (!optionen.length) return;
+      aktiv = (index + optionen.length) % optionen.length;
+      optionen.forEach((o, i) => o.setAttribute("aria-selected", String(i === aktiv)));
+      eingabe.setAttribute("aria-activedescendant", optionen[aktiv].id);
+    }
+
+    function zeigen(vorschlaege) {
+      const neu = vorschlaege.filter((v) => !worte.includes(v));
+      if (!neu.length || document.activeElement !== eingabe) return schliessen();
+      liste.replaceChildren(
+        ...neu.map((v, i) => {
+          const li = document.createElement("li");
+          li.id = `${liste.id}_${i}`;
+          li.setAttribute("role", "option");
+          li.setAttribute("aria-selected", "false");
+          li.textContent = v;
+          li.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            hinzufuegen(v);
+          });
+          return li;
+        }),
+      );
+      aktiv = -1;
+      liste.hidden = false;
+      eingabe.setAttribute("aria-expanded", "true");
+    }
+
+    function laden() {
+      if (!adresse) return;
+      const nummer = ++anfrage;
+      const url = `${adresse}?q=${encodeURIComponent(eingabe.value.trim())}`;
+      fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" })
+        .then((r) => (r.ok ? r.json() : { vorschlaege: [] }))
+        .then((d) => nummer === anfrage && zeigen(d.vorschlaege || []))
+        .catch(schliessen);
+    }
+
+    eingabe.addEventListener("input", () => {
+      if (eingabe.value.includes(",")) return hinzufuegen(eingabe.value);
+      clearTimeout(timer);
+      timer = setTimeout(laden, 150);
+    });
+    eingabe.addEventListener("focus", laden);
+    eingabe.addEventListener("blur", () => {
+      if (eingabe.value.trim()) hinzufuegen(eingabe.value);
+      schliessen();
+    });
+    eingabe.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (liste.hidden) return laden();
+        markieren(aktiv + (e.key === "ArrowDown" ? 1 : -1));
+      } else if (e.key === "Enter") {
+        e.preventDefault(); // Enter speichert nicht das ganze Formular.
+        if (!liste.hidden && aktiv >= 0) hinzufuegen(liste.children[aktiv].textContent);
+        else if (eingabe.value.trim()) hinzufuegen(eingabe.value);
+      } else if (e.key === "Escape") {
+        schliessen();
+      } else if (e.key === "Backspace" && !eingabe.value && worte.length) {
+        worte.pop();
+        schreiben();
+      }
+    });
+    // Ein angefangenes Wort nicht verlieren, wenn direkt gespeichert wird.
+    quelle.form?.addEventListener("submit", () => {
+      if (eingabe.value.trim()) hinzufuegen(eingabe.value);
+    });
+    rahmen.addEventListener("click", (e) => {
+      if (e.target === rahmen || e.target === pillen) eingabe.focus();
+    });
+
+    schreiben();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".schlagwort-feld").forEach(schlagworteAufbauen);
+  });
+})();

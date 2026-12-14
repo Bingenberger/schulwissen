@@ -1,0 +1,311 @@
+"""Seiten-Oberfläche: ansehen, anlegen, bearbeiten, Verlauf, Papierkorb, Bereiche."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from seiten.dienste import anlegen, in_papierkorb, speichern
+from seiten.models import Bereich, Seite, Stand, Vorlage
+from seiten.templatetags.seitenzeit import vor_wann
+
+JARGON = ("Eintrag", "Fassung", "Zugangsregel", "Dokumenttyp", "abgestimmt")
+
+
+def _formular(seite, **kw):
+    daten = {
+        "titel": seite.titel,
+        "inhalt": seite.inhalt,
+        "schlagworte": ", ".join(seite.schlagworte),
+        "bereich": seite.bereich_id or "",
+        "basis_stand_id": seite.aktueller_stand_id,
+    }
+    daten.update(kw)
+    return daten
+
+
+def test_neue_seite_aus_vorlage(client_kollegin):
+    ablauf = Vorlage.objects.get(name="Ablauf")
+    bereich = Bereich.objects.get(name="Abläufe")
+    html = client_kollegin.get(
+        reverse("seiten:neu"), {"vorlage": ablauf.pk, "bereich": bereich.pk}
+    ).content.decode()
+    assert "Schritt für Schritt" in html
+    assert 'data-editor="richtext"' in html
+    assert f'<option value="{bereich.pk}" selected>' in html
+
+
+def test_neu_ohne_vorlage_zeigt_vorlagenauswahl(client_kollegin):
+    html = client_kollegin.get(reverse("seiten:neu")).content.decode()
+    for name in ("Leere Seite", "Konzept", "Ablauf", "Protokoll", "Elterninfo"):
+        assert name in html
+    assert f"?vorlage={Vorlage.objects.get(name='Ablauf').pk}" in html
+
+
+def test_seite_anlegen_und_ansehen(client_kollegin, kollegin):
+    oben = Bereich.objects.get(name="Konzepte")
+    unten = Bereich.objects.create(name="Unterricht im Fach", eltern=oben)
+    antwort = client_kollegin.post(
+        reverse("seiten:neu"),
+        {
+            "titel": "Hausaufgabenkonzept",
+            "inhalt": "<p><b>Freitags</b> keine Hausaufgaben.</p><script>x()</script>",
+            "schlagworte": "Hausaufgaben, Eltern, Hausaufgaben",
+            "bereich": unten.pk,
+        },
+    )
+    seite = Seite.objects.get(titel="Hausaufgabenkonzept")
+    assert antwort.status_code == 302
+    assert antwort.url == reverse("seiten:ansehen", args=[seite.pk])
+    assert seite.schlagworte == ["Hausaufgaben", "Eltern"]
+    assert seite.aktueller_stand.autor == kollegin
+    assert "script" not in seite.inhalt
+
+    html = client_kollegin.get(antwort.url).content.decode()
+    assert "<h1" in html and "Hausaufgabenkonzept" in html
+    assert "Konzepte" in html and "Unterricht im Fach" in html  # Brotkrumen
+    assert "Zuletzt geändert von Anna Kaiser" in html
+    assert reverse("seiten:verlauf", args=[seite.pk]) in html
+    assert 'class="schlagwort"' in html and "Eltern" in html
+    assert reverse("seiten:bearbeiten", args=[seite.pk]) in html
+    assert "keine Hausaufgaben" in html
+
+
+def test_titel_pflicht_und_hoechstens_200_zeichen(client_kollegin):
+    antwort = client_kollegin.post(reverse("seiten:neu"), {"titel": "   ", "inhalt": "<p>x</p>"})
+    assert antwort.status_code == 200
+    assert "Bitte gib der Seite einen Titel." in antwort.content.decode()
+    antwort = client_kollegin.post(reverse("seiten:neu"), {"titel": "x" * 201, "inhalt": ""})
+    assert "höchstens 200 Zeichen" in antwort.content.decode()
+    assert not Seite.objects.exists()
+
+
+def test_ansehen_zeigt_verwandte_seiten(client_kollegin, kollegin):
+    a = anlegen(kollegin, "Ganztag und Lernzeit", "")
+    b = anlegen(kollegin, "Hausaufgaben", f'<p><a href="/seiten/{a.pk}/">Ganztag</a></p>')
+    html = client_kollegin.get(reverse("seiten:ansehen", args=[a.pk])).content.decode()
+    assert "Verwandte Seiten" in html
+    assert reverse("seiten:ansehen", args=[b.pk]) in html
+
+
+def test_bearbeiten_speichert_neuen_stand(client_kollegin, kollegin):
+    seite = anlegen(kollegin, "A", "<p>1</p>")
+    url = reverse("seiten:bearbeiten", args=[seite.pk])
+    html = client_kollegin.get(url).content.decode()
+    assert f'name="basis_stand_id" value="{seite.aktueller_stand_id}"' in html
+    antwort = client_kollegin.post(url, _formular(seite, inhalt="<p>2</p>"))
+    assert antwort.status_code == 302
+    seite.refresh_from_db()
+    assert seite.inhalt == "<p>2</p>" and seite.staende.count() == 2
+
+
+def test_bearbeiten_konflikt_zeigt_beide_staende(client_kollegin, kollegin, betreuung):
+    seite = anlegen(kollegin, "A", "<p>Anfang</p>")
+    alt = seite.aktueller_stand_id
+    speichern(
+        seite, betreuung, titel="A", inhalt="<p>Von Bernd</p>", schlagworte=[], bereich=None,
+        nur_betreuung=False, basis_stand_id=alt,
+    )  # fmt: skip
+    url = reverse("seiten:bearbeiten", args=[seite.pk])
+    antwort = client_kollegin.post(url, _formular(seite, inhalt="<p>Von Anna</p>"))
+    html = antwort.content.decode()
+    assert antwort.status_code == 409
+    assert "Von Bernd" in html and "Von Anna" in html and "Bernd Betreuer" in html
+    assert "Meine Änderungen trotzdem speichern" in html
+    assert "Verwerfen und neuen Stand ansehen" in html
+    assert 'name="trotzdem" value="1"' in html
+    seite.refresh_from_db()
+    assert seite.inhalt == "<p>Von Bernd</p>"
+
+    antwort = client_kollegin.post(url, _formular(seite, inhalt="<p>Von Anna</p>", trotzdem="1"))
+    assert antwort.status_code == 302
+    seite.refresh_from_db()
+    assert seite.inhalt == "<p>Von Anna</p>" and seite.staende.count() == 3
+
+
+def test_verlauf_und_wiederherstellen(client_kollegin, kollegin):
+    seite = anlegen(kollegin, "Erster Titel", "<p>alt</p>")
+    erster = seite.aktueller_stand
+    client_kollegin.post(
+        reverse("seiten:bearbeiten", args=[seite.pk]),
+        _formular(seite, titel="Zweiter Titel", inhalt="<p>neu</p>"),
+    )
+    html = client_kollegin.get(reverse("seiten:verlauf", args=[seite.pk])).content.decode()
+    stand_url = reverse("seiten:stand", args=[seite.pk, erster.pk])
+    assert stand_url in html and "Anna Kaiser" in html
+
+    html = client_kollegin.get(stand_url).content.decode()
+    assert "alt" in html and "Diesen Stand wiederherstellen" in html
+
+    antwort = client_kollegin.post(reverse("seiten:wiederherstellen", args=[seite.pk, erster.pk]))
+    assert antwort.status_code == 302
+    seite.refresh_from_db()
+    assert seite.titel == "Erster Titel" and seite.inhalt == "<p>alt</p>"
+    assert seite.staende.count() == 3
+
+
+def test_wiederherstellen_fremder_stand_404(client_kollegin, kollegin):
+    a = anlegen(kollegin, "A", "<p>a</p>")
+    b = anlegen(kollegin, "B", "<p>b</p>")
+    url = reverse("seiten:wiederherstellen", args=[a.pk, b.aktueller_stand_id])
+    assert client_kollegin.post(url).status_code == 404
+    fremd = reverse("seiten:stand", args=[a.pk, b.aktueller_stand_id])
+    assert client_kollegin.get(fremd).status_code == 404
+    a.refresh_from_db()
+    assert a.titel == "A" and Stand.objects.filter(seite=a).count() == 1
+
+
+def test_wiederherstellen_nur_per_post(client_kollegin, kollegin):
+    s = anlegen(kollegin, "A", "")
+    url = reverse("seiten:wiederherstellen", args=[s.pk, s.aktueller_stand_id])
+    assert client_kollegin.get(url).status_code == 405
+
+
+def test_geloeschte_seite_zeigt_hinweis_410(client_kollegin, client_betreuung, kollegin):
+    seite = anlegen(kollegin, "Alte Seite", "<p>x</p>")
+    antwort = client_kollegin.post(reverse("seiten:loeschen", args=[seite.pk]))
+    assert antwort.status_code == 302
+    seite.refresh_from_db()
+    assert seite.geloescht_am is not None and seite.geloescht_von == kollegin
+
+    for name in ("ansehen", "bearbeiten", "verlauf"):
+        antwort = client_kollegin.get(reverse(f"seiten:{name}", args=[seite.pk]))
+        assert antwort.status_code == 410
+        assert "Diese Seite liegt im Papierkorb" in antwort.content.decode()
+    assert (
+        "Wiederherstellen"
+        not in client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])).content.decode()
+    )
+    # Kollegium kann nicht aus dem Papierkorb holen.
+    zurueck = reverse("seiten:aus_papierkorb", args=[seite.pk])
+    assert client_kollegin.post(zurueck).status_code == 403
+
+    antwort = client_betreuung.get(reverse("seiten:ansehen", args=[seite.pk]))
+    assert antwort.status_code == 410 and "Wiederherstellen" in antwort.content.decode()
+    antwort = client_betreuung.post(reverse("seiten:aus_papierkorb", args=[seite.pk]))
+    assert antwort.status_code == 302
+    assert client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])).status_code == 200
+
+
+def test_geloeschte_seite_bearbeiten_per_post_abgelehnt(client_kollegin, kollegin):
+    seite = anlegen(kollegin, "A", "<p>1</p>")
+    in_papierkorb(seite, kollegin)
+    antwort = client_kollegin.post(
+        reverse("seiten:bearbeiten", args=[seite.pk]), _formular(seite, inhalt="<p>2</p>")
+    )
+    assert antwort.status_code == 410
+    seite.refresh_from_db()
+    assert seite.inhalt == "<p>1</p>"
+
+
+def test_nur_betreuung_seite_404_fuer_kollegium(client_kollegin, client_betreuung, betreuung):
+    seite = anlegen(betreuung, "Intern", "<p>geheim</p>", nur_betreuung=True)
+    for name in ("ansehen", "bearbeiten", "verlauf"):
+        assert client_kollegin.get(reverse(f"seiten:{name}", args=[seite.pk])).status_code == 404
+    assert client_kollegin.post(reverse("seiten:loeschen", args=[seite.pk])).status_code == 404
+    assert client_betreuung.get(reverse("seiten:ansehen", args=[seite.pk])).status_code == 200
+    # Nur die Betreuung sieht das Häkchen „Nur für die Betreuung“.
+    html = client_betreuung.get(reverse("seiten:neu"), {"vorlage": ""}).content.decode()
+    assert 'name="nur_betreuung"' in html
+
+
+def test_kollegium_kann_nur_betreuung_nicht_setzen(client_kollegin):
+    client_kollegin.post(reverse("seiten:neu"), {"titel": "T", "inhalt": "", "nur_betreuung": "on"})
+    assert Seite.objects.get(titel="T").nur_betreuung is False
+    html = client_kollegin.get(reverse("seiten:neu"), {"vorlage": ""}).content.decode()
+    assert 'name="nur_betreuung"' not in html
+
+
+def test_bereichsseite_listet_seiten(client_kollegin, kollegin, betreuung):
+    bereich = Bereich.objects.get(name="Konzepte")
+    unter = Bereich.objects.create(name="Unterricht", eltern=bereich)
+    anlegen(kollegin, "Hausaufgabenkonzept", "", bereich=bereich)
+    anlegen(betreuung, "Geheimes Konzept", "", bereich=bereich, nur_betreuung=True)
+    weg = anlegen(kollegin, "Weggeworfen", "", bereich=bereich)
+    in_papierkorb(weg, kollegin)
+    anlegen(kollegin, "Anderswo", "", bereich=Bereich.objects.get(name="Abläufe"))
+
+    html = client_kollegin.get(reverse("seiten:bereich", args=[bereich.pk])).content.decode()
+    assert "Hausaufgabenkonzept" in html
+    assert "Geheimes Konzept" not in html and "Weggeworfen" not in html
+    assert "Anderswo" not in html
+    assert reverse("seiten:bereich", args=[unter.pk]) in html
+    assert f"{reverse('seiten:neu')}?bereich={bereich.pk}" in html
+
+    html = client_kollegin.get(reverse("seiten:bereiche")).content.decode()
+    assert "Konzepte" in html and reverse("seiten:bereich", args=[bereich.pk]) in html
+
+
+def test_leerer_bereich_lädt_zum_anlegen_ein(client_kollegin):
+    bereich = Bereich.objects.get(name="Organisation")
+    html = client_kollegin.get(reverse("seiten:bereich", args=[bereich.pk])).content.decode()
+    assert 'class="leer"' in html
+
+
+def test_schlagwort_vorschlaege(client_kollegin, kollegin, betreuung):
+    anlegen(kollegin, "A", "", schlagworte=["Hausaufgaben", "Eltern"])
+    anlegen(kollegin, "B", "", schlagworte=["Hausaufgaben", "Haushalt"])
+    anlegen(betreuung, "C", "", schlagworte=["Hausgeheimnis"], nur_betreuung=True)
+    daten = client_kollegin.get(reverse("seiten:schlagworte"), {"q": "haus"}).json()
+    assert daten["vorschlaege"] == ["Hausaufgaben", "Haushalt"]
+    assert "Eltern" in client_kollegin.get(reverse("seiten:schlagworte")).json()["vorschlaege"]
+
+
+def test_seiten_brauchen_anmeldung(client, kollegin):
+    seite = anlegen(kollegin, "A", "")
+    antwort = client.get(reverse("seiten:ansehen", args=[seite.pk]))
+    assert antwort.status_code == 302 and reverse("kern:anmelden") in antwort.url
+
+
+@pytest.mark.parametrize("name", ["ansehen", "bearbeiten", "verlauf"])
+def test_kein_jargon_in_seitenansichten(client_kollegin, kollegin, name):
+    seite = anlegen(kollegin, "A", "<p>Text</p>", schlagworte=["x"])
+    html = client_kollegin.get(reverse(f"seiten:{name}", args=[seite.pk])).content.decode()
+    for wort in JARGON:
+        assert wort not in html, f"{wort} in seiten:{name}"
+
+
+def test_kein_jargon_neu_konflikt_papierkorb(client_kollegin, kollegin, betreuung):
+    seite = anlegen(kollegin, "A", "<p>1</p>")
+    alt = seite.aktueller_stand_id
+    speichern(
+        seite, betreuung, titel="A", inhalt="<p>2</p>", schlagworte=[], bereich=None,
+        nur_betreuung=False, basis_stand_id=alt,
+    )  # fmt: skip
+    seiten = [
+        client_kollegin.get(reverse("seiten:neu")),
+        client_kollegin.get(reverse("seiten:neu"), {"vorlage": ""}),
+        client_kollegin.post(
+            reverse("seiten:bearbeiten", args=[seite.pk]),
+            _formular(seite, basis_stand_id=alt, inhalt="<p>3</p>"),
+        ),
+        client_kollegin.get(reverse("seiten:bereiche")),
+    ]
+    in_papierkorb(seite, kollegin)
+    seiten.append(client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])))
+    for antwort in seiten:
+        html = antwort.content.decode()
+        for wort in JARGON:
+            assert wort not in html
+
+
+@pytest.mark.parametrize(
+    "abstand, text",
+    [
+        (timedelta(seconds=20), "gerade eben"),
+        (timedelta(minutes=1, seconds=5), "vor 1 Minute"),
+        (timedelta(minutes=12), "vor 12 Minuten"),
+        (timedelta(hours=3), "vor 3 Stunden"),
+        (timedelta(days=1, hours=2), "vor 1 Tag"),
+        (timedelta(days=3), "vor 3 Tagen"),
+        (timedelta(days=15), "vor 2 Wochen"),
+        (timedelta(days=65), "vor 2 Monaten"),
+        (timedelta(days=800), "vor 2 Jahren"),
+    ],
+)
+def test_vor_wann(abstand, text):
+    jetzt = timezone.now()
+    assert vor_wann(jetzt - abstand, jetzt) == text

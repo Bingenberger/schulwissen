@@ -1,0 +1,25 @@
+"""URL-Zuordnung der Seiten."""
+
+from django.urls import path
+
+from . import views
+
+app_name = "seiten"
+
+urlpatterns = [
+    path("seiten/neu", views.neu, name="neu"),
+    path("seiten/schlagworte", views.schlagworte, name="schlagworte"),
+    path("seiten/<int:pk>/", views.ansehen, name="ansehen"),
+    path("seiten/<int:pk>/bearbeiten/", views.bearbeiten, name="bearbeiten"),
+    path("seiten/<int:pk>/loeschen/", views.loeschen, name="loeschen"),
+    path("seiten/<int:pk>/aus-papierkorb/", views.aus_papierkorb, name="aus_papierkorb"),
+    path("seiten/<int:pk>/verlauf/", views.verlauf, name="verlauf"),
+    path("seiten/<int:pk>/verlauf/<int:stand_id>/", views.stand, name="stand"),
+    path(
+        "seiten/<int:pk>/verlauf/<int:stand_id>/wiederherstellen/",
+        views.wiederherstellen,
+        name="wiederherstellen",
+    ),
+    path("bereiche/", views.bereiche, name="bereiche"),
+    path("bereiche/<int:pk>/", views.bereich, name="bereich"),
+]

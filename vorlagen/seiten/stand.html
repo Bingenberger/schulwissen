@@ -1,0 +1,25 @@
+{% extends "basis.html" %}
+{% block titel %}{{ stand.titel }} – Stand vom {{ stand.erstellt|date:"j.n.Y" }}{% endblock %}
+
+{% block inhalt %}
+<p class="zurueck"><a href="{% url 'seiten:verlauf' seite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zum Verlauf</a></p>
+<div class="hinweis">
+  <svg class="symbol" aria-hidden="true"><use href="#s-uhr"></use></svg>
+  <p>{% if ist_aktuell %}Das ist der aktuelle Stand{% else %}Du siehst einen früheren Stand{% endif %}:
+  gespeichert am {{ stand.erstellt|date:"j. F Y, H:i" }} Uhr{% if stand.autor %} von {{ stand.autor.get_full_name }}{% endif %}.</p>
+</div>
+<h1>{{ stand.titel }}</h1>
+<div class="karte">
+  {% if stand.inhalt %}<div class="text">{{ stand.inhalt|safe }}</div>{% else %}<p class="leise">Ohne Text.</p>{% endif %}
+  {% if stand.schlagworte %}
+    <ul class="schlagworte" aria-label="Schlagworte">{% for wort in stand.schlagworte %}<li><span class="schlagwort">{{ wort }}</span></li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% if not ist_aktuell and darf_bearbeiten %}
+  <form method="post" action="{% url 'seiten:wiederherstellen' seite.pk stand.pk %}" class="knopfreihe">{% csrf_token %}
+    <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-kreislauf"></use></svg>Diesen Stand wiederherstellen</button>
+    <a class="knopf-zweit" href="{% url 'seiten:ansehen' seite.pk %}">Zur aktuellen Seite</a>
+  </form>
+  <p class="leise">Beim Wiederherstellen geht nichts verloren: Der heutige Stand bleibt im Verlauf.</p>
+{% endif %}
+{% endblock %}

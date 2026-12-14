@@ -1,0 +1,35 @@
+{% extends "basis.html" %}
+{% load seitenzeit %}
+{% block titel %}Jemand war schneller{% endblock %}
+
+{% block inhalt %}
+<h1>Jemand war schneller</h1>
+<div class="hinweis" role="alert">
+  <svg class="symbol" aria-hidden="true"><use href="#s-info"></use></svg>
+  <p>Während du bearbeitet hast, hat {% if aktuell.autor %}{{ aktuell.autor.get_full_name }}{% else %}jemand anderes{% endif %}
+  diese Seite gespeichert. Deine Änderungen sind noch nicht gespeichert. Schau dir beide Stände an und entscheide.</p>
+</div>
+
+<div class="vergleich">
+  <section class="karte">
+    <h2 class="vergleich__titel">Neuer Stand</h2>
+    <p class="seite__meta">von {% if aktuell.autor %}{{ aktuell.autor.get_full_name }}{% else %}jemand anderem{% endif %} · {{ aktuell.erstellt|vor_wann }}</p>
+    <h3>{{ aktuell.titel }}</h3>
+    <div class="text">{{ aktuell.inhalt|safe }}</div>
+  </section>
+  <section class="karte vergleich--meins">
+    <h2 class="vergleich__titel">Deine Änderungen</h2>
+    <p class="seite__meta">noch nicht gespeichert</p>
+    <h3>{{ meine_titel }}</h3>
+    <div class="text">{{ mein_inhalt|safe }}</div>
+  </section>
+</div>
+
+<form method="post" action="{% url 'seiten:bearbeiten' seite.pk %}" class="knopfreihe">
+  {% csrf_token %}
+  {% for feld in formular %}{% if feld.name != "trotzdem" %}{{ feld.as_hidden }}{% endif %}{% endfor %}
+  <input type="hidden" name="trotzdem" value="1">
+  <button class="knopf" type="submit">Meine Änderungen trotzdem speichern</button>
+  <a class="knopf-zweit" href="{% url 'seiten:ansehen' seite.pk %}">Verwerfen und neuen Stand ansehen</a>
+</form>
+{% endblock %}

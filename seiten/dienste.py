@@ -96,6 +96,8 @@ def speichern(
 
 @transaction.atomic
 def wiederherstellen(seite, stand, autor) -> Stand:
+    if stand.seite_id != seite.pk:
+        raise ValueError("Dieser Stand gehört zu einer anderen Seite.")
     seite = Seite.objects.select_for_update().get(pk=seite.pk)
     seite.titel = stand.titel
     seite.inhalt = html_bereinigen(stand.inhalt)

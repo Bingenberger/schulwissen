@@ -10,4 +10,5 @@ urlpatterns = [
     path("health/ready", health.ready),
     path("notfall-admin/", admin.site.urls),
     path("", include("kern.urls")),
+    path("", include("seiten.urls")),
 ]

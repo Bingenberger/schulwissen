@@ -70,6 +70,34 @@ def test_wiederherstellen_erzeugt_neuen_stand(kollegin):
     assert s.inhalt == "<p>1</p>" and s.titel == "A" and s.aktueller_stand == neu
 
 
+def test_wiederherstellen_lehnt_stand_einer_anderen_seite_ab(kollegin):
+    a = anlegen(kollegin, "A", "<p>a</p>")
+    b = anlegen(kollegin, "B", "<p>b</p>")
+    with pytest.raises(ValueError):
+        wiederherstellen(a, b.aktueller_stand, kollegin)
+    a.refresh_from_db()
+    assert a.titel == "A" and a.staende.count() == 1
+
+
+@pytest.mark.parametrize(
+    "roh",
+    [
+        '<a href="JaVaScRiPt:alert(1)">x</a>',
+        '<a href="java\tscript:alert(1)">x</a>',
+        '<a href=" javascript:alert(1)">x</a>',
+        '<a href="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;">x</a>',
+        '<a href="vbscript:alert(1)">x</a>',
+        '<p onclick="alert(1)">x</p>',
+    ],
+)
+def test_html_bereinigen_entfernt_gefaehrliches(roh):
+    sauber = html_bereinigen(roh)
+    assert "x" in sauber
+    klein = sauber.lower()
+    for verboten in ("alert", "script", "data:", "onclick", "href"):
+        assert verboten not in klein, sauber
+
+
 def test_word_html_wird_bereinigt(kollegin):
     roh = (
         '<p style="mso-x:1">Hi<o:p></o:p><script>x</script><a href="javascript:alert(1)">l</a></p>'
@@ -96,9 +124,16 @@ def test_papierkorb_versteckt_und_stellt_wieder_her(kollegin):
     b = anlegen(kollegin, "B", f'<p><a href="/seiten/{a.pk}/">A</a></p>')
     in_papierkorb(a, kollegin)
     assert a not in sichtbare_seiten(kollegin) and verwandte(b, kollegin) == []
-    assert not darf_bearbeiten(None, a)
+    assert not darf_bearbeiten(kollegin, a)
+    a.refresh_from_db()
+    assert not darf_bearbeiten(kollegin, a)
     aus_papierkorb(a)
     assert a in sichtbare_seiten(kollegin) and verwandte(b, kollegin) == [a]
+    assert darf_bearbeiten(kollegin, a)
+
+
+def test_darf_bearbeiten_nicht_ohne_anmeldung(kollegin):
+    assert not darf_bearbeiten(None, anlegen(kollegin, "A", ""))
 
 
 def test_verweise_aus_links(kollegin):

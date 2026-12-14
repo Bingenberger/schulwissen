@@ -1,0 +1,26 @@
+{% extends "basis.html" %}
+{% block titel %}{{ bereich.name }}{% endblock %}
+
+{% block inhalt %}
+{% include "seiten/_brotkrumen.html" %}
+<div class="titelzeile">
+  <h1>{{ bereich.name }}</h1>
+  <a class="knopf" href="{% url 'seiten:neu' %}?bereich={{ bereich.pk }}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Neue Seite</a>
+</div>
+
+{% if unterbereiche %}
+  <ul class="unterbereiche">
+    {% for u in unterbereiche %}<li><a class="knopf-zweit" href="{% url 'seiten:bereich' u.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>{{ u.name }}</a></li>{% endfor %}
+  </ul>
+{% endif %}
+
+{% if seiten %}
+  {% include "seiten/_seitenliste.html" %}
+{% else %}
+  <div class="leer">
+    <div class="leer__symbol"><svg class="symbol" aria-hidden="true"><use href="#s-datei"></use></svg></div>
+    <strong>Hier ist noch nichts</strong>
+    <p>Leg die erste Seite in „{{ bereich.name }}“ an.</p>
+  </div>
+{% endif %}
+{% endblock %}

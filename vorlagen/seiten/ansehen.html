@@ -1,0 +1,45 @@
+{% extends "basis.html" %}
+{% block titel %}{{ seite.titel }}{% endblock %}
+
+{% block inhalt %}
+<article class="seite">
+  {% include "seiten/_brotkrumen.html" %}
+  <h1 class="seite__titel">{{ seite.titel }}</h1>
+  {% include "seiten/_siegel.html" %}
+  <p class="seite__meta">
+    {% if seite.nur_betreuung %}<span class="seite__intern">Nur für die Betreuung</span> · {% endif %}
+    {% include "seiten/_geaendert.html" %} · <a href="{% url 'seiten:verlauf' seite.pk %}">Verlauf</a>
+  </p>
+
+  <div class="karte">
+    {% if seite.inhalt %}
+      <div class="text">{{ seite.inhalt|safe }}</div>
+    {% else %}
+      <p class="leise">Diese Seite hat noch keinen Text.</p>
+    {% endif %}
+    {% if seite.schlagworte %}
+      <ul class="schlagworte" aria-label="Schlagworte">
+        {% for wort in seite.schlagworte %}<li><a class="schlagwort" href="/suche/?q={{ wort|urlencode }}">{{ wort }}</a></li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% include "seiten/_anhaenge.html" %}
+  </div>
+
+  {% if verwandte %}
+    <section class="karte verwandt" aria-labelledby="verwandt-titel">
+      <h2 id="verwandt-titel">Verwandte Seiten</h2>
+      <ul>
+        {% for v in verwandte %}<li><a href="{% url 'seiten:ansehen' v.pk %}">{{ v.titel }}</a></li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if darf_bearbeiten %}
+    <div class="knopfreihe">
+      <a class="knopf" href="{% url 'seiten:bearbeiten' seite.pk %}">
+        <svg class="symbol" aria-hidden="true"><use href="#s-stift"></use></svg>Bearbeiten
+      </a>
+    </div>
+  {% endif %}
+</article>
+{% endblock %}

@@ -1,0 +1,4 @@
+<nav class="brotkrumen" aria-label="Du bist hier">
+  <a href="{% url 'seiten:bereiche' %}">Bereiche</a>
+  {% for b in brotkrumen %}<span aria-hidden="true">›</span><a href="{% url 'seiten:bereich' b.pk %}">{{ b.name }}</a>{% endfor %}
+</nav>
