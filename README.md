@@ -163,6 +163,8 @@ Danach richtet die Betreuung alles im Browser ein: [BETREUUNG.md](BETREUUNG.md).
 - **Notfall:** Hat niemand mehr Zugang zur Verwaltung, macht
   `docker compose exec app python manage.py admin_anlegen adresse@schule.de`
   ein Konto (wieder) zur Betreuung; ein neues Konto bekommt ein Startpasswort.
+  Ein vorhandenes Konto wird dabei wieder aktiviert; mit `--passwort …` bekommt
+  es auch ein neues Passwort.
 
 ## Entwicklung und Tests
 

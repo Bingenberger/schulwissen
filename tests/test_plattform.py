@@ -31,6 +31,26 @@ def test_admin_anlegen_vorhandenes_konto_wird_betreuung(db, kollegin, capsys):
     assert "war vorhanden" in capsys.readouterr().out
 
 
+def test_admin_anlegen_vorhandenes_konto_passwort_und_aktiv(db, kollegin, capsys):
+    kollegin.is_active = False
+    kollegin.save()
+    call_command("admin_anlegen", kollegin.email, "--passwort", "neues-passwort-123")
+    kollegin.refresh_from_db()
+    assert kollegin.is_active and kollegin.ist_betreuung and kollegin.is_superuser
+    assert kollegin.check_password("neues-passwort-123")
+    out = capsys.readouterr().out
+    assert "Passwort neu gesetzt." in out and "wieder aktiviert." in out
+    assert "neues-passwort-123" not in out
+
+
+def test_admin_anlegen_vorhandenes_konto_behaelt_passwort(db, kollegin, capsys):
+    call_command("admin_anlegen", kollegin.email)
+    kollegin.refresh_from_db()
+    assert kollegin.check_password("pw-1234567890")
+    out = capsys.readouterr().out
+    assert "Passwort bleibt unverändert" in out and "wieder aktiviert" not in out
+
+
 def test_platform_migrate_bricht_bei_altem_schema_ab(db):
     with connection.cursor() as c:
         c.execute("CREATE TABLE kern_dokument (id int)")

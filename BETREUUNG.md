@@ -293,7 +293,9 @@ Das brauchst du nicht einzurichten, aber gut zu wissen, wenn jemand fragt:
   fehlen, bis die Nextcloud wieder da ist.
 - **Jemand hat das Passwort vergessen.** Auf der Anmeldeseite gibt es
   **Passwort vergessen?**. Wer sich mit der Nextcloud anmeldet, ändert sein
-  Passwort in der Nextcloud.
+  Passwort in der Nextcloud. Kommt keine Mail an (oder passt die
+  Nextcloud-Anmeldung nicht mehr), gib der Person unter **Verwaltung →
+  Personen → Neues Startpasswort** ein neues Passwort und sag es ihr.
 - **Niemand kommt mehr in die Verwaltung.** Dann braucht ihr die Person, die
   den Server betreut. Sie kann mit `admin_anlegen` ein Konto wieder zur
   Betreuung machen (siehe README.md, Abschnitt „Betrieb“).

@@ -10,7 +10,8 @@ from kern.models import Nutzer, startpasswort
 class Command(BaseCommand):
     help = (
         "Legt ein Konto mit Betreuungsrechten an und gibt ein Startpasswort aus. "
-        "Ist das Konto vorhanden, werden nur die Rechte ergänzt."
+        "Ist das Konto vorhanden, werden die Rechte ergänzt, das Konto wieder aktiviert "
+        "und – nur mit --passwort – das Passwort neu gesetzt."
     )
 
     def add_arguments(self, parser) -> None:
@@ -42,10 +43,22 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS(f"Konto {email} angelegt."))
             if not optionen["passwort"]:
                 self.stdout.write(f"Startpasswort: {passwort}")
-                self.stdout.write("Bitte nach der ersten Anmeldung ändern.")
+                self.stdout.write("Ändere es bitte nach der ersten Anmeldung.")
         else:
-            nutzer.ist_betreuung = True
-            nutzer.is_staff = True
-            nutzer.is_superuser = True
-            nutzer.save(update_fields=["ist_betreuung", "is_staff", "is_superuser"])
+            war_aus = not nutzer.is_active
+            nutzer.ist_betreuung = nutzer.is_staff = nutzer.is_superuser = True
+            nutzer.is_active = True
+            felder = ["ist_betreuung", "is_staff", "is_superuser", "is_active"]
+            if optionen["passwort"]:
+                nutzer.set_password(optionen["passwort"])
+                felder.append("password")
+            nutzer.save(update_fields=felder)
             self.stdout.write(f"Konto {email} war vorhanden – Rechte ergänzt.")
+            if war_aus:
+                self.stdout.write("Das Konto war deaktiviert und ist jetzt wieder aktiviert.")
+            if optionen["passwort"]:
+                self.stdout.write("Passwort neu gesetzt.")
+            else:
+                self.stdout.write(
+                    "Passwort bleibt unverändert. Mit --passwort setzt du ein neues."
+                )
