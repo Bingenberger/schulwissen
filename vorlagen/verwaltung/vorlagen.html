@@ -1,0 +1,34 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Vorlagen{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Vorlagen</h1>
+<p class="leise">Wer eine neue Seite anlegt, kann mit einer Vorlage anfangen. Sie gibt ein paar Zwischenüberschriften vor.</p>
+
+{% if liste %}
+  <ul class="liste pflege">
+    {% for v in liste %}
+      <li class="karte pflege__punkt">
+        <div class="pflege__kopf">
+          <b>{{ v.name }}</b>
+          <a class="pflege__bearbeiten" href="{% url 'verwaltung:vorlage' v.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-stift"></use></svg>Bearbeiten<span class="unsichtbar">: {{ v.name }}</span></a>
+        </div>
+        {% include "verwaltung/_pflege.html" with o=v einzahl="vorlage" erster=forloop.first letzter=forloop.last umbenennen=False verboten="" %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="leer">
+    <div class="leer__symbol" aria-hidden="true"><svg class="symbol"><use href="#s-datei"></use></svg></div>
+    <strong>Noch keine Vorlagen</strong>
+    <p>Ohne Vorlage beginnt jede neue Seite leer. Das ist auch in Ordnung.</p>
+  </div>
+{% endif %}
+
+<h2>Vorlage hinzufügen</h2>
+<form class="karte verwaltung-formular" method="post" action="{% url 'verwaltung:vorlagen' %}">{% csrf_token %}
+  {% include "teile/formularfehler.html" with form=formular %}
+  {% include "teile/feld.html" with feld=formular.name %}
+  <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Vorlage hinzufügen</button>
+</form>
+{% endblock %}

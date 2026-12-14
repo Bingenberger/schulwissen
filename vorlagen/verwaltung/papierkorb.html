@@ -1,0 +1,37 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Papierkorb{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Papierkorb</h1>
+{% if liste %}
+  <p class="leise">Gelöschte Seiten liegen hier, bis du sie zurückholst oder endgültig löschst.</p>
+  <ul class="liste pflege">
+    {% for s in liste %}
+      <li class="karte pflege__punkt">
+        <div class="pflege__kopf">
+          <b>{{ s.titel }}</b>
+          <small class="leise">Gelöscht am {{ s.geloescht_am|date:"d.m.Y" }}{% if s.geloescht_von %} von {{ s.geloescht_von }}{% endif %}{% if s.bereich %} · {{ s.bereich.name }}{% endif %}</small>
+        </div>
+        <div class="pflege__knoepfe">
+          <form method="post" action="{% url 'verwaltung:papierkorb_zurueck' s.pk %}">{% csrf_token %}
+            <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-kreislauf"></use></svg>Wiederherstellen<span class="unsichtbar">: {{ s.titel }}</span></button>
+          </form>
+          <details class="pflege__aufklapp gefahr">
+            <summary>Endgültig löschen<span class="unsichtbar">: {{ s.titel }}</span></summary>
+            <p>„{{ s.titel }}“ verschwindet dann ganz – mit Verlauf und angehängten Dateien. Das kann man nicht rückgängig machen.</p>
+            <form method="post" action="{% url 'verwaltung:papierkorb_loeschen' s.pk %}">{% csrf_token %}
+              <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg>Ja, endgültig löschen</button>
+            </form>
+          </details>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="leer">
+    <div class="leer__symbol" aria-hidden="true"><svg class="symbol"><use href="#s-muell"></use></svg></div>
+    <strong>Der Papierkorb ist leer.</strong>
+    <p>Wird eine Seite gelöscht, landet sie zuerst hier.</p>
+  </div>
+{% endif %}
+{% endblock %}

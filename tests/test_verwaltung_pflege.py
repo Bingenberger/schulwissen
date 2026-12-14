@@ -1,0 +1,470 @@
+"""Verwaltung: Personen, Listen, Zusatzfunktionen und Papierkorb (Task 14)."""
+
+from __future__ import annotations
+
+import datetime
+import os
+import re
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+
+from kern import zusatz
+from kern.models import Einstellungen, Nutzer, OIDCIdentitaet
+from seiten import anhaenge, beschluesse, dienste
+from seiten.models import Anhang, Bereich, Gremium, Seite, Vorlage
+
+JARGON = ("Eintrag", "Fassung", "Zugangsregel", "Dokumenttyp", "abgestimmt")
+T_BETREUUNG = "Es muss mindestens eine Person die Betreuung übernehmen."
+
+
+def _seiten() -> list[str]:
+    return [
+        reverse("verwaltung:personen"),
+        reverse("verwaltung:person_neu"),
+        reverse("verwaltung:bereiche"),
+        reverse("verwaltung:gremien"),
+        reverse("verwaltung:vorlagen"),
+        reverse("verwaltung:zusatz"),
+        reverse("verwaltung:papierkorb"),
+    ]
+
+
+def _text(antwort) -> str:
+    return antwort.content.decode().replace("&amp;", "&")
+
+
+def _zeilen(html: str) -> list[str]:
+    """Die Karten der Liste (ohne Kopf, Navigation und Meldungen)."""
+    return html.split('<li class="karte pflege__punkt')[1:]
+
+
+def _zeile(html: str, name: str) -> str:
+    (zeile,) = [z for z in _zeilen(html) if name in z]
+    return zeile
+
+
+def _meldungen(antwort) -> list[str]:
+    return [str(m) for m in antwort.context["messages"]]
+
+
+# --- Zugang und Wortwahl -----------------------------------------------------
+
+
+def test_nur_fuer_betreuung(client_kollegin, client, kollegin):
+    for url in _seiten():
+        antwort = client_kollegin.get(url)
+        assert antwort.status_code == 403, url
+        assert "nur für die Betreuung" in antwort.content.decode()
+    # Auch Änderungen kommen nicht durch.
+    antwort = client_kollegin.post(
+        reverse("verwaltung:person_rolle", args=[kollegin.pk]), {"betreuung": "1"}
+    )
+    assert antwort.status_code == 403
+    kollegin.refresh_from_db()
+    assert not kollegin.ist_betreuung
+    assert client.get(reverse("verwaltung:personen")).status_code == 302
+
+
+def test_keine_fachwoerter_und_navigation(client_betreuung, kollegin):
+    seite = dienste.anlegen(kollegin, "Alt", "<p>x</p>")
+    dienste.in_papierkorb(seite, kollegin)
+    Gremium.objects.get_or_create(name="Lehrerkonferenz")
+    basis = _text(client_betreuung.get(reverse("verwaltung:start")))
+    for url in _seiten():
+        antwort = client_betreuung.get(url)
+        assert antwort.status_code == 200, url
+        html = _text(antwort)
+        for wort in JARGON:
+            assert wort not in html, (url, wort)
+    for url in _seiten():
+        if url != reverse("verwaltung:person_neu"):
+            assert f'href="{url}"' in basis, url
+
+
+def test_zustandsaenderungen_nur_per_post(client_betreuung, kollegin):
+    bereich = Bereich.objects.create(name="Konzepte X")
+    for url in [
+        reverse("verwaltung:person_rolle", args=[kollegin.pk]),
+        reverse("verwaltung:person_aktiv", args=[kollegin.pk]),
+        reverse("verwaltung:bereich_loeschen", args=[bereich.pk]),
+        reverse("verwaltung:bereich_verschieben", args=[bereich.pk]),
+        reverse("verwaltung:papierkorb_loeschen", args=[1]),
+    ]:
+        assert client_betreuung.get(url).status_code == 405, url
+
+
+# --- Personen ---------------------------------------------------------------
+
+
+def test_personenliste(client_betreuung, betreuung, kollegin):
+    OIDCIdentitaet.objects.create(nutzer=kollegin, issuer="https://cloud.example.org", subject="a")
+    Nutzer.objects.create_user("weg@example.org", anzeigename="Weg Gegangen", is_active=False)
+    html = _text(client_betreuung.get(reverse("verwaltung:personen")))
+    assert "Kollegium: alle mit Schulkonto · 2 Personen" in html
+    for wert in ("Anna Kaiser", "anna@example.org", "Bernd Betreuer", "bernd@example.org"):
+        assert wert in html
+    zeilen = _zeilen(html)
+    assert ["Anna Kaiser" in zeilen[0], "Bernd Betreuer" in zeilen[1]] == [True, True]
+    assert "Weg Gegangen" in zeilen[2]  # Deaktivierte stehen unten
+    assert "mit Nextcloud verbunden" in zeilen[0] and "Kollegium" in zeilen[0]
+    assert "mit Nextcloud verbunden" not in zeilen[1] and "Betreuung" in zeilen[1]
+    assert "deaktiviert" in zeilen[2] and "deaktiviert" not in zeilen[0]
+
+
+def test_rolle_umschalten(client_betreuung, kollegin):
+    url = reverse("verwaltung:person_rolle", args=[kollegin.pk])
+    antwort = client_betreuung.post(url, {"betreuung": "1"}, follow=True)
+    kollegin.refresh_from_db()
+    assert kollegin.ist_betreuung is True
+    assert "Anna Kaiser übernimmt jetzt die Betreuung." in _meldungen(antwort)
+    client_betreuung.post(url, {"betreuung": "0"})
+    kollegin.refresh_from_db()
+    assert kollegin.ist_betreuung is False
+
+
+def test_letzte_betreuung_bleibt(client_betreuung, betreuung, kollegin):
+    # Zurückstufen geht nicht – auch nicht bei sich selbst.
+    antwort = client_betreuung.post(
+        reverse("verwaltung:person_rolle", args=[betreuung.pk]), {"betreuung": "0"}, follow=True
+    )
+    betreuung.refresh_from_db()
+    assert betreuung.ist_betreuung is True
+    assert T_BETREUUNG in _meldungen(antwort)
+
+    # Eine zweite, aber deaktivierte Betreuung zählt nicht mit.
+    kollegin.ist_betreuung = True
+    kollegin.is_active = False
+    kollegin.save()
+    client_betreuung.post(
+        reverse("verwaltung:person_rolle", args=[betreuung.pk]), {"betreuung": "0"}
+    )
+    betreuung.refresh_from_db()
+    assert betreuung.ist_betreuung is True
+
+    # Sich selbst deaktivieren geht hier nie.
+    antwort = client_betreuung.post(
+        reverse("verwaltung:person_aktiv", args=[betreuung.pk]), {"aktiv": "0"}, follow=True
+    )
+    betreuung.refresh_from_db()
+    assert betreuung.is_active is True
+    assert "Dich selbst kannst du hier nicht deaktivieren." in _meldungen(antwort)
+
+    # Mit einer zweiten aktiven Betreuung klappt das Zurückstufen – danach ist die
+    # Verwaltung zu, also geht es zur Startseite.
+    kollegin.is_active = True
+    kollegin.save()
+    antwort = client_betreuung.post(
+        reverse("verwaltung:person_rolle", args=[betreuung.pk]), {"betreuung": "0"}
+    )
+    assert antwort.url == reverse("kern:startseite")
+    betreuung.refresh_from_db()
+    assert betreuung.ist_betreuung is False
+
+
+def test_letzte_betreuung_nicht_deaktivieren(betreuung, kollegin):
+    from django.test import Client
+
+    # Ein Superuser ohne Betreuungsrolle kommt in die Verwaltung – darf aber
+    # die letzte Betreuung weder deaktivieren noch zurückstufen.
+    chef = Nutzer.objects.create_superuser("chef@example.org", ist_betreuung=False)
+    c = Client()
+    c.force_login(chef)
+    antwort = c.post(
+        reverse("verwaltung:person_aktiv", args=[betreuung.pk]), {"aktiv": "0"}, follow=True
+    )
+    betreuung.refresh_from_db()
+    assert betreuung.is_active is True
+    assert T_BETREUUNG in _meldungen(antwort)
+    c.post(reverse("verwaltung:person_rolle", args=[betreuung.pk]), {"betreuung": "0"})
+    betreuung.refresh_from_db()
+    assert betreuung.ist_betreuung is True
+
+    # Andere Personen lassen sich deaktivieren und wieder aktivieren.
+    antwort = c.post(
+        reverse("verwaltung:person_aktiv", args=[kollegin.pk]), {"aktiv": "0"}, follow=True
+    )
+    kollegin.refresh_from_db()
+    assert kollegin.is_active is False
+    assert "Anna Kaiser kann sich nicht mehr anmelden." in _meldungen(antwort)
+    c.post(reverse("verwaltung:person_aktiv", args=[kollegin.pk]), {"aktiv": "1"})
+    kollegin.refresh_from_db()
+    assert kollegin.is_active is True
+
+
+def test_lokales_konto_mit_startpasswort(client_betreuung, client, mailoutbox):
+    antwort = client_betreuung.post(
+        reverse("verwaltung:person_neu"),
+        {"anzeigename": "Clara Neu", "email": " Clara.Neu@Example.org ", "kuerzel": "NEU"},
+    )
+    assert antwort.status_code == 200
+    assert "no-store" in antwort["Cache-Control"]
+    html = _text(antwort)
+    neu = Nutzer.objects.get(email="clara.neu@example.org")
+    assert neu.anzeigename == "Clara Neu" and neu.kuerzel == "NEU"
+    assert not neu.ist_betreuung and neu.is_active
+    passwort = re.search(r'data-startpasswort>([^<]+)<', html).group(1)
+    assert len(passwort) >= 12
+    assert neu.check_password(passwort)
+    assert "Mein Konto" in html
+    assert mailoutbox == []
+    # Das Passwort steht nirgends sonst – auch nicht in der Personenliste.
+    assert passwort not in _text(client_betreuung.get(reverse("verwaltung:personen")))
+    # Anmelden klappt damit.
+    assert client.login(username="clara.neu@example.org", password=passwort)
+
+
+def test_lokales_konto_email_doppelt(client_betreuung, kollegin):
+    antwort = client_betreuung.post(
+        reverse("verwaltung:person_neu"), {"anzeigename": "Anna 2", "email": "ANNA@example.org"}
+    )
+    assert antwort.status_code == 200
+    assert "Mit dieser E-Mail-Adresse gibt es schon ein Konto." in _text(antwort)
+    assert Nutzer.objects.filter(email__iexact="anna@example.org").count() == 1
+
+
+# --- Bereiche ---------------------------------------------------------------
+
+
+def test_bereich_anlegen_umbenennen_sortieren(client_betreuung):
+    Bereich.objects.all().delete()
+    url = reverse("verwaltung:bereiche")
+    client_betreuung.post(url, {"name": "Konzepte"})
+    client_betreuung.post(url, {"name": "Abläufe"})
+    oben = Bereich.objects.get(name="Konzepte")
+    client_betreuung.post(url, {"name": "Lesen", "eltern": oben.pk})
+    assert Bereich.objects.get(name="Lesen").eltern == oben
+    # Keine zweite Unterebene.
+    lesen = Bereich.objects.get(name="Lesen")
+    antwort = client_betreuung.post(url, {"name": "Zu tief", "eltern": lesen.pk})
+    assert antwort.status_code == 200
+    assert not Bereich.objects.filter(name="Zu tief").exists()
+
+    oben_namen = lambda: list(  # noqa: E731
+        Bereich.objects.filter(eltern=None).values_list("name", flat=True)
+    )
+    assert oben_namen() == ["Konzepte", "Abläufe"]
+    abl = Bereich.objects.get(name="Abläufe")
+    client_betreuung.post(
+        reverse("verwaltung:bereich_verschieben", args=[abl.pk]), {"richtung": "hoch"}
+    )
+    assert oben_namen() == ["Abläufe", "Konzepte"]
+    # Ganz oben bleibt ganz oben.
+    client_betreuung.post(
+        reverse("verwaltung:bereich_verschieben", args=[abl.pk]), {"richtung": "hoch"}
+    )
+    assert oben_namen() == ["Abläufe", "Konzepte"]
+    client_betreuung.post(
+        reverse("verwaltung:bereich_verschieben", args=[abl.pk]), {"richtung": "runter"}
+    )
+    assert oben_namen() == ["Konzepte", "Abläufe"]
+
+    client_betreuung.post(
+        reverse("verwaltung:bereich_umbenennen", args=[abl.pk]), {"name": "  Abläufe & Pläne "}
+    )
+    abl.refresh_from_db()
+    assert abl.name == "Abläufe & Pläne"
+    zeilen = _zeilen(_text(client_betreuung.get(url)))
+    assert len(zeilen) == 2  # zwei Bereiche ganz oben, „Lesen“ steckt in „Konzepte“
+    assert "Konzepte" in zeilen[0] and "Lesen" in zeilen[0]
+    assert "Abläufe & Pläne" in zeilen[1]
+
+
+def test_bereich_loeschen_seiten_bleiben(client_betreuung, kollegin):
+    bereich = Bereich.objects.create(name="Pausenaufsicht")
+    seite = dienste.anlegen(kollegin, "Aufsichtsplan", "<p>x</p>", bereich=bereich)
+    zweite = dienste.anlegen(kollegin, "Regenpause", "<p>x</p>", bereich=bereich)
+    dienste.in_papierkorb(zweite, kollegin)
+    url = reverse("verwaltung:bereich_loeschen", args=[bereich.pk])
+    antwort = client_betreuung.post(url, follow=True)
+    assert Bereich.objects.filter(pk=bereich.pk).exists()
+    assert _meldungen(antwort) == [
+        "„Pausenaufsicht“ enthält noch 2 Seiten. Verschiebe sie zuerst in einen anderen Bereich."
+        " 1 davon liegt im Papierkorb."
+    ]
+    seite.refresh_from_db()
+    assert seite.bereich == bereich
+
+    # Ohne Seiten (und ohne Unterbereiche) lässt er sich löschen.
+    leer = Bereich.objects.create(name="Leer")
+    unter = Bereich.objects.create(name="Unter", eltern=leer)
+    antwort = client_betreuung.post(
+        reverse("verwaltung:bereich_loeschen", args=[leer.pk]), follow=True
+    )
+    assert Bereich.objects.filter(pk=leer.pk).exists()
+    assert "„Leer“ hat noch 1 Unterbereich. Lösche ihn zuerst." in _meldungen(antwort)
+    client_betreuung.post(reverse("verwaltung:bereich_loeschen", args=[unter.pk]))
+    antwort = client_betreuung.post(
+        reverse("verwaltung:bereich_loeschen", args=[leer.pk]), follow=True
+    )
+    assert not Bereich.objects.filter(pk__in=[leer.pk, unter.pk]).exists()
+    assert "„Leer“ ist gelöscht." in _meldungen(antwort)
+
+
+# --- Gremien ----------------------------------------------------------------
+
+
+def test_gremium_in_benutzung_meldung(client_betreuung, kollegin):
+    gremium = Gremium.objects.create(name="Schulkonferenz X")
+    seite = dienste.anlegen(kollegin, "Handyregel", "<p>x</p>")
+    beschluesse.eintragen(seite, kollegin, gremium=gremium, datum=datetime.date(2026, 3, 1))
+    beschluesse.eintragen(seite, kollegin, gremium=gremium, datum=datetime.date(2026, 4, 1))
+    antwort = client_betreuung.post(
+        reverse("verwaltung:gremium_loeschen", args=[gremium.pk]), follow=True
+    )
+    assert Gremium.objects.filter(pk=gremium.pk).exists()
+    assert "Wird von 2 Beschlüssen verwendet." in " ".join(_meldungen(antwort))
+
+    frei = Gremium.objects.create(name="Steuergruppe X")
+    client_betreuung.post(reverse("verwaltung:gremium_loeschen", args=[frei.pk]))
+    assert not Gremium.objects.filter(pk=frei.pk).exists()
+
+
+def test_gremium_anlegen_doppelt_und_sortieren(client_betreuung):
+    Gremium.objects.all().delete()
+    url = reverse("verwaltung:gremien")
+    client_betreuung.post(url, {"name": "Lehrerkonferenz"})
+    client_betreuung.post(url, {"name": "Schulkonferenz"})
+    antwort = client_betreuung.post(url, {"name": "Lehrerkonferenz"})
+    assert "Dieses Gremium gibt es schon." in _text(antwort)
+    assert Gremium.objects.count() == 2
+    sk = Gremium.objects.get(name="Schulkonferenz")
+    client_betreuung.post(
+        reverse("verwaltung:gremium_verschieben", args=[sk.pk]), {"richtung": "hoch"}
+    )
+    assert list(Gremium.objects.values_list("name", flat=True)) == [
+        "Schulkonferenz", "Lehrerkonferenz",
+    ]
+    client_betreuung.post(reverse("verwaltung:gremium_umbenennen", args=[sk.pk]), {"name": ""})
+    sk.refresh_from_db()
+    assert sk.name == "Schulkonferenz"
+    client_betreuung.post(
+        reverse("verwaltung:gremium_umbenennen", args=[sk.pk]), {"name": "Schulkonferenz (SK)"}
+    )
+    sk.refresh_from_db()
+    assert sk.name == "Schulkonferenz (SK)"
+
+
+# --- Vorlagen ---------------------------------------------------------------
+
+
+def test_vorlagen_mit_editor(client_betreuung):
+    url = reverse("verwaltung:vorlagen")
+    antwort = client_betreuung.post(url, {"name": "Elternabend"}, follow=True)
+    vorlage = Vorlage.objects.get(name="Elternabend")
+    assert antwort.redirect_chain[-1][0] == reverse("verwaltung:vorlage", args=[vorlage.pk])
+    html = _text(antwort)
+    assert 'data-editor="richtext"' in html
+    assert "vendor/editor.js" in html
+    client_betreuung.post(
+        reverse("verwaltung:vorlage", args=[vorlage.pk]),
+        {"name": "Elternabend", "inhalt": "<h2>Ablauf</h2><script>alert(1)</script>"},
+    )
+    vorlage.refresh_from_db()
+    assert "<h2>Ablauf</h2>" in vorlage.inhalt
+    assert "script" not in vorlage.inhalt
+    # Die Vorlage taucht beim Anlegen einer Seite auf.
+    assert "Elternabend" in _text(client_betreuung.get(reverse("seiten:neu")))
+
+    client_betreuung.post(reverse("verwaltung:vorlage_loeschen", args=[vorlage.pk]))
+    assert not Vorlage.objects.filter(pk=vorlage.pk).exists()
+
+
+def test_vorlagen_sortieren(client_betreuung):
+    namen = lambda: list(Vorlage.objects.values_list("name", flat=True))  # noqa: E731
+    vorher = namen()
+    letzte = Vorlage.objects.get(name=vorher[-1])
+    client_betreuung.post(
+        reverse("verwaltung:vorlage_verschieben", args=[letzte.pk]), {"richtung": "hoch"}
+    )
+    assert namen() == [*vorher[:-2], vorher[-1], vorher[-2]]
+
+
+# --- Zusatzfunktionen -------------------------------------------------------
+
+
+def test_zusatz_leer(client_betreuung):
+    assert zusatz.alle() == []
+    html = _text(client_betreuung.get(reverse("verwaltung:zusatz")))
+    assert "Zurzeit gibt es keine Zusatzfunktionen." in html
+
+
+def test_zusatz_schalten(client_betreuung, test_zusatz):
+    url = reverse("verwaltung:zusatz")
+    html = _text(client_betreuung.get(url))
+    assert "Testfunktion" in html and "Nur für Tests." in html
+    schalter = reverse("verwaltung:zusatz_schalten", args=["testfunktion"])
+    assert client_betreuung.get(schalter).status_code == 405
+    antwort = client_betreuung.post(schalter, {"an": "1"}, follow=True)
+    assert zusatz.ist_an("testfunktion")
+    assert "„Testfunktion“ ist jetzt eingeschaltet." in _meldungen(antwort)
+    client_betreuung.post(schalter, {"an": "0"})
+    assert not zusatz.ist_an("testfunktion")
+    assert Einstellungen.laden().zusatzfunktionen == []
+    unbekannt = reverse("verwaltung:zusatz_schalten", args=["gibt-es-nicht"])
+    assert client_betreuung.post(unbekannt, {"an": "1"}).status_code == 404
+
+
+# --- Papierkorb -------------------------------------------------------------
+
+
+@pytest.fixture
+def medien(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+
+
+def test_papierkorb_wiederherstellen_und_endgueltig(
+    client_betreuung, kollegin, medien, django_capture_on_commit_callbacks
+):
+    leer = _text(client_betreuung.get(reverse("verwaltung:papierkorb")))
+    assert "Der Papierkorb ist leer." in leer
+
+    a = dienste.anlegen(kollegin, "Alter Ausflug", "<p>x</p>")
+    b = dienste.anlegen(kollegin, "Verirrte Seite", "<p>x</p>")
+    bleibt = dienste.anlegen(kollegin, "Bleibt da", "<p>x</p>")
+    anhang = anhaenge.hochladen(
+        a, kollegin, SimpleUploadedFile("plan.txt", b"Plan", content_type="text/plain")
+    )
+    pfad = anhang.datei.path
+    dienste.in_papierkorb(a, kollegin)
+    dienste.in_papierkorb(b, kollegin)
+
+    html = _text(client_betreuung.get(reverse("verwaltung:papierkorb")))
+    assert "Alter Ausflug" in html and "Verirrte Seite" in html
+    assert "Bleibt da" not in html
+    assert "Anna Kaiser" in html
+    assert a.geloescht_am.strftime("%d.%m.%Y") in html
+
+    # Wiederherstellen
+    antwort = client_betreuung.post(
+        reverse("verwaltung:papierkorb_zurueck", args=[b.pk]), follow=True
+    )
+    b.refresh_from_db()
+    assert b.geloescht_am is None and b.geloescht_von is None
+    assert "„Verirrte Seite“ ist wieder da." in _meldungen(antwort)
+
+    # Endgültig löschen – nur, was im Papierkorb liegt.
+    nicht = client_betreuung.post(reverse("verwaltung:papierkorb_loeschen", args=[bleibt.pk]))
+    assert nicht.status_code == 404
+    assert Seite.objects.filter(pk=bleibt.pk).exists()
+    with django_capture_on_commit_callbacks(execute=True):
+        antwort = client_betreuung.post(
+            reverse("verwaltung:papierkorb_loeschen", args=[a.pk]), follow=True
+        )
+    assert not Seite.objects.filter(pk=a.pk).exists()
+    assert not Anhang.objects.filter(pk=anhang.pk).exists()
+    assert not os.path.exists(pfad)
+    assert "„Alter Ausflug“ ist endgültig gelöscht." in _meldungen(antwort)
+
+
+def test_papierkorb_fragt_nach(client_betreuung, kollegin):
+    a = dienste.anlegen(kollegin, "Alter Ausflug", "<p>x</p>")
+    dienste.in_papierkorb(a, kollegin)
+    html = _text(client_betreuung.get(reverse("verwaltung:papierkorb")))
+    loeschen = reverse("verwaltung:papierkorb_loeschen", args=[a.pk])
+    # Der Knopf zum endgültigen Löschen steckt in einer Nachfrage.
+    zeile = _zeile(html, "Alter Ausflug")
+    nachfrage = zeile[zeile.index("<details"):zeile.index("</details>")]
+    assert loeschen in nachfrage
+    assert "kann man nicht rückgängig machen" in nachfrage

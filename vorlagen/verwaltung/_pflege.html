@@ -1,0 +1,35 @@
+{% comment %}Knöpfe einer Zeile in Bereiche/Gremien/Vorlagen: Sortieren, Umbenennen, Löschen.
+Erwartet: o (Objekt), einzahl ("bereich" …), erster, letzter, umbenennen (bool), verboten (Text oder leer).{% endcomment %}
+{% with verschieben="verwaltung:"|add:einzahl|add:"_verschieben" loeschen="verwaltung:"|add:einzahl|add:"_loeschen" umbenennen_url="verwaltung:"|add:einzahl|add:"_umbenennen" %}
+<div class="pflege__knoepfe">
+  <form method="post" action="{% url verschieben o.pk %}">{% csrf_token %}
+    <button class="pflege__pfeil" type="submit" name="richtung" value="hoch"{% if erster %} disabled{% endif %}>
+      <svg class="symbol pflege__hoch" aria-hidden="true"><use href="#s-runter"></use></svg><span class="unsichtbar">„{{ o.name }}“ nach oben</span>
+    </button>
+    <button class="pflege__pfeil" type="submit" name="richtung" value="runter"{% if letzter %} disabled{% endif %}>
+      <svg class="symbol" aria-hidden="true"><use href="#s-runter"></use></svg><span class="unsichtbar">„{{ o.name }}“ nach unten</span>
+    </button>
+  </form>
+  {% if umbenennen %}
+    <details class="pflege__aufklapp">
+      <summary>Umbenennen<span class="unsichtbar">: {{ o.name }}</span></summary>
+      <form class="pflege__umbenennen" method="post" action="{% url umbenennen_url o.pk %}">{% csrf_token %}
+        <label class="unsichtbar" for="name-{{ einzahl }}-{{ o.pk }}">Neuer Name für „{{ o.name }}“</label>
+        <input id="name-{{ einzahl }}-{{ o.pk }}" name="name" value="{{ o.name }}" maxlength="120" required>
+        <button class="knopf-zweit" type="submit">Speichern</button>
+      </form>
+    </details>
+  {% endif %}
+  <details class="pflege__aufklapp gefahr">
+    <summary>Löschen<span class="unsichtbar">: {{ o.name }}</span></summary>
+    {% if verboten %}
+      <p>{{ verboten }}</p>
+    {% else %}
+      <p>„{{ o.name }}“ wirklich löschen?</p>
+      <form method="post" action="{% url loeschen o.pk %}">{% csrf_token %}
+        <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg>Ja, löschen</button>
+      </form>
+    {% endif %}
+  </details>
+</div>
+{% endwith %}

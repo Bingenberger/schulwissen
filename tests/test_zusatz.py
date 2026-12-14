@@ -63,3 +63,29 @@ def test_doppelt_registrieren_und_reihenfolge(test_zusatz):
         assert [z.schluessel for z in zusatz.alle()][-2:] == ["testfunktion", "zweite"]
     finally:
         zusatz._abmelden("zweite")
+
+
+@pytest.mark.django_db
+def test_aktive_ohne_register_ohne_datenbank(django_assert_num_queries):
+    assert zusatz.alle() == []
+    Einstellungen.laden()
+    with django_assert_num_queries(0):
+        assert zusatz.aktive() == []
+        assert zusatz.ist_an("irgendwas") is False
+
+
+def test_kaputte_suchquelle_stoert_die_suche_nicht(kollegin, caplog):
+    from seiten import dienste
+
+    def kaputt(nutzer, begriff, grenze):
+        raise RuntimeError("Zusatz kaputt")
+
+    zusatz.registrieren(Zusatzfunktion("kaputt", "Kaputt", "…", suchquelle=kaputt))
+    try:
+        zusatz.schalten("kaputt", True)
+        dienste.anlegen(kollegin, "Zauberwort im Hof", "<p>Pausenregeln</p>")
+        treffer = suche.suchen(kollegin, "Zauberwort")
+        assert [t.titel for t in treffer] == ["Zauberwort im Hof"]
+        assert "Suchquelle" in caplog.text
+    finally:
+        zusatz._abmelden("kaputt")

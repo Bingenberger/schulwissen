@@ -1,0 +1,58 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Personen{% endblock %}
+
+{% block verwaltung_inhalt %}
+<div class="titelzeile">
+  <h1>Personen</h1>
+  <a class="knopf" href="{% url 'verwaltung:person_neu' %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Person hinzufügen</a>
+</div>
+<p class="leise">Kollegium: alle mit Schulkonto · {{ anzahl }} Person{{ anzahl|pluralize:"en" }}</p>
+<div class="hinweis">
+  <svg class="symbol" aria-hidden="true"><use href="#s-info"></use></svg>
+  <p>Wer sich mit der Nextcloud anmeldet, erscheint hier von selbst. Die Betreuung darf zusätzlich alles in der Verwaltung einrichten.</p>
+</div>
+
+<ul class="liste pflege">
+  {% for p in liste %}
+    <li class="karte pflege__punkt{% if not p.is_active %} pflege__punkt--aus{% endif %}">
+      <div class="pflege__kopf">
+        <b>{{ p }}{% if p.pk == request.user.pk %} <span class="leise">(du)</span>{% endif %}</b>
+        <small class="leise">{{ p.email }}</small>
+      </div>
+      <p class="pflege__marken">
+        <span class="marke-rolle{% if p.ist_betreuung %} marke-rolle--betreuung{% endif %}">{% if p.ist_betreuung %}Betreuung{% else %}Kollegium{% endif %}</span>
+        {% if p.nextcloud %}<span class="marke-rolle marke-rolle--nextcloud"><svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>mit Nextcloud verbunden</span>{% endif %}
+        {% if not p.is_active %}<span class="marke-rolle marke-rolle--aus">deaktiviert</span>{% endif %}
+      </p>
+      <div class="pflege__knoepfe">
+        {% if p.is_active %}
+          <form method="post" action="{% url 'verwaltung:person_rolle' p.pk %}">{% csrf_token %}
+            {% if p.ist_betreuung %}
+              <input type="hidden" name="betreuung" value="0">
+              <button class="knopf-zweit" type="submit">Zum Kollegium<span class="unsichtbar">: {{ p }}</span></button>
+            {% else %}
+              <input type="hidden" name="betreuung" value="1">
+              <button class="knopf-zweit" type="submit">Zur Betreuung machen<span class="unsichtbar">: {{ p }}</span></button>
+            {% endif %}
+          </form>
+          {% if p.pk != request.user.pk %}
+            <details class="pflege__aufklapp gefahr">
+              <summary>Deaktivieren<span class="unsichtbar">: {{ p }}</span></summary>
+              <p>{{ p }} kann sich dann nicht mehr anmelden. Die Seiten bleiben, wie sie sind. Du kannst das jederzeit zurücknehmen.</p>
+              <form method="post" action="{% url 'verwaltung:person_aktiv' p.pk %}">{% csrf_token %}
+                <input type="hidden" name="aktiv" value="0">
+                <button class="knopf-zweit" type="submit">Ja, deaktivieren</button>
+              </form>
+            </details>
+          {% endif %}
+        {% else %}
+          <form method="post" action="{% url 'verwaltung:person_aktiv' p.pk %}">{% csrf_token %}
+            <input type="hidden" name="aktiv" value="1">
+            <button class="knopf-zweit" type="submit">Wieder aktivieren<span class="unsichtbar">: {{ p }}</span></button>
+          </form>
+        {% endif %}
+      </div>
+    </li>
+  {% endfor %}
+</ul>
+{% endblock %}

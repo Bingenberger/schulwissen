@@ -1,28 +1,40 @@
-"""Verwaltung für die Betreuung: Einrichtung mit Checkliste, Nextcloud und Suchordner."""
+"""Verwaltung für die Betreuung: Einrichtung, Personen, Listen, Zusatzfunktionen, Papierkorb."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from functools import wraps
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from kern import konfig, oidc, rechte
-from kern.models import Einstellungen
+from kern import konfig, oidc, rechte, zusatz
+from kern.models import Einstellungen, Nutzer, OIDCIdentitaet, startpasswort
 from nextcloud import client
 from nextcloud.models import Suchordner
+from seiten import dienste as seiten_dienste
+from seiten.models import Bereich, Gremium, Seite, Vorlage
 from verwaltung import checkliste
 from verwaltung.formulare import (
     AnmeldungFormular,
+    BereichFormular,
+    GremiumFormular,
     NextcloudFormular,
     OrdnerFormular,
+    PersonFormular,
     SchuleFormular,
+    VorlageFormular,
     oidc_discovery,
 )
 
@@ -233,3 +245,317 @@ def ordner_entfernen(request, pk):
     suchordner.delete()  # Die gefundenen Dateien verschwinden mit (CASCADE).
     messages.success(request, f"„{name}“ ist nicht mehr durchsuchbar.")
     return redirect("verwaltung:ordner")
+
+
+# --- Personen ----------------------------------------------------------------
+
+T_LETZTE_BETREUUNG = "Es muss mindestens eine Person die Betreuung übernehmen."
+
+
+@nur_betreuung
+@require_GET
+def personen(request):
+    verbunden = OIDCIdentitaet.objects.filter(nutzer=OuterRef("pk"))
+    liste = Nutzer.objects.annotate(nextcloud=Exists(verbunden)).order_by(
+        "-is_active", "anzeigename", "email"
+    )
+    return render(
+        request,
+        "verwaltung/personen.html",
+        {"liste": liste, "anzahl": sum(1 for p in liste if p.is_active)},
+    )
+
+
+@nur_betreuung
+@never_cache
+def person_neu(request):
+    """Lokales Konto mit Startpasswort. Das Passwort steht nur auf dieser einen Antwort."""
+    if request.method == "POST":
+        formular = PersonFormular(request.POST)
+        if formular.is_valid():
+            d = formular.cleaned_data
+            passwort = startpasswort()
+            neu = Nutzer.objects.create_user(
+                d["email"], passwort, anzeigename=d["anzeigename"].strip(), kuerzel=d["kuerzel"]
+            )
+            return render(request, "verwaltung/person_neu.html", {"neu": neu, "passwort": passwort})
+    else:
+        formular = PersonFormular()
+    return render(request, "verwaltung/person_neu.html", {"formular": formular})
+
+
+def _ist_letzte_betreuung(person: Nutzer) -> bool:
+    """Ist ``person`` die einzige aktive Betreuung? Sperrt die Zeilen bis zum Transaktionsende."""
+    aktive = Nutzer.objects.select_for_update().filter(ist_betreuung=True, is_active=True)
+    return list(aktive.values_list("pk", flat=True)) == [person.pk]
+
+
+@nur_betreuung
+@require_POST
+def person_rolle(request, pk):
+    betreuung = request.POST.get("betreuung") == "1"
+    with transaction.atomic():
+        person = get_object_or_404(Nutzer.objects.select_for_update(), pk=pk)
+        if not betreuung and person.ist_betreuung and _ist_letzte_betreuung(person):
+            messages.error(request, T_LETZTE_BETREUUNG)
+            return redirect("verwaltung:personen")
+        person.ist_betreuung = betreuung
+        person.save(update_fields=["ist_betreuung"])
+    if betreuung:
+        messages.success(request, f"{person} übernimmt jetzt die Betreuung.")
+    else:
+        messages.success(request, f"{person} gehört jetzt zum Kollegium.")
+        if person.pk == request.user.pk and not request.user.is_superuser:
+            return redirect("kern:startseite")  # die Verwaltung ist jetzt zu
+    return redirect("verwaltung:personen")
+
+
+@nur_betreuung
+@require_POST
+def person_aktiv(request, pk):
+    aktiv = request.POST.get("aktiv") == "1"
+    with transaction.atomic():
+        person = get_object_or_404(Nutzer.objects.select_for_update(), pk=pk)
+        if not aktiv:
+            if person.pk == request.user.pk:
+                messages.error(request, "Dich selbst kannst du hier nicht deaktivieren.")
+                return redirect("verwaltung:personen")
+            if person.ist_betreuung and person.is_active and _ist_letzte_betreuung(person):
+                messages.error(request, T_LETZTE_BETREUUNG)
+                return redirect("verwaltung:personen")
+        person.is_active = aktiv
+        person.save(update_fields=["is_active"])
+    if aktiv:
+        messages.success(request, f"{person} kann sich wieder anmelden.")
+    else:
+        messages.success(request, f"{person} kann sich nicht mehr anmelden.")
+    return redirect("verwaltung:personen")
+
+
+# --- Listen: Bereiche, Gremien, Vorlagen --------------------------------------
+
+
+@dataclass(frozen=True)
+class Liste:
+    model: type
+    formular: type[forms.ModelForm]
+    url_name: str
+    geschwister: Callable  # Objekt -> QuerySet der Objekte auf derselben Ebene
+    loeschen_verboten: Callable  # Objekt -> Meldung oder ""
+
+
+def _plural(n: int, eins: str, mehr: str) -> str:
+    return f"{n} {eins if n == 1 else mehr}"
+
+
+def _bereich_verboten(b: Bereich) -> str:
+    seiten = b.seiten.aggregate(
+        alle=Count("pk"), papierkorb=Count("pk", filter=Q(geloescht_am__isnull=False))
+    )
+    if seiten["alle"]:
+        text = (
+            f"„{b.name}“ enthält noch {_plural(seiten['alle'], 'Seite', 'Seiten')}. "
+            "Verschiebe sie zuerst in einen anderen Bereich."
+        )
+        if seiten["papierkorb"]:
+            text += (
+                f" {seiten['papierkorb']} davon "
+                f"{'liegt' if seiten['papierkorb'] == 1 else 'liegen'} im Papierkorb."
+            )
+        return text
+    unter = b.unterbereiche.count()
+    if unter:
+        return (
+            f"„{b.name}“ hat noch {_plural(unter, 'Unterbereich', 'Unterbereiche')}. "
+            f"Lösche {'ihn' if unter == 1 else 'sie'} zuerst."
+        )
+    return ""
+
+
+def _gremium_verboten(g: Gremium) -> str:
+    n = g.beschluesse.count()
+    if not n:
+        return ""
+    return (
+        f"„{g.name}“ lässt sich nicht löschen. "
+        f"Wird von {'einem Beschluss' if n == 1 else f'{n} Beschlüssen'} verwendet."
+    )
+
+
+LISTEN = {
+    "bereiche": Liste(
+        Bereich, BereichFormular, "verwaltung:bereiche",
+        lambda b: Bereich.objects.filter(eltern_id=b.eltern_id), _bereich_verboten,
+    ),
+    "gremien": Liste(
+        Gremium, GremiumFormular, "verwaltung:gremien",
+        lambda g: Gremium.objects.all(), _gremium_verboten,
+    ),
+    "vorlagen": Liste(
+        Vorlage, VorlageFormular, "verwaltung:vorlagen",
+        lambda v: Vorlage.objects.all(), lambda v: "",
+    ),
+}
+
+
+def _listen_kontext(art: str, formular) -> dict:
+    """Die Liste für die Seite; jede Zeile weiß, warum sie sich nicht löschen lässt."""
+    info = LISTEN[art]
+    if art == "bereiche":
+        anzahl = dict(Bereich.objects.annotate(n=Count("seiten")).values_list("pk", "n"))
+        liste = list(Bereich.objects.filter(eltern=None).prefetch_related("unterbereiche"))
+        for b in liste:
+            b.unter = list(b.unterbereiche.all())
+            for o in [b, *b.unter]:
+                o.anzahl = anzahl.get(o.pk, 0)
+                o.verboten = info.loeschen_verboten(o)
+    elif art == "gremien":
+        liste = list(Gremium.objects.annotate(anzahl=Count("beschluesse")))
+        for g in liste:
+            g.verboten = info.loeschen_verboten(g)
+    else:
+        liste = list(Vorlage.objects.all())
+    return {"formular": formular, "liste": liste}
+
+
+@nur_betreuung
+def liste(request, art):
+    info = LISTEN[art]
+    if request.method == "POST":
+        formular = info.formular(request.POST)
+        if formular.is_valid():
+            neu = formular.save(commit=False)
+            reihe = [o.reihenfolge for o in info.geschwister(neu)]
+            neu.reihenfolge = max(reihe, default=-1) + 1
+            neu.save()
+            if art == "vorlagen":
+                messages.success(request, f"„{neu.name}“ ist angelegt. Jetzt kannst du sie füllen.")
+                return redirect("verwaltung:vorlage", pk=neu.pk)
+            messages.success(request, f"„{neu.name}“ ist angelegt.")
+            return redirect(info.url_name)
+    else:
+        formular = info.formular()
+    return render(request, f"verwaltung/{art}.html", _listen_kontext(art, formular))
+
+
+@nur_betreuung
+@require_POST
+def umbenennen(request, art, pk):
+    info = LISTEN[art]
+    objekt = get_object_or_404(info.model, pk=pk)
+    alt = objekt.name
+    formular = forms.modelform_factory(info.model, form=info.formular, fields=["name"])(
+        request.POST, instance=objekt
+    )
+    if formular.is_valid():
+        formular.save()
+        messages.success(request, f"„{alt}“ heißt jetzt „{objekt.name}“.")
+    else:
+        messages.error(request, " ".join(formular.errors.get("name", [])) or "Das ging nicht.")
+    return redirect(info.url_name)
+
+
+@nur_betreuung
+@require_POST
+def verschieben(request, art, pk):
+    info = LISTEN[art]
+    schritt = {"hoch": -1, "runter": 1}.get(request.POST.get("richtung"))
+    with transaction.atomic():
+        objekt = get_object_or_404(info.model.objects.select_for_update(), pk=pk)
+        reihe = list(info.geschwister(objekt).select_for_update())
+        i = next(i for i, o in enumerate(reihe) if o.pk == objekt.pk)
+        if schritt and 0 <= i + schritt < len(reihe):
+            reihe[i], reihe[i + schritt] = reihe[i + schritt], reihe[i]
+        for nummer, o in enumerate(reihe):
+            if o.reihenfolge != nummer:
+                o.reihenfolge = nummer
+                o.save(update_fields=["reihenfolge"])
+    return redirect(info.url_name)
+
+
+@nur_betreuung
+@require_POST
+def loeschen(request, art, pk):
+    info = LISTEN[art]
+    with transaction.atomic():
+        objekt = get_object_or_404(info.model.objects.select_for_update(), pk=pk)
+        verboten = info.loeschen_verboten(objekt)
+        if verboten:
+            messages.error(request, verboten)
+        else:
+            objekt.delete()
+            messages.success(request, f"„{objekt.name}“ ist gelöscht.")
+    return redirect(info.url_name)
+
+
+@nur_betreuung
+def vorlage(request, pk):
+    objekt = get_object_or_404(Vorlage, pk=pk)
+    if request.method == "POST":
+        formular = VorlageFormular(request.POST, instance=objekt)
+        if formular.is_valid():
+            formular.save()
+            messages.success(request, T_GESPEICHERT)
+            return redirect("verwaltung:vorlagen")
+    else:
+        formular = VorlageFormular(instance=objekt)
+    return render(request, "verwaltung/vorlage.html", {"formular": formular, "vorlage": objekt})
+
+
+# --- Zusatzfunktionen ---------------------------------------------------------
+
+
+@nur_betreuung
+@require_GET
+def zusatzfunktionen(request):
+    an = set(Einstellungen.laden().zusatzfunktionen or [])
+    liste = [(z, z.schluessel in an) for z in zusatz.alle()]
+    return render(request, "verwaltung/zusatz.html", {"liste": liste})
+
+
+@nur_betreuung
+@require_POST
+def zusatz_schalten(request, schluessel):
+    funktion = next((z for z in zusatz.alle() if z.schluessel == schluessel), None)
+    if funktion is None:
+        raise Http404
+    an = request.POST.get("an") == "1"
+    zusatz.schalten(schluessel, an)
+    zustand = "eingeschaltet" if an else "ausgeschaltet"
+    messages.success(request, f"„{funktion.name}“ ist jetzt {zustand}.")
+    return redirect("verwaltung:zusatz")
+
+
+# --- Papierkorb ---------------------------------------------------------------
+
+
+def _im_papierkorb(pk) -> Seite:
+    return get_object_or_404(Seite, pk=pk, geloescht_am__isnull=False)
+
+
+@nur_betreuung
+@require_GET
+def papierkorb(request):
+    liste = Seite.objects.filter(geloescht_am__isnull=False).select_related(
+        "geloescht_von", "bereich"
+    ).order_by("-geloescht_am", "-pk")
+    return render(request, "verwaltung/papierkorb.html", {"liste": liste})
+
+
+@nur_betreuung
+@require_POST
+def papierkorb_zurueck(request, pk):
+    seite = _im_papierkorb(pk)
+    seiten_dienste.aus_papierkorb(seite)
+    messages.success(request, f"„{seite.titel}“ ist wieder da.")
+    return redirect("verwaltung:papierkorb")
+
+
+@nur_betreuung
+@require_POST
+def papierkorb_loeschen(request, pk):
+    seite = _im_papierkorb(pk)
+    titel = seite.titel
+    seiten_dienste.endgueltig_loeschen(seite)  # Anhang-Dateien verschwinden nach dem Commit
+    messages.success(request, f"„{titel}“ ist endgültig gelöscht.")
+    return redirect("verwaltung:papierkorb")

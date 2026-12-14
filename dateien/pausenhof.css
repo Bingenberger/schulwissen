@@ -833,3 +833,47 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ordnerbaum__kinder { font-size: .9rem; }
 .ordnerbaum__wahl { font-weight: 700; font-size: .9rem; }
 .ordnerbaum__weg { font-size: .9rem; }
+
+/* Pflege-Listen: Personen, Bereiche, Gremien, Vorlagen, Zusatzfunktionen, Papierkorb */
+.pflege__punkt { margin-bottom: .75rem; }
+.liste.pflege > li + li { margin-top: 0; }
+.pflege__punkt--aus { background: var(--grund); }
+.pflege__kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .75rem; }
+.pflege__kopf b { overflow-wrap: anywhere; }
+.pflege__kopf small { overflow-wrap: anywhere; }
+.pflege__bearbeiten { margin-left: auto; font-weight: 700; display: inline-flex; align-items: center; gap: .35rem; }
+.pflege__knoepfe { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem .9rem; margin-top: .6rem; }
+.pflege__knoepfe form { margin: 0; display: flex; gap: .4rem; }
+.pflege__pfeil {
+  display: inline-grid; place-items: center;
+  width: 2.75rem; height: 2.75rem;
+  border: 2px solid var(--sand); border-radius: 50%;
+  background: var(--weiss); color: var(--text); cursor: pointer;
+}
+.pflege__pfeil:disabled { opacity: .4; cursor: default; }
+.pflege__hoch { transform: rotate(180deg); }
+.pflege__aufklapp { margin: 0; }
+.pflege__aufklapp > summary { cursor: pointer; padding: .6rem 0; font-weight: 600; }
+.pflege__aufklapp[open] { flex-basis: 100%; }
+.pflege__umbenennen { flex-wrap: wrap; }
+.pflege__umbenennen input {
+  flex: 1 1 12rem; min-width: 0; min-height: 2.75rem;
+  padding: .5rem .9rem; border: 2px solid var(--rand); border-radius: 12px; font: inherit;
+}
+.pflege__unter { list-style: none; margin: .9rem 0 0; padding: 0 0 0 1rem; border-left: 3px solid var(--sand); }
+.pflege__unter .pflege__punkt { margin-bottom: .9rem; }
+.pflege__marken { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 0; }
+.marke-rolle {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .1rem .65rem; border-radius: var(--pille);
+  background: var(--grund); color: var(--leise); font-size: .85rem; font-weight: 700;
+}
+.marke-rolle .symbol { width: 1rem; height: 1rem; }
+.marke-rolle--betreuung { background: var(--pfirsich); color: var(--koralle-text); }
+.marke-rolle--nextcloud { background: var(--himmel); color: var(--text); }
+.marke-rolle--an { background: var(--mint); color: var(--gruen-text); }
+.marke-rolle--aus { background: var(--vanille); color: var(--text); }
+.startpasswort {
+  display: inline-block; padding: .3rem .7rem; border-radius: 8px;
+  background: var(--vanille); font-size: 1.15rem; letter-spacing: .03em; user-select: all;
+}

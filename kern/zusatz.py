@@ -62,6 +62,8 @@ def ist_an(schluessel: str) -> bool:
 
 
 def aktive() -> list[Zusatzfunktion]:
+    if not _REGISTER:
+        return []  # ohne installierte Zusatzfunktion keine Datenbankabfrage
     an = _eingeschaltet()
     return [z for z in _REGISTER.values() if z.schluessel in an]
 

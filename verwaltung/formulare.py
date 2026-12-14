@@ -1,4 +1,4 @@
-"""Formulare der Verwaltung: Schule, Nextcloud-Verbindung, Anmeldung, Suchordner."""
+"""Formulare der Verwaltung: Schule, Nextcloud, Anmeldung, Suchordner, Personen und Listen."""
 
 from __future__ import annotations
 
@@ -9,8 +9,10 @@ from django import forms
 
 from kern import konfig
 from kern.geheim import verschluesseln
-from kern.models import Einstellungen
+from kern.models import Einstellungen, Nutzer
 from nextcloud.models import Suchordner
+from seiten.bereinigen import html_bereinigen
+from seiten.models import Bereich, Gremium, Vorlage
 
 GESPERRT = "von der Schulplattform gesetzt"
 LOGO_MAX = 1024 * 1024
@@ -98,12 +100,15 @@ class SchuleFormular(forms.Form):
     def speichern(self, e: Einstellungen) -> None:
         d = self.cleaned_data
         e.schulname = d["schulname"].strip()
-        if d["logo"] or d["logo_weg"]:
-            if e.logo:
-                e.logo.delete(save=False)
-            if d["logo"]:
-                e.logo.save(d["logo"].name, d["logo"], save=False)
+        alt = e.logo.name if (d["logo"] or d["logo_weg"]) else ""
+        if d["logo"]:
+            e.logo.save(d["logo"].name, d["logo"], save=False)
+        elif d["logo_weg"]:
+            e.logo = ""
         e.save()
+        # Das alte Bild erst löschen, wenn das neue sicher gespeichert ist.
+        if alt and alt != e.logo.name:
+            e.logo.storage.delete(alt)
 
 
 class NextcloudFormular(_Gesperrt):
@@ -245,6 +250,8 @@ class AnmeldungFormular(_Gesperrt):
             e.oidc_gruppe = d["gruppe"]
         if stand() != vorher:
             e.oidc_geprueft_am = None
+            # Ob der neue Anbieter Gruppen mitschickt, zeigt erst die nächste Verbindung.
+            e.oidc_gruppen_verfuegbar = None
         e.save()
 
 
@@ -275,3 +282,75 @@ class OrdnerFormular(forms.ModelForm):
         if not daten.get("name") and pfad:
             daten["name"] = pfad.rsplit("/", 1)[-1]
         return daten
+
+
+class PersonFormular(forms.Form):
+    anzeigename = forms.CharField(
+        label="Name", max_length=120,
+        error_messages={"required": "Bitte den Namen eintragen."},
+        widget=forms.TextInput(
+            attrs={"autocomplete": "off", "placeholder": "zum Beispiel Clara Neumann"}
+        ),
+    )
+    email = forms.EmailField(
+        label="E-Mail-Adresse",
+        error_messages={
+            "required": "Bitte die E-Mail-Adresse eintragen.",
+            "invalid": "Das sieht nicht nach einer E-Mail-Adresse aus.",
+        },
+        widget=forms.EmailInput(attrs={"autocomplete": "off"}),
+    )
+    kuerzel = forms.CharField(label="Kürzel (freiwillig)", max_length=10, required=False)
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if Nutzer.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("Mit dieser E-Mail-Adresse gibt es schon ein Konto.")
+        return email
+
+
+_NAME_FEHLER = {
+    "required": "Bitte einen Namen eintragen.",
+    "max_length": "Der Name darf höchstens 120 Zeichen lang sein.",
+}
+
+
+class BereichFormular(forms.ModelForm):
+    class Meta:
+        model = Bereich
+        fields = ["name", "eltern"]
+        labels = {"name": "Name", "eltern": "Liegt in"}
+        error_messages = {"name": _NAME_FEHLER}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "eltern" in self.fields:
+            # Höchstens eine Unterebene: nur Bereiche ganz oben kommen als Eltern infrage.
+            self.fields["eltern"].queryset = Bereich.objects.filter(eltern=None)
+            self.fields["eltern"].empty_label = "– ganz oben –"
+            self.fields["eltern"].required = False
+
+
+class GremiumFormular(forms.ModelForm):
+    class Meta:
+        model = Gremium
+        fields = ["name"]
+        labels = {"name": "Name"}
+        error_messages = {
+            "name": _NAME_FEHLER | {"unique": "Dieses Gremium gibt es schon."},
+        }
+
+
+class VorlageFormular(forms.ModelForm):
+    class Meta:
+        model = Vorlage
+        fields = ["name", "inhalt"]
+        labels = {"name": "Name", "inhalt": "Inhalt"}
+        help_texts = {
+            "inhalt": "Am besten nur Zwischenüberschriften – den Rest füllt, wer die Seite anlegt."
+        }
+        error_messages = {"name": _NAME_FEHLER}
+        widgets = {"inhalt": forms.Textarea(attrs={"data-editor": "richtext", "rows": 14})}
+
+    def clean_inhalt(self):
+        return html_bereinigen(self.cleaned_data.get("inhalt") or "")

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import secrets
-
 from django.core.management.base import BaseCommand, CommandError
 
-from kern.models import Nutzer
+from kern.models import Nutzer, startpasswort
 
 
 class Command(BaseCommand):
@@ -28,7 +26,7 @@ class Command(BaseCommand):
         if "@" not in email:
             raise CommandError(f"„{email}“ sieht nicht wie eine E-Mail-Adresse aus.")
 
-        passwort = optionen["passwort"] or secrets.token_urlsafe(12)
+        passwort = optionen["passwort"] or startpasswort()
         nutzer = Nutzer.objects.filter(email=email).first()
 
         if nutzer is None:

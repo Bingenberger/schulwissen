@@ -11,6 +11,12 @@
     {% url 'verwaltung:nextcloud' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Nextcloud</a>
     {% url 'verwaltung:anmeldung' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Anmeldung</a>
     {% url 'verwaltung:ordner' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Ordner</a>
+    {% url 'verwaltung:personen' as u %}<a href="{{ u }}"{% if request.path == u or request.resolver_match.url_name == "person_neu" %} aria-current="page"{% endif %}>Personen</a>
+    {% url 'verwaltung:bereiche' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Bereiche</a>
+    {% url 'verwaltung:gremien' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Gremien</a>
+    {% url 'verwaltung:vorlagen' as u %}<a href="{{ u }}"{% if request.path == u or request.resolver_match.url_name == "vorlage" %} aria-current="page"{% endif %}>Vorlagen</a>
+    {% url 'verwaltung:zusatz' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Zusatzfunktionen</a>
+    {% url 'verwaltung:papierkorb' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Papierkorb</a>
   </nav>
   {% block verwaltung_inhalt %}{% endblock %}
 </div>

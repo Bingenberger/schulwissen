@@ -1,0 +1,34 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Gremien{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Gremien</h1>
+<p class="leise">Wer bei euch Beschlüsse fasst. Diese Namen stehen zur Wahl, wenn jemand einen Beschluss an eine Seite heftet.</p>
+
+{% if liste %}
+  <ul class="liste pflege">
+    {% for g in liste %}
+      <li class="karte pflege__punkt">
+        <div class="pflege__kopf">
+          <b>{{ g.name }}</b>
+          <small class="leise">{{ g.anzahl }} Beschl{{ g.anzahl|pluralize:"uss,üsse" }}</small>
+        </div>
+        {% include "verwaltung/_pflege.html" with o=g einzahl="gremium" erster=forloop.first letzter=forloop.last umbenennen=True verboten=g.verboten %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="leer">
+    <div class="leer__symbol" aria-hidden="true"><svg class="symbol"><use href="#s-person"></use></svg></div>
+    <strong>Noch keine Gremien</strong>
+    <p>Lege unten das erste an, zum Beispiel „Lehrerkonferenz“.</p>
+  </div>
+{% endif %}
+
+<h2>Gremium hinzufügen</h2>
+<form class="karte verwaltung-formular" method="post" action="{% url 'verwaltung:gremien' %}">{% csrf_token %}
+  {% include "teile/formularfehler.html" with form=formular %}
+  {% include "teile/feld.html" with feld=formular.name %}
+  <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Gremium hinzufügen</button>
+</form>
+{% endblock %}

@@ -34,18 +34,25 @@ def schritte(nutzer) -> list[Schritt]:
     nc = konfig.nextcloud()
     oidc = konfig.oidc()
     ordnerzahl = Suchordner.objects.count()
+    fehlt = konfig.geheimnis_fehlt()
 
     schule_fertig = bool(e.schulname.strip())
     nc_fertig = bool(nc and e.nextcloud_geprueft_am)
     if nc_fertig:
         nc_text = f"Verbunden als „{nc.nutzer}“"
-    elif "nextcloud_passwort_geheim" in konfig.geheimnis_fehlt():
+    elif "nextcloud_passwort_geheim" in fehlt:
         nc_text = "Bitte App-Passwort neu eintragen."
     else:
         nc_text = "Das Konto, mit dem Schulwissen eure Ordner liest."
     anmeldung_fertig = bool(
         oidc and nutzer.oidc_identitaeten.filter(issuer=oidc.issuer).exists()
     )
+    if anmeldung_fertig:
+        anmeldung_text = "Anmeldung mit dem Schulkonto funktioniert"
+    elif "oidc_client_secret_geheim" in fehlt:
+        anmeldung_text = "Bitte Client-Geheimnis neu eintragen."
+    else:
+        anmeldung_text = "Damit sich alle mit ihrem Nextcloud-Konto anmelden können."
 
     def schritt(schluessel, titel, erledigt, url_name, text, knopf):
         return Schritt(
@@ -64,10 +71,7 @@ def schritte(nutzer) -> list[Schritt]:
         ),
         schritt(
             "anmeldung", "Anmeldung mit Nextcloud einrichten", anmeldung_fertig,
-            "verwaltung:anmeldung",
-            "Anmeldung mit dem Schulkonto funktioniert" if anmeldung_fertig
-            else "Damit sich alle mit ihrem Nextcloud-Konto anmelden können.",
-            "Anmeldung einrichten",
+            "verwaltung:anmeldung", anmeldung_text, "Anmeldung einrichten",
         ),
         schritt(
             "ordner", "Ordner für die Suche auswählen", ordnerzahl > 0, "verwaltung:ordner",

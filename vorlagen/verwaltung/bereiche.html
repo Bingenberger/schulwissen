@@ -1,0 +1,48 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Bereiche{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Bereiche</h1>
+<p class="leise">So ordnet ihr eure Seiten. Ein Bereich kann Unterbereiche haben – eine Ebene tief.</p>
+
+{% if liste %}
+  <ul class="liste pflege">
+    {% for b in liste %}
+      <li class="karte pflege__punkt">
+        <div class="pflege__kopf">
+          <b>{{ b.name }}</b>
+          <small class="leise">{{ b.anzahl }} Seite{{ b.anzahl|pluralize:"n" }}</small>
+        </div>
+        {% include "verwaltung/_pflege.html" with o=b einzahl="bereich" erster=forloop.first letzter=forloop.last umbenennen=True verboten=b.verboten %}
+        {% if b.unter %}
+          <ul class="pflege__unter">
+            {% for u in b.unter %}
+              <li class="pflege__punkt">
+                <div class="pflege__kopf">
+                  <b>{{ u.name }}</b>
+                  <small class="leise">{{ u.anzahl }} Seite{{ u.anzahl|pluralize:"n" }}</small>
+                </div>
+                {% include "verwaltung/_pflege.html" with o=u einzahl="bereich" erster=forloop.first letzter=forloop.last umbenennen=True verboten=u.verboten %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="leer">
+    <div class="leer__symbol" aria-hidden="true"><svg class="symbol"><use href="#s-ordner"></use></svg></div>
+    <strong>Noch keine Bereiche</strong>
+    <p>Lege unten den ersten an, zum Beispiel „Konzepte“ oder „Abläufe“.</p>
+  </div>
+{% endif %}
+
+<h2>Bereich hinzufügen</h2>
+<form class="karte verwaltung-formular" method="post" action="{% url 'verwaltung:bereiche' %}">{% csrf_token %}
+  {% include "teile/formularfehler.html" with form=formular %}
+  {% include "teile/feld.html" with feld=formular.name %}
+  {% include "teile/feld.html" with feld=formular.eltern %}
+  <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Bereich hinzufügen</button>
+</form>
+{% endblock %}

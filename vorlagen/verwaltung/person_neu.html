@@ -1,0 +1,34 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Person hinzufügen{% endblock %}
+
+{% block verwaltung_inhalt %}
+<p class="zurueck"><a href="{% url 'verwaltung:personen' %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Alle Personen</a></p>
+{% if neu %}
+  <h1>{{ neu }} ist dabei</h1>
+  <div class="karte">
+    <p>So meldet sich {{ neu.vorname }} das erste Mal an:</p>
+    <dl class="angaben">
+      <dt>E-Mail-Adresse</dt><dd>{{ neu.email }}</dd>
+      <dt>Startpasswort</dt><dd><code class="startpasswort" data-startpasswort>{{ passwort }}</code></dd>
+    </dl>
+    <div class="hinweis">
+      <svg class="symbol" aria-hidden="true"><use href="#s-schluessel"></use></svg>
+      <p>Das Startpasswort siehst du nur jetzt. Schreib es dir auf oder gib es gleich weiter. Danach kann {{ neu.vorname }} es unter „Mein Konto“ ändern.</p>
+    </div>
+    <div class="knopfreihe">
+      <a class="knopf" href="{% url 'verwaltung:personen' %}">Fertig</a>
+      <a class="knopf-zweit" href="{% url 'verwaltung:person_neu' %}">Noch eine Person</a>
+    </div>
+  </div>
+{% else %}
+  <h1>Person hinzufügen</h1>
+  <p class="leise">Für alle, die sich nicht mit der Nextcloud anmelden. Wer ein Nextcloud-Konto hat, braucht das hier nicht – das Konto entsteht beim ersten Anmelden von selbst.</p>
+  <form class="karte verwaltung-formular" method="post" action="{% url 'verwaltung:person_neu' %}">{% csrf_token %}
+    {% include "teile/formularfehler.html" with form=formular %}
+    {% include "teile/feld.html" with feld=formular.anzeigename %}
+    {% include "teile/feld.html" with feld=formular.email %}
+    {% include "teile/feld.html" with feld=formular.kuerzel %}
+    <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Konto anlegen</button>
+  </form>
+{% endif %}
+{% endblock %}

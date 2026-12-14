@@ -200,6 +200,44 @@ def test_logo_nur_kleine_bilder(client_betreuung, settings, tmp_path, name, inha
     assert e.schulname == ""
 
 
+def test_logo_ersetzen_loescht_altes_erst_danach(
+    client_betreuung, settings, tmp_path, monkeypatch
+):
+    from django.core.files.storage import FileSystemStorage
+
+    settings.MEDIA_ROOT = tmp_path
+    client_betreuung.post(
+        reverse("verwaltung:schule"),
+        {"schulname": "GGS", "logo": SimpleUploadedFile("a.png", PNG)},
+    )
+    alt = Einstellungen.laden().logo
+    alt_pfad = alt.path
+    assert alt_pfad and (tmp_path / alt.name).exists()
+
+    # Scheitert das Speichern des neuen Bildes, bleibt das alte erhalten.
+    def kaputt(self, name, content):
+        raise OSError("Platte voll")
+
+    with monkeypatch.context() as m:
+        m.setattr(FileSystemStorage, "_save", kaputt)
+        with pytest.raises(OSError):
+            client_betreuung.post(
+                reverse("verwaltung:schule"),
+                {"schulname": "GGS", "logo": SimpleUploadedFile("b.png", PNG)},
+            )
+    assert Einstellungen.laden().logo.name == alt.name
+    assert (tmp_path / alt.name).exists()
+
+    # Klappt es, verschwindet das alte Bild.
+    client_betreuung.post(
+        reverse("verwaltung:schule"),
+        {"schulname": "GGS", "logo": SimpleUploadedFile("c.png", PNG)},
+    )
+    neu = Einstellungen.laden().logo
+    assert neu.name != alt.name and (tmp_path / neu.name).exists()
+    assert not (tmp_path / alt.name).exists()
+
+
 # --- Nextcloud --------------------------------------------------------------
 
 
@@ -423,6 +461,53 @@ def test_anmeldung_aenderung_setzt_test_zurueck(client_betreuung, oidc_zugang):
         {"adresse": "https://andere.example.org", "client_id": "schulwissen"},
     )
     assert Einstellungen.laden().oidc_geprueft_am is None
+
+
+@pytest.mark.parametrize(
+    "aenderung",
+    [
+        {"adresse": "https://andere.example.org"},
+        {"client_id": "anderer-client"},
+        {"client_secret": "neues-geheimnis"},
+    ],
+)
+def test_anmeldung_aenderung_vergisst_gruppen(client_betreuung, oidc_zugang, aenderung):
+    e = Einstellungen.laden()
+    e.oidc_gruppen_verfuegbar = True
+    e.save()
+    daten = {"adresse": oidc_zugang.issuer, "client_id": "schulwissen"} | aenderung
+    client_betreuung.post(reverse("verwaltung:anmeldung"), daten)
+    # Ob der neue Anbieter Gruppen mitschickt, ist wieder offen.
+    assert Einstellungen.laden().oidc_gruppen_verfuegbar is None
+    html = client_betreuung.get(reverse("verwaltung:anmeldung")).content.decode()
+    assert "disabled" in _feld(html, "gruppe")
+
+
+def test_anmeldung_ohne_aenderung_behaelt_gruppen(client_betreuung, oidc_zugang):
+    from verwaltung.formulare import oidc_discovery
+
+    e = Einstellungen.laden()
+    e.oidc_discovery_url = oidc_discovery(oidc_zugang.issuer)  # wie nach dem ersten Speichern
+    e.oidc_gruppen_verfuegbar = True
+    e.save()
+    client_betreuung.post(
+        reverse("verwaltung:anmeldung"),
+        {"adresse": oidc_zugang.issuer, "client_id": "schulwissen", "gruppe": "Lehrkräfte"},
+    )
+    e = Einstellungen.laden()
+    assert e.oidc_gruppen_verfuegbar is True and e.oidc_gruppe == "Lehrkräfte"
+
+
+def test_client_geheimnis_nicht_lesbar_in_checkliste(client_betreuung, betreuung, oidc_zugang):
+    from django.test import override_settings
+
+    with override_settings(SECRET_KEY="ein-ganz-anderer-schluessel"):
+        fremd = verschluesseln("client-geheim")
+    e = Einstellungen.laden()
+    e.oidc_client_secret_geheim = fremd
+    e.save()
+    html = client_betreuung.get(reverse("verwaltung:start")).content.decode()
+    assert "Bitte Client-Geheimnis neu eintragen." in html
 
 
 # --- Ordner -----------------------------------------------------------------

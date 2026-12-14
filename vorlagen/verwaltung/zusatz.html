@@ -1,0 +1,35 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Zusatzfunktionen{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Zusatzfunktionen</h1>
+{% if liste %}
+  <p class="leise">Was ihr nicht braucht, bleibt einfach aus. Eingeschaltete Funktionen sieht das ganze Kollegium.</p>
+  <ul class="liste pflege">
+    {% for z, an in liste %}
+      <li class="karte pflege__punkt">
+        <div class="pflege__kopf">
+          <b>{{ z.name }}</b>
+          <span class="marke-rolle{% if an %} marke-rolle--an{% endif %}">{% if an %}eingeschaltet{% else %}aus{% endif %}</span>
+        </div>
+        <p>{{ z.beschreibung }}</p>
+        <form method="post" action="{% url 'verwaltung:zusatz_schalten' z.schluessel %}">{% csrf_token %}
+          {% if an %}
+            <input type="hidden" name="an" value="0">
+            <button class="knopf-zweit" type="submit">Ausschalten<span class="unsichtbar">: {{ z.name }}</span></button>
+          {% else %}
+            <input type="hidden" name="an" value="1">
+            <button class="knopf" type="submit">Einschalten<span class="unsichtbar">: {{ z.name }}</span></button>
+          {% endif %}
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="leer">
+    <div class="leer__symbol" aria-hidden="true"><svg class="symbol"><use href="#s-regler"></use></svg></div>
+    <strong>Zurzeit gibt es keine Zusatzfunktionen.</strong>
+    <p>Kommen später welche dazu, kannst du sie hier ein- und ausschalten.</p>
+  </div>
+{% endif %}
+{% endblock %}

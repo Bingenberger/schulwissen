@@ -1,0 +1,21 @@
+{% extends "verwaltung/basis.html" %}
+{% load static %}
+{% block kopf_extra %}
+  <script src="{% static 'vendor/editor.js' %}" defer></script>
+  <script src="{% static 'oberflaeche.js' %}" defer></script>
+{% endblock %}
+{% block verwaltung_titel %}Vorlage „{{ vorlage.name }}“{% endblock %}
+
+{% block verwaltung_inhalt %}
+<p class="zurueck"><a href="{% url 'verwaltung:vorlagen' %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Alle Vorlagen</a></p>
+<h1>Vorlage bearbeiten</h1>
+<form class="karte seitenformular" method="post" action="{% url 'verwaltung:vorlage' vorlage.pk %}">{% csrf_token %}
+  {% include "teile/formularfehler.html" with form=formular %}
+  {% include "teile/feld.html" with feld=formular.name %}
+  {% include "teile/feld.html" with feld=formular.inhalt %}
+  <div class="knopfreihe">
+    <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Speichern</button>
+    <a class="knopf-zweit" href="{% url 'verwaltung:vorlagen' %}">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}

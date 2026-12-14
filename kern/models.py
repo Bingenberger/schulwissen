@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import secrets
+
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
 from django.db import models
 from django.utils import timezone
+
+
+def startpasswort() -> str:
+    """Zufälliges Startpasswort für ein neues lokales Konto."""
+    return secrets.token_urlsafe(12)
 
 
 class NutzerVerwaltung(BaseUserManager):
