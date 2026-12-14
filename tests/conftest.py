@@ -285,3 +285,29 @@ def oidc_fake(oidc_zugang, monkeypatch) -> OidcFake:
     fake = OidcFake()
     monkeypatch.setattr(oidc, "_anbieter_erzeugen", fake.erzeugen)
     return fake
+
+
+@pytest.fixture
+def test_zusatz(settings):
+    """Eine registrierte Testfunktion (zunächst aus), nach dem Test wieder entfernt."""
+    from kern import zusatz
+    from suche.dienste import Treffer
+
+    def quelle(nutzer, begriff, grenze):
+        if "zauberwort" not in begriff.casefold():
+            return []
+        return [Treffer("seite", "Testtreffer", "", "/zusatz-test/", "Test", False)]
+
+    settings.ROOT_URLCONF = "zusatz_urls"
+    zusatz.registrieren(
+        zusatz.Zusatzfunktion(
+            "testfunktion",
+            "Testfunktion",
+            "Nur für Tests.",
+            kachel=zusatz.Kachel("Testkachel", "zusatz_test", "mint", "s-info"),
+            navigation=[("Testseite", "zusatz_test")],
+            suchquelle=quelle,
+        )
+    )
+    yield
+    zusatz._abmelden("testfunktion")

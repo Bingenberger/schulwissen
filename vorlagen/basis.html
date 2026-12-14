@@ -29,6 +29,10 @@
         <div id="kopf-vorschlaege" class="vorschlaege" aria-live="polite"></div>
       </form>
 
+      {% for titel, url_name in zusatz_navigation %}
+        <a class="kopf__zusatz" href="{% url url_name %}">{{ titel }}</a>
+      {% endfor %}
+
       <details class="kopf__person personenmenue" x-data
                @click.outside="$el.open = false" @keydown.escape="$el.open = false">
         <summary class="personenmenue__knopf" aria-label="Menü für {{ user.vorname }}">

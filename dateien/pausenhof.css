@@ -140,6 +140,8 @@ img { max-width: 100%; height: auto; }
 .kopf__suche { order: 3; flex: 1 1 100%; }
 
 .kopf__person { margin-left: auto; }
+.kopf__zusatz { order: 2; color: inherit; font-weight: 600; text-decoration: none; padding: .4rem .7rem; border-radius: 999px; }
+.kopf__zusatz:hover { background: var(--pfirsich, #ffe1d3); }
 
 @media (min-width: 40rem) {
   .kopf { flex-wrap: nowrap; gap: 1.25rem; padding-top: 1.1rem; }

@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils.html import escape
 from django.utils.safestring import SafeString, mark_safe
 
+from kern import zusatz
 from nextcloud import client
 from nextcloud.models import NextcloudDatei
 from seiten.bereinigen import nur_text
@@ -165,8 +166,11 @@ def _dateien(abfrage: SearchQuery, begriff: str | None, grenze: int) -> list[Tre
 
 
 def _aus_quellen(nutzer, begriff: str, grenze: int) -> list[Treffer]:
+    # Einzige Stelle, an der Zusatzquellen gefragt werden: fest angemeldete (QUELLEN)
+    # und die Quellen eingeschalteter Zusatzfunktionen (kern.zusatz.aktive()).
+    quellen = [*QUELLEN, *(z.suchquelle for z in zusatz.aktive() if z.suchquelle)]
     treffer: list[Treffer] = []
-    for quelle in list(QUELLEN):
+    for quelle in quellen:
         if len(treffer) >= grenze:
             break
         try:
