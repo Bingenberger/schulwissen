@@ -20,6 +20,7 @@
     {% include "teile/marke.html" %}
 
     {% if user.is_authenticated %}
+      {% block kopf_suche %}
       <form class="kopf__suche suchfeld suchfeld--klein" action="{% url 'suche:ergebnisse' %}" method="get" role="search">
         <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
         <label class="unsichtbar" for="kopf-suche">Suchen</label>
@@ -28,6 +29,7 @@
                hx-target="#kopf-vorschlaege" hx-swap="innerHTML">
         <div id="kopf-vorschlaege" class="vorschlaege" aria-live="polite"></div>
       </form>
+      {% endblock %}
 
       {% for titel, url_name in zusatz_navigation %}
         <a class="kopf__zusatz" href="{% url url_name %}">{{ titel }}</a>

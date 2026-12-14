@@ -1,0 +1,45 @@
+{% extends "basis.html" %}
+{% block titel %}Dateien{% endblock %}
+
+{% block inhalt %}
+<div class="titelzeile"><h1>Dateien</h1></div>
+
+<form class="suchfeld suchseite__feld" action="{% url 'suche:ergebnisse' %}" method="get" role="search">
+  <input type="hidden" name="nur" value="dateien">
+  <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
+  <label class="unsichtbar" for="dateien-suche">In Dateien suchen</label>
+  <input id="dateien-suche" type="search" name="q" placeholder="In den Dateien suchen …">
+  <button class="knopf" type="submit">Suchen</button>
+</form>
+
+{% if keine_ordner %}
+  <div class="leer">
+    <div class="leer__symbol"><svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg></div>
+    <strong>Noch keine Dateien</strong>
+    <p>Die Betreuung hat noch keine Nextcloud-Ordner freigegeben.</p>
+  </div>
+{% else %}
+  {% for o in ordner %}
+    <section class="dateiordner">
+      <h2>{{ o.ordner.name }}</h2>
+      {% if o.dateien %}
+        <ul class="liste">
+          {% for d in o.dateien %}
+            <li class="liste__punkt">
+              <svg class="symbol" aria-hidden="true"><use href="#s-datei"></use></svg>
+              {% if d.link %}
+                <a class="liste__titel" href="{{ d.link }}" target="_blank" rel="noopener">{{ d.name }}</a>
+              {% else %}
+                <span class="liste__titel">{{ d.name }}</span>
+                <span class="leise">aus der Nextcloud (zurzeit nicht erreichbar)</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="leise">In diesem Ordner liegen noch keine durchsuchbaren Dateien.</p>
+      {% endif %}
+    </section>
+  {% endfor %}
+{% endif %}
+{% endblock %}

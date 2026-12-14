@@ -1,7 +1,15 @@
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404
+from django.shortcuts import render
 
 from kern.models import Einstellungen
+from kern.rechte import ist_betreuung
+from nextcloud.models import Suchordner
+from seiten.models import Beschluss
+from seiten.rechte import sichtbare_seiten
+from verwaltung import checkliste
+
+ZULETZT = 8
 
 # Die Verwaltung nimmt nur diese Bildarten an (nie SVG).
 LOGO_ARTEN = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
@@ -9,7 +17,28 @@ LOGO_ARTEN = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 
 @login_required
 def startseite(request):
-    return HttpResponse("Schulwissen")
+    seiten = list(
+        sichtbare_seiten(request.user)
+        .select_related("aktueller_stand__autor")
+        .order_by("-geaendert", "-pk")[:ZULETZT]
+    )
+    mit_siegel = set(
+        Beschluss.objects.filter(seite__in=seiten).values_list("seite_id", flat=True)
+    )
+    for seite in seiten:
+        seite.hat_siegel = seite.pk in mit_siegel
+    einrichtung_offen = ist_betreuung(request.user) and any(
+        s.offen for s in checkliste.schritte(request.user)
+    )
+    return render(
+        request,
+        "start.html",
+        {
+            "seiten": seiten,
+            "hat_ordner": Suchordner.objects.exists(),
+            "einrichtung_offen": einrichtung_offen,
+        },
+    )
 
 
 def logo(request):

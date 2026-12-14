@@ -9,9 +9,10 @@ from . import dienste
 @login_required
 def ergebnisse(request):
     begriff = " ".join((request.GET.get("q") or "").split())[: dienste.MAX_ZEICHEN]
-    kontext = {"begriff": begriff, "treffer": [], "beispiele": []}
+    nur = "dateien" if request.GET.get("nur") == "dateien" else None
+    kontext = {"begriff": begriff, "treffer": [], "beispiele": [], "nur": nur}
     if begriff:
-        kontext["treffer"] = dienste.suchen(request.user, begriff)
+        kontext["treffer"] = dienste.suchen(request.user, begriff, nur=nur)
     else:
         kontext["beispiele"] = dienste.beispielbegriffe(request.user)
     return render(request, "suche/ergebnisse.html", kontext)

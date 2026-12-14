@@ -1,0 +1,62 @@
+{% extends "basis.html" %}
+{% load seitenzeit %}
+{% block titel %}Startseite{% endblock %}
+{% block kopf_suche %}{% endblock %}
+
+{% block inhalt %}
+<section class="start">
+  <h1 class="start__gruss">Hallo {{ user.vorname }}! 👋</h1>
+  <p class="start__unter">Was möchtest du heute nachschlagen?</p>
+
+  <form class="suchfeld suchfeld--gross" action="{% url 'suche:ergebnisse' %}" method="get" role="search">
+    <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
+    <label class="unsichtbar" for="start-suche">Suchen</label>
+    <input id="start-suche" type="search" name="q" placeholder="Suche nach Seiten und Dateien …" autofocus
+           autocomplete="off" hx-get="{% url 'suche:vorschlaege' %}" hx-trigger="input changed delay:250ms, search"
+           hx-target="#start-vorschlaege" hx-swap="innerHTML">
+    <div id="start-vorschlaege" class="vorschlaege" aria-live="polite"></div>
+  </form>
+
+  {% if einrichtung_offen %}
+    <div class="hinweis">
+      <svg class="symbol" aria-hidden="true"><use href="#s-regler"></use></svg>
+      <p>Die Einrichtung ist noch nicht ganz fertig. <a href="{% url 'verwaltung:start' %}">Zur Checkliste in der Verwaltung</a></p>
+    </div>
+  {% endif %}
+
+  <ul class="kacheln">
+    <li><a class="kachel kachel--pfirsich" href="{% url 'seiten:neu' %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Neue Seite</a></li>
+    <li><a class="kachel kachel--mint" href="{% url 'seiten:beschluesse' %}"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlüsse</a></li>
+    <li><a class="kachel kachel--himmel" href="{% url 'seiten:bereiche' %}"><svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>Bereiche</a></li>
+    {% if hat_ordner %}
+    <li><a class="kachel kachel--vanille" href="{% url 'nextcloud:uebersicht' %}"><svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>Dateien</a></li>
+    {% endif %}
+    {% for k in zusatz_kacheln %}
+    <li><a class="kachel kachel--{{ k.farbe }}" href="{% url k.url_name %}"><svg class="symbol" aria-hidden="true"><use href="#{{ k.symbol }}"></use></svg>{{ k.titel }}</a></li>
+    {% endfor %}
+  </ul>
+
+  {% if seiten %}
+    <h2>Zuletzt geändert</h2>
+    <ul class="liste">
+      {% for s in seiten %}
+        <li><a class="liste__punkt start__zeile" href="{% url 'seiten:ansehen' s.pk %}">
+          <span class="liste__titel">{{ s.titel }}</span>
+          {% if s.hat_siegel %}
+            <span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen</span>
+          {% else %}
+            <span class="liste__neben"><time datetime="{{ s.geaendert|date:'c' }}">{{ s.geaendert|vor_wann }}</time></span>
+          {% endif %}
+        </a></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="leer">
+      <div class="leer__symbol"><svg class="symbol" aria-hidden="true"><use href="#s-stift"></use></svg></div>
+      <strong>Noch keine Seiten</strong>
+      <p>Hier ist noch alles leer. Leg die erste Seite an – zum Beispiel euer Hausaufgabenkonzept.</p>
+      <p><a class="knopf" href="{% url 'seiten:neu' %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Erste Seite anlegen</a></p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

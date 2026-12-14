@@ -187,12 +187,17 @@ def _aktiv(nutzer) -> bool:
     return bool(nutzer and nutzer.is_authenticated and nutzer.is_active)
 
 
-def suchen(nutzer, begriff: str, grenze: int = 30) -> list[Treffer]:
-    """Volltextsuche: Seiten zuerst, dann Zusatzquellen, dann Nextcloud-Dateien."""
+def suchen(nutzer, begriff: str, grenze: int = 30, nur: str | None = None) -> list[Treffer]:
+    """Volltextsuche: Seiten zuerst, dann Zusatzquellen, dann Nextcloud-Dateien.
+
+    ``nur="dateien"`` liefert ausschließlich Nextcloud-Dateien; andere Werte gelten nicht.
+    """
     begriff = " ".join((begriff or "").split())[:MAX_ZEICHEN]
     if not begriff or not _aktiv(nutzer):
         return []
     abfrage = SearchQuery(begriff, search_type="websearch", config="german")
+    if nur == "dateien":
+        return _dateien(abfrage, begriff, grenze)
     treffer = _seiten(nutzer, abfrage, begriff, grenze)
     treffer += _aus_quellen(nutzer, begriff, grenze - len(treffer))
     treffer += _dateien(abfrage, begriff, grenze - len(treffer))

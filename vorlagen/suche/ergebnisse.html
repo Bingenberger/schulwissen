@@ -2,9 +2,10 @@
 {% block titel %}{% if begriff %}Suche: {{ begriff }}{% else %}Suche{% endif %}{% endblock %}
 
 {% block inhalt %}
-<h1>{% if begriff %}Suche nach „{{ begriff }}“{% else %}Suche{% endif %}</h1>
+<h1>{% if begriff %}Suche nach „{{ begriff }}“{% else %}Suche{% endif %}{% if nur %} in Dateien{% endif %}</h1>
 
 <form class="suchfeld suchseite__feld" action="{% url 'suche:ergebnisse' %}" method="get" role="search">
+  {% if nur %}<input type="hidden" name="nur" value="{{ nur }}">{% endif %}
   <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
   <label class="unsichtbar" for="seiten-suche">Suchbegriff</label>
   <input id="seiten-suche" type="search" name="q" value="{{ begriff }}" placeholder="Wonach suchst du?">

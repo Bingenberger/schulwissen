@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET
@@ -55,3 +56,32 @@ def dateidialog(request, ordner_id: int, pfad: str = ""):
         eintraege = [e for e in eintraege if not e.ist_ordner]
     kontext["eintraege"] = sorted(eintraege, key=lambda e: (not e.ist_ordner, e.name.lower()))
     return render(request, "nextcloud/dateidialog.html", kontext)
+
+
+PRO_ORDNER = 5
+
+
+@login_required
+@require_GET
+def uebersicht(request):
+    """Je freigegebenem Ordner die zuletzt geänderten Dateien mit Link in die Nextcloud."""
+    ordner_liste = list(Suchordner.objects.all())
+    ordner = []
+    erreichbar = konfig.nextcloud() is not None
+    for o in ordner_liste:
+        dateien = list(
+            o.dateien.order_by(F("geaendert").desc(nulls_last=True), "name", "pk")[:PRO_ORDNER]
+        )
+        eintraege = []
+        for d in dateien:
+            link = ""
+            if erreichbar:
+                try:
+                    link = client.weblink(d.pfad)
+                except client.NextcloudFehler:
+                    erreichbar = False
+            eintraege.append({"name": d.name, "link": link})
+        ordner.append({"ordner": o, "dateien": eintraege})
+    return render(
+        request, "nextcloud/uebersicht.html", {"ordner": ordner, "keine_ordner": not ordner_liste}
+    )
