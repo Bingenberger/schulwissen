@@ -90,9 +90,13 @@ def oidc() -> OidcZugang | None:
     e = Einstellungen.laden()
     p = von_plattform()
     issuer = _wert(e, "oidc_issuer", p)
-    discovery = _wert(e, "oidc_discovery_url", p) or (
-        issuer.rstrip("/") + _DISCOVERY if issuer else ""
-    )
+    if "oidc_issuer" in p:
+        # Issuer von der Plattform: nie mit einer alten Adresse aus der Datenbank mischen.
+        discovery = _umgebung("oidc_discovery_url")
+    else:
+        discovery = _wert(e, "oidc_discovery_url", p)
+    if not discovery and issuer:
+        discovery = issuer.rstrip("/") + _DISCOVERY
     client_id = _wert(e, "oidc_client_id", p)
     secret = _wert(e, "oidc_client_secret_geheim", p)
     if not (issuer and discovery and client_id and secret):

@@ -52,7 +52,7 @@ def test_nextcloud_aus_verwaltung(db):
     assert konfig.von_plattform() == set()
 
 
-def test_umgebung_hat_vorrang_und_sperrt(db, settings, monkeypatch):
+def test_umgebung_hat_vorrang_und_sperrt(db, settings):
     e = Einstellungen.laden()
     e.nextcloud_url = "https://cloud.db"
     e.nextcloud_nutzer = "wiki"
@@ -133,3 +133,25 @@ def test_geheimnis_aus_umgebung_ersetzt_kaputtes(db, settings):
     settings.SECRET_KEY = "anders"
     settings.NEXTCLOUD_PASSWORT = "neu"
     assert "nextcloud_passwort_geheim" not in konfig.geheimnis_fehlt()
+
+
+def test_plattform_issuer_ignoriert_alte_discovery_aus_db(db, settings):
+    e = Einstellungen.laden()
+    e.oidc_discovery_url = "https://alt.example/.well-known/openid-configuration"
+    e.save()
+    settings.OIDC_ISSUER = "https://idp"
+    settings.OIDC_CLIENT_ID = "id"
+    settings.OIDC_CLIENT_SECRET = "s"
+    assert konfig.oidc().discovery_url == "https://idp/.well-known/openid-configuration"
+
+
+def test_leere_oder_leerzeichen_setting_gilt_als_ungesetzt(db, settings):
+    e = Einstellungen.laden()
+    e.nextcloud_url = "https://cloud.db"
+    e.nextcloud_nutzer = "wiki"
+    e.nextcloud_passwort_geheim = verschluesseln("geheim")
+    e.save()
+    settings.NEXTCLOUD_URL = "   "
+    settings.NEXTCLOUD_NUTZER = ""
+    assert konfig.nextcloud().url == "https://cloud.db"
+    assert konfig.von_plattform() == set()
