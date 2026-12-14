@@ -8,7 +8,7 @@ from django.db.models import Q, Value
 from django.utils import timezone
 
 from .bereinigen import html_bereinigen, nur_text
-from .models import Anhang, Seite, Stand, Verweis
+from .models import Anhang, Beschluss, Seite, Stand, Verweis
 from .rechte import sichtbare_seiten
 
 _LINK = re.compile(r"""href\s*=\s*["']/seiten/(\d+)/""")
@@ -133,6 +133,8 @@ def aus_papierkorb(seite) -> None:
 
 @transaction.atomic
 def endgueltig_loeschen(seite) -> None:
+    # Beschlüsse schützen ihren Stand (PROTECT); mit der Seite gehen sie zuerst.
+    Beschluss.objects.filter(Q(seite=seite) | Q(stand__seite=seite)).delete()
     Seite.objects.filter(pk=seite.pk).update(aktueller_stand=None)
     seite.delete()
 

@@ -458,6 +458,26 @@ def test_papierkorb_wiederherstellen_und_endgueltig(
     assert "„Alter Ausflug“ ist endgültig gelöscht." in _meldungen(antwort)
 
 
+def test_papierkorb_loescht_beschlossene_seite(
+    client_betreuung, kollegin, django_capture_on_commit_callbacks
+):
+    a = dienste.anlegen(kollegin, "Handyregel", "<p>a</p>")
+    beschluesse.eintragen(
+        a, kollegin, gremium=Gremium.objects.first(), datum=datetime.date(2026, 11, 2)
+    )
+    anhang = anhaenge.hochladen(a, kollegin, SimpleUploadedFile("r.txt", b"regel"))
+    pfad = anhang.datei.path
+    dienste.in_papierkorb(a, kollegin)
+    with django_capture_on_commit_callbacks(execute=True):
+        antwort = client_betreuung.post(
+            reverse("verwaltung:papierkorb_loeschen", args=[a.pk]), follow=True
+        )
+    assert antwort.status_code == 200
+    assert not Seite.objects.filter(pk=a.pk).exists()
+    assert not os.path.exists(pfad)
+    assert "„Handyregel“ ist endgültig gelöscht." in _meldungen(antwort)
+
+
 def test_papierkorb_fragt_nach(client_betreuung, kollegin):
     a = dienste.anlegen(kollegin, "Alter Ausflug", "<p>x</p>")
     dienste.in_papierkorb(a, kollegin)

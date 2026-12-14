@@ -160,3 +160,24 @@ def test_gremium_in_benutzung_nicht_loeschbar(kollegin):
     beschluesse.eintragen(s, kollegin, gremium=g, datum=TAG)
     with pytest.raises(ProtectedError):
         g.delete()
+
+
+def test_endgueltig_loeschen_mit_beschluss(kollegin):
+    from seiten.dienste import endgueltig_loeschen
+    from seiten.models import Seite, Stand
+
+    s = anlegen(kollegin, "Handyregel", "<p>a</p>")
+    beschluesse.eintragen(s, kollegin, gremium=_gremium(), datum=TAG)
+    _aendern(s, kollegin, "<p>b</p>")
+    in_papierkorb(s, kollegin)
+    endgueltig_loeschen(s)
+    assert not Seite.objects.filter(pk=s.pk).exists()
+    assert not Beschluss.objects.exists()
+    assert not Stand.objects.filter(seite_id=s.pk).exists()
+
+
+def test_beschluss_schuetzt_stand_weiter(kollegin):
+    s = anlegen(kollegin, "Handyregel", "<p>a</p>")
+    b = beschluesse.eintragen(s, kollegin, gremium=_gremium(), datum=TAG)
+    with pytest.raises(ProtectedError):
+        b.stand.delete()
