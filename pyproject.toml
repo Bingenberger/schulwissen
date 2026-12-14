@@ -35,8 +35,8 @@ addopts = "-ra"
 
 [tool.ruff]
 line-length = 100
-# Werden in späteren Aufgaben nach seiten/ und nextcloud/ verschoben bzw. neu geschrieben.
-extend-exclude = ["kern/nextcloud.py", "kern/nextcloud_ordner.py", "kern/nextcloud_index.py", "kern/oidc.py"]
+# Wird in einer späteren Aufgabe neu geschrieben.
+extend-exclude = ["kern/oidc.py"]
 target-version = "py312"
 
 [tool.ruff.lint]
