@@ -65,11 +65,20 @@ class NextcloudFehler(Exception):
     """Die Nextcloud ließ sich nicht erreichen oder antwortete unerwartet.
 
     ``status`` ist der HTTP-Status, ``None`` bei Netzwerkfehlern oder eigenen Prüfungen.
+    ``art`` unterscheidet eigene Fälle: ``"netz"`` (nicht erreichbar), ``"zu_gross"``.
     """
 
-    def __init__(self, text: str = "", status: int | None = None):
+    def __init__(self, text: str = "", status: int | None = None, art: str = ""):
         super().__init__(text)
         self.status = status
+        self.art = art
+
+    @property
+    def voruebergehend(self) -> bool:
+        """Liegt es an der Nextcloud oder am Zugang statt an einer einzelnen Datei?"""
+        if self.art == "netz":
+            return True
+        return self.status is not None and (self.status in (401, 429) or self.status >= 500)
 
 
 @dataclass
@@ -176,9 +185,9 @@ def auflisten(pfad: str = "", zeitgrenze: float = 15.0) -> list[Eintrag]:
                 "PROPFIND", adresse, content=anfrage,
                 headers={"Depth": "1", "Content-Type": "application/xml"},
             )
-    except httpx.HTTPError as fehler:
+    except (httpx.HTTPError, httpx.InvalidURL) as fehler:
         logger.info("Nextcloud nicht erreichbar: %s", fehler)
-        raise NextcloudFehler(NICHT_ERREICHBAR) from fehler
+        raise NextcloudFehler(NICHT_ERREICHBAR, art="netz") from fehler
     _status_pruefen(antwort.status_code)
     if antwort.status_code != 207:
         raise NextcloudFehler(
@@ -264,13 +273,13 @@ def herunterladen(pfad: str, ziel: Path, etag: str = "") -> Download:
                 )
             laenge = antwort.headers.get("Content-Length", "")
             if laenge.isdigit() and int(laenge) > grenze:
-                raise NextcloudFehler(ZU_GROSS)
+                raise NextcloudFehler(ZU_GROSS, art="zu_gross")
             groesse = 0
             with ziel.open("wb") as datei:
                 for teil in antwort.iter_bytes():
                     groesse += len(teil)
                     if groesse > grenze:
-                        raise NextcloudFehler(ZU_GROSS)
+                        raise NextcloudFehler(ZU_GROSS, art="zu_gross")
                     datei.write(teil)
             return Download(
                 200,
@@ -278,9 +287,9 @@ def herunterladen(pfad: str, ziel: Path, etag: str = "") -> Download:
                 antwort.headers.get("Content-Type", "").split(";")[0][:120],
                 groesse,
             )
-    except httpx.HTTPError as fehler:
+    except (httpx.HTTPError, httpx.InvalidURL) as fehler:
         logger.info("Nextcloud nicht erreichbar: %s", fehler)
-        raise NextcloudFehler(NICHT_ERREICHBAR) from fehler
+        raise NextcloudFehler(NICHT_ERREICHBAR, art="netz") from fehler
 
 
 def verbindung_pruefen() -> str | None:

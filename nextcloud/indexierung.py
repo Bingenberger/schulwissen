@@ -122,14 +122,16 @@ def inventur(ordner: Suchordner) -> tuple[dict[str, client.Eintrag], int]:
     return dateien, unzugaenglich
 
 
-def ordner_einlesen(ordner: Suchordner) -> str:
-    """Inventur eines Suchordners übernehmen. Liefert den Fehlertext (leer, wenn alles gut ging)."""
+def ordner_einlesen(ordner: Suchordner) -> NextcloudFehler | None:
+    """Inventur eines Suchordners übernehmen. Liefert den Fehler (``None``, wenn alles gut ging)."""
     stand = (ordner.pfad, ordner.unterordner)
     jetzt = timezone.now()
+    problem: NextcloudFehler | None = None
     fehler, dateien, unzugaenglich = "", None, 0
     try:
         dateien, unzugaenglich = inventur(ordner)
     except NextcloudFehler as f:
+        problem = f
         fehler = client.fehler_in_worten(f)[:500]
         if f.status in (403, 404, 410):
             dateien = {}  # Der Ordner selbst ist weg: seine Dateien aus der Suche nehmen.
@@ -137,7 +139,7 @@ def ordner_einlesen(ordner: Suchordner) -> str:
     with transaction.atomic():
         aktuell = Suchordner.objects.select_for_update().filter(pk=ordner.pk).first()
         if aktuell is None or (aktuell.pfad, aktuell.unterordner) != stand:
-            return ""  # Inzwischen geändert oder gelöscht: beim nächsten Lauf neu.
+            return None  # Inzwischen geändert oder gelöscht: beim nächsten Lauf neu.
         aktuell.zuletzt_geprueft = jetzt
         aktuell.sofort = False
         aktuell.fehler = fehler
@@ -151,7 +153,7 @@ def ordner_einlesen(ordner: Suchordner) -> str:
                 )
         aktuell.save(update_fields=["zuletzt_geprueft", "sofort", "fehler", "dateizahl"])
     logger.info("Suchordner %s: %s", ordner.pfad, fehler or f"{aktuell.dateizahl} Dateien")
-    return fehler
+    return problem
 
 
 def _bestand_abgleichen(ordner: Suchordner, dateien: dict[str, client.Eintrag]) -> None:
@@ -191,7 +193,11 @@ def _bestand_abgleichen(ordner: Suchordner, dateien: dict[str, client.Eintrag]) 
 
 
 def datei_lesen(datei: NextcloudDatei) -> str:
-    """Liest den Text einer Datei: ``gelesen``, ``ohne Text``, ``entfernt`` oder ``Fehler``."""
+    """Liest den Text einer Datei.
+
+    Ergebnis: ``gelesen``, ``ohne Text``, ``entfernt``, ``Fehler`` (an dieser Datei) oder
+    ``vorübergehend`` (Nextcloud bzw. Zugang hakt gerade – später neu versuchen).
+    """
     text, fehler, ergebnis = "", "", "gelesen"
     if not extraktion.ist_lesbar(datei.name):
         fehler, ergebnis = NUR_NAME, "ohne Text"
@@ -209,15 +215,21 @@ def datei_lesen(datei: NextcloudDatei) -> str:
                 except extraktion.NichtLesbar:
                     fehler, ergebnis = KEIN_TEXT, "ohne Text"
         except NextcloudFehler as f:
-            if str(f) != client.ZU_GROSS:
-                # Nicht erreichbar: beim nächsten Lauf neu versuchen. Andere Antworten
-                # gelten als geprüft, damit eine kaputte Datei die Reihe nicht blockiert.
-                aenderung = {"fehler": client.fehler_in_worten(f)[:500]}
-                if str(f) != client.NICHT_ERREICHBAR:
-                    aenderung["geprueft_am"] = timezone.now()
-                NextcloudDatei.objects.filter(pk=datei.pk, etag=datei.etag).update(**aenderung)
+            if f.art == "zu_gross":
+                fehler, ergebnis = client.fehler_in_worten(f)[:500], "ohne Text"
+            elif f.voruebergehend:
+                # Nicht erreichbar, Passwort falsch, überlastet: später neu versuchen.
+                NextcloudDatei.objects.filter(pk=datei.pk, etag=datei.etag).update(
+                    fehler=client.fehler_in_worten(f)[:500]
+                )
+                return "vorübergehend"
+            else:
+                # Liegt an dieser Datei: als geprüft vermerken, damit sie die Reihe nicht
+                # blockiert. Neu gelesen wird bei neuem ETag oder mit „erzwingen“.
+                NextcloudDatei.objects.filter(pk=datei.pk, etag=datei.etag).update(
+                    fehler=client.fehler_in_worten(f)[:500], geprueft_am=timezone.now()
+                )
                 return "Fehler"
-            fehler, ergebnis = client.ZU_GROSS, "ohne Text"
     # Nur übernehmen, wenn die Inventur die Datei inzwischen nicht neu vorgemerkt hat.
     NextcloudDatei.objects.filter(pk=datei.pk, etag=datei.etag).update(
         suchtext=text, fehler=fehler, geprueft_am=timezone.now(),
@@ -251,11 +263,11 @@ def lauf(dateibudget: int = 50, ordnerbudget: int = 10, erzwingen: bool = False)
     )
     for ordner in list(faellig[:ordnerbudget]):
         bericht.ordner += 1
-        fehler = ordner_einlesen(ordner)
-        if fehler:
+        problem = ordner_einlesen(ordner)
+        if problem is not None:
             bericht.fehler += 1
-        if fehler == client.NICHT_ERREICHBAR:
-            return bericht
+            if problem.voruebergehend:
+                return bericht  # Nextcloud oder Zugang hakt: keine Dateien anfassen.
 
     offen = NextcloudDatei.objects.all()
     if not erzwingen:
@@ -272,6 +284,8 @@ def lauf(dateibudget: int = 50, ordnerbudget: int = 10, erzwingen: bool = False)
         if ergebnis == "entfernt":
             entfernt_aus.add(datei.ordner_id)
         elif ergebnis == "Fehler":
+            bericht.fehler += 1
+        elif ergebnis == "vorübergehend":
             bericht.fehler += 1
             break  # Die Nextcloud hakt gerade: später weiter.
     for ordner_id in entfernt_aus:

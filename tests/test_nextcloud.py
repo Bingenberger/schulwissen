@@ -372,14 +372,78 @@ def test_gunicorn_konfig_startet_und_beendet_hintergrund(monkeypatch):
     assert prozess.beendet
 
 
-def test_datei_nicht_erreichbar_wird_spaeter_neu_versucht(db, nc_zugang, fake_dav, suchordner):
+
+@pytest.mark.parametrize("status", [503, 401, 429])
+def test_voruebergehender_fehler_beim_abruf_bleibt_offen(
+    db, nc_zugang, fake_dav, suchordner, status
+):
     _kollegium(fake_dav)
-    fake_dav.status_get["Kollegium/Konzept.txt"] = 500
+    fake_dav.status_get["Kollegium/Konzept.txt"] = status
     bericht = lauf()
     assert bericht.fehler == 1
     konzept = NextcloudDatei.objects.get(pfad="Kollegium/Konzept.txt")
-    assert "unerwartet" in konzept.fehler and konzept.geprueft_am is not None  # blockiert nicht
-    # Die Reihe ging beim nächsten Lauf weiter
+    assert konzept.geprueft_am is None and konzept.fehler  # später neu versuchen
+    assert konzept.suchtext == ""
+
     del fake_dav.status_get["Kollegium/Konzept.txt"]
     lauf()
+    konzept.refresh_from_db()
+    assert "Hausaufgabenkonzept" in konzept.suchtext and konzept.fehler == ""
+
+
+def test_dateifehler_blockiert_die_reihe_nicht(db, nc_zugang, fake_dav, suchordner):
+    _kollegium(fake_dav)
+    fake_dav.status_get["Kollegium/Konzept.txt"] = 415
+    bericht = lauf()
+    assert bericht.fehler == 1 and bericht.dateien == 3
+    konzept = NextcloudDatei.objects.get(pfad="Kollegium/Konzept.txt")
+    assert "unerwartet" in konzept.fehler and konzept.geprueft_am is not None
     assert NextcloudDatei.objects.filter(geprueft_am__isnull=True).count() == 0
+
+
+def test_falsches_passwort_im_ordnerlauf_laesst_dateien_offen(
+    db, nc_zugang, fake_dav, suchordner, monkeypatch
+):
+    _kollegium(fake_dav)
+    lauf(dateibudget=1)  # zwei Dateien bleiben offen
+    assert NextcloudDatei.objects.filter(geprueft_am__isnull=True).count() == 2
+    monkeypatch.setattr(client, "_transport", httpx.MockTransport(lambda r: httpx.Response(401)))
+    _faellig(suchordner)
+    bericht = lauf()
+    assert (bericht.ordner, bericht.dateien, bericht.fehler) == (1, 0, 1)
+    assert NextcloudDatei.objects.filter(geprueft_am__isnull=True).count() == 2
+    suchordner.refresh_from_db()
+    assert suchordner.fehler == "Benutzername oder App-Passwort stimmen nicht."
+    assert suchordner.dateizahl == 3  # nichts gelöscht
+
+
+def test_kaputte_adresse_gibt_alltagsmeldung(db, nc_zugang, fake_dav):
+    from kern.models import Einstellungen
+
+    e = Einstellungen.laden()
+    e.nextcloud_url = "https://host:abc"
+    e.save()
+    assert client.verbindung_pruefen() == (
+        "Die Nextcloud ist gerade nicht erreichbar. Später noch einmal versuchen."
+    )
+
+
+def test_hintergrund_endet_ohne_eltern_und_bei_sigterm(db, monkeypatch):
+    import signal
+
+    from nextcloud.management.commands import hintergrund
+
+    eltern = iter([4711, 4711, 4711, 1])  # Start, zwei Durchgänge, dann verwaist
+    monkeypatch.setattr(hintergrund.os, "getppid", lambda: next(eltern))
+    monkeypatch.setattr(hintergrund.os, "nice", lambda n: (_ for _ in ()).throw(OSError()))
+    monkeypatch.setattr(hintergrund.time, "sleep", lambda s: None)
+    handler = {}
+    monkeypatch.setattr(hintergrund.signal, "signal", lambda sig, fn: handler.setdefault(sig, fn))
+    durchgaenge = []
+    monkeypatch.setattr(
+        hintergrund.Command, "durchgang", lambda self, letzter: durchgaenge.append(letzter)
+    )
+    call_command("hintergrund")
+    assert len(durchgaenge) == 2
+    with pytest.raises(SystemExit):
+        handler[signal.SIGTERM](signal.SIGTERM, None)

@@ -206,7 +206,12 @@ LOGGING = {
     "formatters": {"knapp": {"format": "{levelname} {name}: {message}", "style": "{"}},
     "handlers": {"konsole": {"class": "logging.StreamHandler", "formatter": "knapp"}},
     "root": {"handlers": ["konsole"], "level": "INFO"},
-    "loggers": {"django.request": {"level": "WARNING"}},
+    "loggers": {
+        "django.request": {"level": "WARNING"},
+        # Auf INFO stünden volle Adressen mit Kontoname und Dokumentpfaden im Protokoll.
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+    },
 }
 
 # Nextcloud als OpenID-Connect-Anbieter (optional).
