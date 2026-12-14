@@ -543,3 +543,49 @@ def test_verwandt_nicht_gefunden_meldet_es(client_kollegin, kollegin):
     assert "nicht gefunden" in html.content.decode()
     antwort = client_kollegin.post(url, {"suche": "gibt es nicht"}, follow=True)
     assert "nicht gefunden" in antwort.content.decode()
+
+
+# --- Zweite Bereinigung beim Anzeigen (Abschlussprüfung) ----------------------
+
+BOESE = '<p>Text</p><script>alert("x")</script><img src=x onerror="alert(1)">'
+
+
+def _ohne_boeses(html: str) -> None:
+    assert "<script>alert" not in html and "onerror" not in html
+
+
+def test_gespeichertes_skript_wird_nicht_ausgegeben(client_kollegin, kollegin, betreuung):
+    seite = anlegen(kollegin, "A", "<p>Anfang</p>")
+    erster = seite.aktueller_stand
+    # Direkt in die Datenbank, an der Bereinigung beim Speichern vorbei.
+    Seite.objects.filter(pk=seite.pk).update(inhalt=BOESE)
+    Stand.objects.filter(pk=erster.pk).update(inhalt=BOESE)
+
+    html = client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])).content.decode()
+    assert "<p>Text</p>" in html
+    _ohne_boeses(html)
+    html = client_kollegin.get(reverse("seiten:stand", args=[seite.pk, erster.pk])).content.decode()
+    assert "<p>Text</p>" in html
+    _ohne_boeses(html)
+
+    # Konflikt: der neue Stand der anderen kommt ebenfalls bereinigt.
+    seite.refresh_from_db()
+    speichern(
+        seite, betreuung, titel="A", inhalt="<p>Von Bernd</p>", schlagworte=[], bereich=None,
+        nur_betreuung=False, basis_stand_id=erster.pk,
+    )  # fmt: skip
+    seite.refresh_from_db()
+    Stand.objects.filter(pk=seite.aktueller_stand_id).update(inhalt=BOESE)
+    seite.aktueller_stand_id = erster.pk
+    url = reverse("seiten:bearbeiten", args=[seite.pk])
+    antwort = client_kollegin.post(url, _formular(seite, inhalt="<p>Von Anna</p>"))
+    assert antwort.status_code == 409
+    _ohne_boeses(antwort.content.decode())
+
+
+def test_filter_bereinigt():
+    from django.template import Context, Template
+
+    html = Template("{% load seiten_html %}{{ x|bereinigt }}").render(Context({"x": BOESE}))
+    assert html.startswith("<p>Text</p>")
+    _ohne_boeses(html)

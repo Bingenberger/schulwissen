@@ -1,4 +1,5 @@
 {% extends "basis.html" %}
+{% load seiten_html %}
 {% load seitenzeit %}
 {% block titel %}Jemand war schneller{% endblock %}
 
@@ -15,13 +16,13 @@
     <h2 class="vergleich__titel">Neuer Stand</h2>
     <p class="seite__meta">von {% if aktuell.autor %}{{ aktuell.autor.get_full_name }}{% else %}jemand anderem{% endif %} · {{ aktuell.erstellt|vor_wann }}</p>
     <h3>{{ aktuell.titel }}</h3>
-    <div class="text">{{ aktuell.inhalt|safe }}</div>
+    <div class="text">{{ aktuell.inhalt|bereinigt }}</div>
   </section>
   <section class="karte vergleich--meins">
     <h2 class="vergleich__titel">Deine Änderungen</h2>
     <p class="seite__meta">noch nicht gespeichert</p>
     <h3>{{ meine_titel }}</h3>
-    <div class="text">{{ mein_inhalt|safe }}</div>
+    <div class="text">{{ mein_inhalt|bereinigt }}</div>
   </section>
 </div>
 

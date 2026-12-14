@@ -1,4 +1,5 @@
 {% extends "basis.html" %}
+{% load seiten_html %}
 {% block titel %}{{ seite.titel }}{% endblock %}
 
 {% block inhalt %}
@@ -13,7 +14,7 @@
 
   <div class="karte">
     {% if seite.inhalt %}
-      <div class="text">{{ seite.inhalt|safe }}</div>
+      <div class="text">{{ seite.inhalt|bereinigt }}</div>
     {% else %}
       <p class="leise">Diese Seite hat noch keinen Text.</p>
     {% endif %}

@@ -1,4 +1,5 @@
 {% extends "basis.html" %}
+{% load seiten_html %}
 {% block titel %}{{ stand.titel }} – Stand vom {{ stand.erstellt|date:"j.n.Y" }}{% endblock %}
 
 {% block inhalt %}
@@ -10,7 +11,7 @@
 </div>
 <h1>{{ stand.titel }}</h1>
 <div class="karte">
-  {% if stand.inhalt %}<div class="text">{{ stand.inhalt|safe }}</div>{% else %}<p class="leise">Ohne Text.</p>{% endif %}
+  {% if stand.inhalt %}<div class="text">{{ stand.inhalt|bereinigt }}</div>{% else %}<p class="leise">Ohne Text.</p>{% endif %}
   {% if stand.schlagworte %}
     <ul class="schlagworte" aria-label="Schlagworte">{% for wort in stand.schlagworte %}<li><span class="schlagwort">{{ wort }}</span></li>{% endfor %}</ul>
   {% endif %}
