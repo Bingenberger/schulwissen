@@ -1,0 +1,27 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Arbeitspläne einrichten{% endblock %}
+
+{% block verwaltung_inhalt %}
+<h1>Arbeitspläne einrichten</h1>
+<p class="leise">Ein Klick legt für ein Fach den Arbeitsplan mit allen Kapiteln an. Fehlt später ein Kapitel, ergänzt „prüfen“ nur das Fehlende – sonst ändert sich nichts.</p>
+<ul class="liste pflege">
+  {% for fach, vorhanden in faecher %}
+    <li class="karte pflege__punkt">
+      <div class="pflege__kopf">
+        <b>{{ fach.name }}</b>
+        {% if vorhanden %}<span class="marke-rolle marke-rolle--an">angelegt</span>{% endif %}
+      </div>
+      <div class="pflege__knoepfe">
+        <form method="post" action="{% url 'arbeitsplan:anlegen' fach.schluessel %}">{% csrf_token %}
+          {% if vorhanden %}
+            <button class="knopf-zweit" type="submit">Arbeitsplan prüfen<span class="unsichtbar">: {{ fach.name }}</span></button>
+          {% else %}
+            <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Arbeitsplan anlegen<span class="unsichtbar">: {{ fach.name }}</span></button>
+          {% endif %}
+        </form>
+        {% if vorhanden %}<a class="pflege__bearbeiten" href="{% url 'arbeitsplan:uebersicht' fach.schluessel %}">Zum Arbeitsplan<span class="unsichtbar"> {{ fach.name }}</span></a>{% endif %}
+      </div>
+    </li>
+  {% endfor %}
+</ul>
+{% endblock %}

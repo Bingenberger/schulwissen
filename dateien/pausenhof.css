@@ -907,3 +907,34 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 @media (min-width: 40rem) {
   .start__gruss { font-size: 2.1rem; }
 }
+
+/* --- Arbeitspläne --------------------------------------------------------- */
+
+/* Kapitel eines Arbeitsplans als Pillen; mobil umbrechend. */
+.ap-kapitel ul { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: .25rem 0 1rem; padding: 0; }
+.ap-kapitel a {
+  display: inline-block;
+  padding: .25rem .8rem;
+  border-radius: var(--pille);
+  background: var(--weiss);
+  border: 2px solid var(--sand);
+  color: var(--text);
+  font-size: .85rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.ap-kapitel a:hover { border-color: var(--pfirsich-kante); }
+.ap-kapitel a[aria-current="page"] { background: var(--pfirsich); border-color: var(--pfirsich-kante); }
+
+/* Grauer, einklappbarer QUA-LiS-Hinweis über dem Kapiteltext. */
+.ap-hinweis {
+  margin: 0 0 1rem;
+  padding: .6rem 1rem;
+  border-radius: var(--radius);
+  background: var(--grund);
+  border: 2px solid var(--sand);
+  color: var(--text);
+}
+.ap-hinweis > summary { cursor: pointer; font-weight: 700; color: var(--leise); }
+.ap-hinweis[open] > summary { margin-bottom: .4rem; }
+.ap-hinweis p { margin: 0; }

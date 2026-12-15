@@ -1,0 +1,12 @@
+{# Kopf eines Arbeitsplans. Erwartet: plan, kapitel (Schlüssel, Titel, Adresse), aktuell. #}
+<nav class="brotkrumen" aria-label="Du bist hier">
+  <a href="{% url 'arbeitsplan:liste' %}">Arbeitspläne</a>
+  {% if aktuell != "2.1" %}<span aria-hidden="true">›</span><a href="{% url 'arbeitsplan:uebersicht' plan.fach %}">{{ plan.bereich.name }}</a>{% endif %}
+</nav>
+<nav class="ap-kapitel" aria-label="Kapitel des Arbeitsplans">
+  <ul>
+    {% for schluessel, titel, adresse in kapitel %}
+      <li><a href="{{ adresse }}"{% if schluessel == aktuell %} aria-current="page"{% endif %}>{{ titel }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>

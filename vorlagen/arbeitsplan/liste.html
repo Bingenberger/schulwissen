@@ -1,0 +1,29 @@
+{% extends "basis.html" %}
+{% block titel %}Arbeitspläne{% endblock %}
+
+{% block inhalt %}
+<div class="titelzeile">
+  <h1>Arbeitspläne</h1>
+  {% if betreuung %}<a class="knopf-zweit" href="{% url 'arbeitsplan:einrichten' %}"><svg class="symbol" aria-hidden="true"><use href="#s-regler"></use></svg>Einrichten</a>{% endif %}
+</div>
+{% if plaene %}
+  <ul class="kacheln">
+    {% for plan in plaene %}
+      <li><a class="kachel kachel--{% cycle 'mint' 'himmel' 'vanille' 'pfirsich' %}" href="{% url 'arbeitsplan:uebersicht' plan.fach %}">
+        <svg class="symbol" aria-hidden="true"><use href="#s-buch"></use></svg>
+        {% if plan.fach_obj %}{{ plan.fach_obj.name }}{% else %}{{ plan.fach }}{% endif %}
+      </a></li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="leer">
+    <div class="leer__symbol" aria-hidden="true"><svg class="symbol"><use href="#s-buch"></use></svg></div>
+    <strong>Noch kein Arbeitsplan</strong>
+    {% if betreuung %}
+      <p>Unter „Einrichten“ legst du die Arbeitspläne für eure Fächer an.</p>
+    {% else %}
+      <p>Sobald die Betreuung einen Arbeitsplan angelegt hat, findest du ihn hier.</p>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

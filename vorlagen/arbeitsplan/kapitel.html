@@ -1,0 +1,52 @@
+{% extends "basis.html" %}
+{% load seiten_html %}
+{% block titel %}{{ seite.titel }} · {{ plan.bereich.name }}{% endblock %}
+
+{% block inhalt %}
+<article class="seite">
+  {% include "arbeitsplan/_kopf.html" %}
+  <h1 class="seite__titel">{{ seite.titel }}</h1>
+  {% include "seiten/_siegel.html" %}
+  <p class="seite__meta">
+    {% include "seiten/_geaendert.html" %} · <a href="{% url 'seiten:verlauf' seite.pk %}">Verlauf</a>
+  </p>
+
+  {% if hinweis %}
+    <details class="ap-hinweis"{% if not seite.inhalt %} open{% endif %}>
+      <summary>Was gehört in dieses Kapitel?</summary>
+      <p>{{ hinweis }}</p>
+    </details>
+  {% endif %}
+
+  <div class="karte">
+    {% if seite.inhalt %}
+      <div class="text">{{ seite.inhalt|bereinigt }}</div>
+    {% else %}
+      <p class="leise">Dieses Kapitel hat noch keinen Text.</p>
+    {% endif %}
+    {% if seite.schlagworte %}
+      <ul class="schlagworte" aria-label="Schlagworte">
+        {% for wort in seite.schlagworte %}<li><a class="schlagwort" href="{% url 'suche:ergebnisse' %}?q={{ wort|urlencode }}">{{ wort }}</a></li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% include "seiten/_anhaenge.html" %}
+  </div>
+
+  {% if verwandte %}
+    <section class="karte verwandt" aria-labelledby="verwandt-titel">
+      <h2 id="verwandt-titel">Verwandte Seiten</h2>
+      <ul>
+        {% for v in verwandte %}<li><a href="{% url 'seiten:ansehen' v.pk %}">{{ v.titel }}</a></li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if darf_bearbeiten %}
+    <div class="knopfreihe">
+      <a class="knopf" href="{% url 'arbeitsplan:kapitel_bearbeiten' plan.fach aktuell %}">
+        <svg class="symbol" aria-hidden="true"><use href="#s-stift"></use></svg>Bearbeiten
+      </a>
+    </div>
+  {% endif %}
+</article>
+{% endblock %}

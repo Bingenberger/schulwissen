@@ -396,3 +396,17 @@ def test_erweiterung(db):
     yield e
     erweiterung._abmelden("test")
     ERW_FARBEN.clear()
+
+
+# --- Arbeitspläne (Task 3) ------------------------------------------------------
+
+
+@pytest.fixture
+def arbeitsplan_an(db, kollegin):
+    """Zusatzfunktion „Arbeitspläne“ an und der Arbeitsplan Deutsch angelegt."""
+    from arbeitsplan.dienste import plan_anlegen
+    from kern import zusatz
+
+    zusatz.schalten("arbeitsplaene", True)
+    plan, _ = plan_anlegen("deutsch", kollegin)
+    return plan
