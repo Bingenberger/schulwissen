@@ -66,7 +66,8 @@ def test_doppelt_registrieren_und_reihenfolge(test_zusatz):
 
 
 @pytest.mark.django_db
-def test_aktive_ohne_register_ohne_datenbank(django_assert_num_queries):
+def test_aktive_ohne_register_ohne_datenbank(django_assert_num_queries, monkeypatch):
+    monkeypatch.setattr(zusatz, "_REGISTER", {})
     assert zusatz.alle() == []
     Einstellungen.laden()
     with django_assert_num_queries(0):

@@ -474,7 +474,8 @@ def test_vorlagen_sortieren(client_betreuung):
 # --- Zusatzfunktionen -------------------------------------------------------
 
 
-def test_zusatz_leer(client_betreuung):
+def test_zusatz_leer(client_betreuung, monkeypatch):
+    monkeypatch.setattr(zusatz, "_REGISTER", {})
     assert zusatz.alle() == []
     html = _text(client_betreuung.get(reverse("verwaltung:zusatz")))
     assert "Zurzeit gibt es keine Zusatzfunktionen." in html

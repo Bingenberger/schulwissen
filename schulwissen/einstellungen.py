@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "nextcloud.apps.NextcloudConfig",
     "suche.apps.SucheConfig",
     "verwaltung.apps.VerwaltungConfig",
+    "arbeitsplan.apps.ArbeitsplanConfig",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",

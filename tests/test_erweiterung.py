@@ -221,7 +221,8 @@ def test_einrichten_knopf_bei_zusatzfunktion(client_betreuung, test_zusatz):
         zusatz._abmelden("mit-einrichtung")
 
 
-def test_seiten_ohne_erweiterung_unveraendert(kollegin):
+def test_seiten_ohne_erweiterung_unveraendert(kollegin, monkeypatch):
+    monkeypatch.setattr(erweiterung, "_REGISTER", {})
     assert erweiterung.alle() == []
     seite = dienste.anlegen(kollegin, "Ganz normal", "")
     assert seite in sichtbare_seiten(kollegin)
