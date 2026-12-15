@@ -1,10 +1,11 @@
 {% load static %}
+{# Felder einer Seite. Mit ordnung_im_rand (Neue Seite) kommen Bereich, Datum und „Nur Betreuung“ aus _formular_ordnung.html in die Randspalte. #}
 {% include "teile/formularfehler.html" with form=formular %}
 {% csrf_token %}
 {{ formular.basis_stand_id }}{{ formular.trotzdem }}
 {% include "teile/feld.html" with feld=formular.titel %}
 {% include "teile/feld.html" with feld=formular.inhalt %}
-<div class="formular-zeile">
+<div{% if not ordnung_im_rand %} class="formular-zeile"{% endif %}>
   <div class="feld schlagwort-feld{% if formular.schlagworte.errors %} feld--fehler{% endif %}"
        data-vorschlaege="{% url 'seiten:schlagworte' %}">
     <label for="{{ formular.schlagworte.id_for_label }}">{{ formular.schlagworte.label }}</label>
@@ -12,12 +13,6 @@
     <small class="feld__hilfe">{{ formular.schlagworte.help_text }}</small>
     {% for fehler in formular.schlagworte.errors %}<span class="feld__fehler">{{ fehler }}</span>{% endfor %}
   </div>
-  {% include "teile/feld.html" with feld=formular.bereich %}
+  {% if not ordnung_im_rand %}{% include "teile/feld.html" with feld=formular.bereich %}{% endif %}
 </div>
-{% if formular.datum %}{% include "teile/feld.html" with feld=formular.datum %}{% endif %}
-{% if formular.nur_betreuung %}
-  <div class="feld feld--haken">
-    <label>{{ formular.nur_betreuung }} {{ formular.nur_betreuung.label }}</label>
-    <small class="feld__hilfe">{{ formular.nur_betreuung.help_text }}</small>
-  </div>
-{% endif %}
+{% if not ordnung_im_rand %}{% include "seiten/_formular_ordnung.html" with ohne_bereich=True %}{% endif %}

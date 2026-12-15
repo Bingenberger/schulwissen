@@ -53,7 +53,6 @@ def test_druck_blendet_kopf_und_rand_aus():
     assert ".kopf" in druck and ".raster__rand" in druck and "display: none" in druck
 
 
-@pytest.mark.xfail(strict=True, reason="Task 4")
 def test_seite_mit_rand_hat_aside(client_kollegin, seite):
     html = client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])).content.decode()
     assert 'class="raster"' in html and '<aside class="raster__rand"' in html

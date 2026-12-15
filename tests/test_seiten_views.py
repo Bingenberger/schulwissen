@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from html.parser import HTMLParser
 
@@ -619,3 +620,112 @@ def test_bereiche_als_liste_mit_farbpunkt_und_anzahl(client_kollegin, seite_in_b
     assert 'class="kachel' not in html
     assert "farbpunkt--pfirsich" in haupt and "1 Seite" in haupt
     assert reverse("seiten:neu") in _rand(html)
+
+
+# --- Neugestaltung: Seite ansehen, Bearbeiten, Neue Seite ----------------------
+
+
+@pytest.fixture
+def seite_mit_text(kollegin):
+    return anlegen(
+        kollegin, "Regenpause", "<h2>Wann?</h2><p>Bei Regen bleiben alle drinnen.</p>",
+        schlagworte=["Pause", "Aufsicht"],
+    )  # fmt: skip
+
+
+@pytest.fixture
+def seite_mit_anhang(seite_mit_text, kollegin, settings, tmp_path):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from seiten import anhaenge
+    from seiten.models import Anhang
+
+    settings.MEDIA_ROOT = tmp_path
+    anhaenge.hochladen(
+        seite_mit_text, kollegin, SimpleUploadedFile("Regenplan.txt", b"Plan", "text/plain")
+    )
+    Anhang.objects.create(
+        seite=seite_mit_text, art="nextcloud", name="Spieleliste.docx",
+        nextcloud_pfad="Kollegium/Spieleliste.docx", hochgeladen_von=kollegin,
+    )  # fmt: skip
+    return seite_mit_text
+
+
+def _ansehen(client, seite) -> str:
+    return client.get(reverse("seiten:ansehen", args=[seite.pk])).content.decode()
+
+
+def test_aktionen_vor_text_und_rand_nach_inhalt(client_kollegin, seite_mit_text):
+    html = _ansehen(client_kollegin, seite_mit_text)
+    text, rand = html.index('class="text"'), html.index('class="raster__rand"')
+    assert html.index("Bearbeiten") < text < rand
+    haupt = html.split('<aside class="raster__rand"', 1)[0].split("<main", 1)[1]
+    assert 'class="karte"' not in haupt
+
+
+def test_dateien_schlagworte_verwandte_im_rand(client_kollegin, seite_mit_anhang, kollegin):
+    ziel = anlegen(kollegin, "Hofpause", "<p>x</p>")
+    speichern(
+        seite_mit_anhang, kollegin, titel=seite_mit_anhang.titel,
+        inhalt=f'<p><a href="/seiten/{ziel.pk}/">Hof</a></p>',
+        schlagworte=seite_mit_anhang.schlagworte, bereich=None, nur_betreuung=False,
+        basis_stand_id=seite_mit_anhang.aktueller_stand_id,
+    )  # fmt: skip
+    html = _ansehen(client_kollegin, seite_mit_anhang)
+    haupt, rand = html.split('<aside class="raster__rand"', 1)
+    for text in ("Regenplan.txt", "Spieleliste.docx", "data-vorschau", "Pause", "Hofpause"):
+        assert text in rand and text not in haupt.split("<main", 1)[1], text
+    for titel in ("Dateien", "Schlagworte", "Verwandte Seiten"):
+        assert re.search(rf'class="rand-abschnitt__titel"[^>]*>{titel}<', rand), titel
+
+
+def test_dateien_im_rand_mit_abstand(client_kollegin, seite_mit_anhang):
+    rand = _ansehen(client_kollegin, seite_mit_anhang).split('<aside class="raster__rand"', 1)[1]
+    assert "Hochladen" in rand and "Nextcloud" in rand
+    assert re.search(
+        r'class="knopfreihe[^"]*"[^>]*>(?:(?!</div>).)*Hochladen(?:(?!</div>).)*Nextcloud',
+        rand,
+        re.S,
+    )
+
+
+def test_knoepfe_nur_einmal(client_kollegin, seite_mit_text):
+    """Hauptaktionen stehen zweimal im HTML, sichtbar aber je Breite genau einmal:
+    am Handy unter dem Titel (.nur-schmal), ab 64rem oben in der Randspalte (.nur-breit)."""
+    html = _ansehen(client_kollegin, seite_mit_text)
+    haupt, rand = html.split('<aside class="raster__rand"', 1)
+    for name in ("seiten:bearbeiten", "seiten:beschluss_eintragen"):
+        url = reverse(name, args=[seite_mit_text.pk])
+        assert html.count(f'href="{url}"') == 2
+        reihen = re.findall(
+            r'<div class="knopfreihe seite__aktionen ([\w-]+)">(.*?)</div>', html, re.S
+        )
+        assert [k for k, inhalt in reihen if url in inhalt] == ["nur-schmal", "nur-breit"]
+        assert url in haupt.split('class="knopfreihe seite__aktionen nur-schmal"', 1)[1]
+        assert rand.split("</aside>")[0].count(url) == 1
+
+
+def test_bearbeiten_felder_links_speichern_rechts(client_kollegin, seite_mit_text):
+    html = client_kollegin.get(
+        reverse("seiten:bearbeiten", args=[seite_mit_text.pk])
+    ).content.decode()
+    rand = html.index('class="raster__rand"')
+    speichern_knopf = re.search(
+        r'<button class="knopf" type="submit" form="([\w-]+)"[^>]*>.*?Speichern', html, re.S
+    )
+    assert html.index('name="inhalt"') < rand < speichern_knopf.start()
+    # Ohne JavaScript: der Knopf gehört über form="…" zum Formular mit den Feldern.
+    formular = re.search(rf'<form id="{speichern_knopf.group(1)}" method="post"[^>]*>', html)
+    assert formular and formular.start() < html.index('name="inhalt"') < rand
+    rest = html[rand:]
+    assert 'id="anhaenge"' in rest and 'id="verwandt-hand"' in rest and "Seite löschen" in rest
+
+
+def test_neu_felder_links_bereich_dateien_anlegen_rechts(client_kollegin):
+    html = client_kollegin.get(reverse("seiten:neu"), {"vorlage": ""}).content.decode()
+    form = html.index('<form method="post" enctype="multipart/form-data"')
+    rand = html.index('<aside class="raster__rand"')
+    ende = html.index("</form>", rand)
+    assert form < html.index('name="inhalt"') < rand
+    for teil in ('name="bereich"', 'name="dateien"', 'id="nc-auswahl"', "Seite anlegen"):
+        assert rand < html.index(teil) < ende, teil

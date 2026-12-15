@@ -1,24 +1,31 @@
 {% extends "basis.html" %}
 {% load static %}
 {% block titel %}{{ seite.titel }} bearbeiten{% endblock %}
+{% block form %}rand{% endblock %}
 {% block kopf_extra %}
   <script src="{% static 'vendor/editor.js' %}" defer></script>
 {% endblock %}
 
 {% block inhalt %}
-<p class="zurueck"><a href="{% url 'seiten:ansehen' seite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zur Seite</a></p>
-<h1>Seite bearbeiten</h1>
-<form method="post" action="{% url 'seiten:bearbeiten' seite.pk %}" class="karte seitenformular">
-  {% include "seiten/_formular.html" %}
-  <div class="knopfreihe">
-    <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Speichern</button>
-    <a class="knopf-zweit" href="{% url 'seiten:ansehen' seite.pk %}">Abbrechen</a>
-  </div>
-</form>
+<div class="lesespalte">
+  <p class="zurueck"><a href="{% url 'seiten:ansehen' seite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zur Seite</a></p>
+  <h1>Seite bearbeiten</h1>
+  {# Speichern steht in der Randspalte und gehört über form="seitenformular" dazu (geht ohne JavaScript). #}
+  <form id="seitenformular" method="post" action="{% url 'seiten:bearbeiten' seite.pk %}" class="seitenformular">
+    {% include "seiten/_formular.html" %}
+  </form>
+</div>
+{% endblock %}
 
-{% include "seiten/_verwandt_hand.html" %}
+{% block rand %}
+<div class="knopfreihe">
+  <button class="knopf" type="submit" form="seitenformular"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Speichern</button>
+  <a class="knopf-zweit" href="{% url 'seiten:ansehen' seite.pk %}">Abbrechen</a>
+</div>
 
 {% include "seiten/_anhaenge.html" %}
+
+{% include "seiten/_verwandt_hand.html" %}
 
 <details class="aufklapp gefahr">
   <summary>Seite löschen …</summary>

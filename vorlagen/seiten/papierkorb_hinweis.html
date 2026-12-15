@@ -2,7 +2,7 @@
 {% block titel %}Im Papierkorb{% endblock %}
 
 {% block inhalt %}
-<div class="leer">
+<div class="leer lesespalte">
   <div class="leer__symbol"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg></div>
   <strong>Diese Seite liegt im Papierkorb</strong>
   <p>„{{ seite.titel }}“ wurde {% if seite.geloescht_von %}von {{ seite.geloescht_von.get_full_name }} {% endif %}am {{ seite.geloescht_am|date:"j. F Y" }} gelöscht.</p>

@@ -1,9 +1,10 @@
 {% extends "basis.html" %}
 {% load seiten_html %}
 {% block titel %}{{ seite.titel }}{% endblock %}
+{% block form %}rand{% endblock %}
 
 {% block inhalt %}
-<article class="seite">
+<article class="seite lesespalte">
   {% include "seiten/_brotkrumen.html" %}
   <h1 class="seite__titel">{{ seite.titel }}</h1>
   {% if seite.datum %}<p class="seite__datum"><time datetime="{{ seite.datum|date:'Y-m-d' }}">{{ seite.datum|date:"l, j.n.Y" }}</time></p>{% endif %}
@@ -13,38 +14,37 @@
     {% include "seiten/_geaendert.html" %} · <a href="{% url 'seiten:verlauf' seite.pk %}">Verlauf</a>
   </p>
 
-  <div class="karte">
-    {% if seite.inhalt %}
-      <div class="text">{{ seite.inhalt|bereinigt }}</div>
-    {% else %}
-      <p class="leise">Diese Seite hat noch keinen Text.</p>
-    {% endif %}
-    {% if seite.schlagworte %}
-      <ul class="schlagworte" aria-label="Schlagworte">
-        {% for wort in seite.schlagworte %}<li><a class="schlagwort" href="{% url 'suche:ergebnisse' %}?q={{ wort|urlencode }}">{{ wort }}</a></li>{% endfor %}
-      </ul>
-    {% endif %}
-    {% include "seiten/_anhaenge.html" %}
-  </div>
+  {# Am Handy steht die Hauptaktion unter dem Titel, ab 64rem oben in der Randspalte. #}
+  {% if darf_bearbeiten %}{% include "seiten/_aktionen.html" with breite="nur-schmal" %}{% endif %}
 
-  {% if verwandte %}
-    <section class="karte verwandt" aria-labelledby="verwandt-titel">
-      <h2 id="verwandt-titel">Verwandte Seiten</h2>
-      <ul>
-        {% for v in verwandte %}<li><a href="{% url 'seiten:ansehen' v.pk %}">{{ v.titel }}</a></li>{% endfor %}
-      </ul>
-    </section>
-  {% endif %}
-
-  {% if darf_bearbeiten %}
-    <div class="knopfreihe">
-      <a class="knopf" href="{% url 'seiten:bearbeiten' seite.pk %}">
-        <svg class="symbol" aria-hidden="true"><use href="#s-stift"></use></svg>Bearbeiten
-      </a>
-      <a class="knopf-zweit" href="{% url 'seiten:beschluss_eintragen' seite.pk %}">
-        <svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschluss eintragen
-      </a>
-    </div>
+  {% if seite.inhalt %}
+    <div class="text">{{ seite.inhalt|bereinigt }}</div>
+  {% else %}
+    <p class="leise">Diese Seite hat noch keinen Text.</p>
   {% endif %}
 </article>
+{% endblock %}
+
+{% block rand %}
+{% if darf_bearbeiten %}{% include "seiten/_aktionen.html" with breite="nur-breit" %}{% endif %}
+
+{% include "seiten/_anhaenge.html" %}
+
+{% if seite.schlagworte %}
+  <section class="rand-abschnitt" aria-labelledby="schlagworte-titel">
+    <h2 class="rand-abschnitt__titel" id="schlagworte-titel">Schlagworte</h2>
+    <ul class="schlagworte">
+      {% for wort in seite.schlagworte %}<li><a class="schlagwort" href="{% url 'suche:ergebnisse' %}?q={{ wort|urlencode }}">{{ wort }}</a></li>{% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{% if verwandte %}
+  <section class="rand-abschnitt" aria-labelledby="verwandt-titel">
+    <h2 class="rand-abschnitt__titel" id="verwandt-titel">Verwandte Seiten</h2>
+    <ul class="randliste">
+      {% for v in verwandte %}<li><a href="{% url 'seiten:ansehen' v.pk %}">{{ v.titel }}</a></li>{% endfor %}
+    </ul>
+  </section>
+{% endif %}
 {% endblock %}

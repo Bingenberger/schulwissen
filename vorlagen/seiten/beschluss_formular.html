@@ -2,14 +2,16 @@
 {% block titel %}Beschluss eintragen{% endblock %}
 
 {% block inhalt %}
+<div class="lesespalte">
 <p class="zurueck"><a href="{% url 'seiten:ansehen' seite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zurück zur Seite</a></p>
 <h1>Beschluss eintragen</h1>
 <p class="leise">Für „{{ seite.titel }}“. Der Beschluss gilt für den Stand der Seite von jetzt; ändert sich die Seite später, steht am Siegel ein Hinweis.</p>
-<form method="post" class="karte seitenformular">{% csrf_token %}
+<form method="post" class="seitenformular">{% csrf_token %}
   {{ formular.as_p }}
   <div class="knopfreihe">
     <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschluss eintragen</button>
     <a class="knopf-zweit" href="{% url 'seiten:ansehen' seite.pk %}">Abbrechen</a>
   </div>
 </form>
+</div>
 {% endblock %}

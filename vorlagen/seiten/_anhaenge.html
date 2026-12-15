@@ -1,14 +1,15 @@
 {# Anhänge einer Seite; wird auch als HTMX-Teilantwort ausgeliefert. Erwartet: seite, darf_bearbeiten, optional fehler. #}
 {% load nextcloud_links %}
-<section class="anhaenge" id="anhaenge" aria-labelledby="anhaenge-titel">
-  <h2 id="anhaenge-titel">Dateien</h2>
+<section class="rand-abschnitt anhaenge" id="anhaenge" aria-labelledby="anhaenge-titel">
+  <h2 class="rand-abschnitt__titel" id="anhaenge-titel">Dateien</h2>
   {% if fehler %}<div class="hinweis hinweis--fehler" role="alert"><svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg><p>{{ fehler }}</p></div>{% endif %}
   {% with liste=seite.anhaenge.all %}
     {% if liste %}
       <ul class="anhaenge__liste">
         {% for a in liste %}
           <li>
-            <svg class="symbol" aria-hidden="true"><use href="#s-datei"></use></svg>
+            <svg class="symbol" aria-hidden="true"><use href="#s-{% if a.art == "nextcloud" %}wolke{% else %}datei{% endif %}"></use></svg>
+            <span class="anhaenge__datei">
             {% if a.art == "nextcloud" %}
               {% nextcloud_link a.nextcloud_pfad as nc_adresse %}
               {% if nc_adresse %}
@@ -22,6 +23,7 @@
               <a href="{% url 'seiten:anhang_laden' a.pk %}" data-vorschau="{% url 'seiten:anhang_vorschau' a.pk %}">{{ a.name }}</a>
               <span class="leise">{{ a.groesse|filesizeformat }}</span>
             {% endif %}
+            </span>
             {% if darf_bearbeiten %}
               <form method="post" action="{% url 'seiten:anhang_entfernen' a.pk %}" hx-post="{% url 'seiten:anhang_entfernen' a.pk %}" hx-target="#anhaenge" hx-swap="outerHTML" hx-confirm="Diese Datei von der Seite entfernen?">{% csrf_token %}
                 <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg>Entfernen</button>
@@ -35,18 +37,19 @@
     {% endif %}
   {% endwith %}
   {% if darf_bearbeiten %}
-    <form method="post" enctype="multipart/form-data" action="{% url 'seiten:anhang_hochladen' seite.pk %}" hx-post="{% url 'seiten:anhang_hochladen' seite.pk %}" hx-encoding="multipart/form-data" hx-target="#anhaenge" hx-swap="outerHTML">{% csrf_token %}
+    <form class="anhaenge__hochladen" method="post" enctype="multipart/form-data" action="{% url 'seiten:anhang_hochladen' seite.pk %}" hx-post="{% url 'seiten:anhang_hochladen' seite.pk %}" hx-encoding="multipart/form-data" hx-target="#anhaenge" hx-swap="outerHTML">{% csrf_token %}
       <div class="feld">
         <label for="anhang-dateien">Datei anhängen</label>
         <input id="anhang-dateien" type="file" name="dateien" multiple required data-max-bytes="{{ anhang_max_bytes }}">
       </div>
-      <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Hochladen</button>
+      {# Beide Knöpfe in einer Reihe mit Lücke; der Nextcloud-Knopf schickt das Formular nicht ab. #}
+      <div class="knopfreihe">
+        <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Hochladen</button>
+        <button class="knopf-zweit" type="button" hx-get="{% url 'nextcloud:dialog' 0 %}?seite={{ seite.pk }}" hx-target="#dateidialog" hx-swap="innerHTML">
+          <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>Datei aus der Nextcloud wählen
+        </button>
+      </div>
     </form>
-    <p>
-      <button class="knopf-zweit" type="button" hx-get="{% url 'nextcloud:dialog' 0 %}?seite={{ seite.pk }}" hx-target="#dateidialog" hx-swap="innerHTML">
-        <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>Datei aus der Nextcloud wählen
-      </button>
-    </p>
     <div id="dateidialog" aria-live="polite"></div>
   {% endif %}
 </section>

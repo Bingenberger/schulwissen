@@ -6,8 +6,8 @@
 {% endif %}{% endblock %}
 
 {% block inhalt %}
-<h1>Neue Seite</h1>
 {% if vorlagen %}
+  <h1>Neue Seite</h1>
   <p class="leise">Womit möchtest du anfangen? Eine Vorlage gibt nur ein paar Zwischenüberschriften vor – du kannst alles ändern.</p>
   <ul class="vorlagen">
     {% for v in vorlagen %}
@@ -17,36 +17,50 @@
     {% endfor %}
   </ul>
 {% else %}
-  {% if vorlage and vorlage.inhalt %}<p class="leise">Vorlage „{{ vorlage.name }}“ – füll einfach aus, was passt.</p>{% endif %}
-  <form method="post" enctype="multipart/form-data" action="{% url 'seiten:neu' %}" class="karte seitenformular">
-    {% include "seiten/_formular.html" %}
-    <div class="feld">
-      <label for="neu-dateien">Dateien anhängen (optional)</label>
-      <input id="neu-dateien" type="file" name="dateien" multiple data-max-bytes="{{ anhang_max_bytes }}">
+  {# Das Formular umschließt Inhalt und Randspalte: Bereich, Dateien und „Seite anlegen“ stehen rechts und werden ohne JavaScript mitgeschickt. #}
+  <form method="post" enctype="multipart/form-data" action="{% url 'seiten:neu' %}" class="raster seitenformular">
+    <div class="raster__haupt lesespalte">
+      <h1>Neue Seite</h1>
+      {% include "seiten/_formular.html" with ordnung_im_rand=True %}
     </div>
-    <div class="feld">
-      <span class="feld__titel" id="nc-titel">Dateien aus der Nextcloud (optional)</span>
-      <ul id="nc-auswahl" class="anhaenge__liste" aria-labelledby="nc-titel" aria-live="polite">
-        {% for g in nc_gewaehlt %}
-          <li>
-            <svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>
-            <span>{{ g.name }}</span>
-            <input type="hidden" name="nextcloud" value="{{ g.wert }}">
-            <button class="knopf-zweit" type="button" data-nc-entfernen aria-label="„{{ g.name }}“ entfernen">Entfernen</button>
-          </li>
-        {% endfor %}
-      </ul>
-      <p>
-        <button class="knopf-zweit" type="button" hx-get="{% url 'nextcloud:dialog' 0 %}?neu=1" hx-target="#dateidialog" hx-swap="innerHTML">
-          <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>Datei aus der Nextcloud wählen
-        </button>
-      </p>
-      <div id="dateidialog" aria-live="polite"></div>
-    </div>
-    <div class="knopfreihe">
-      <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Seite anlegen</button>
-      <a class="knopf-zweit" href="{% url 'seiten:bereiche' %}">Abbrechen</a>
-    </div>
+    <aside class="raster__rand" aria-label="Seitenleiste">
+      {% if vorlage and vorlage.inhalt %}<p class="leise rand-abschnitt">Vorlage „{{ vorlage.name }}“ – füll einfach aus, was passt.</p>{% endif %}
+      <section class="rand-abschnitt" aria-labelledby="ordnung-titel">
+        <h2 class="rand-abschnitt__titel" id="ordnung-titel">Ablage</h2>
+        {% include "seiten/_formular_ordnung.html" %}
+      </section>
+      <section class="rand-abschnitt" aria-labelledby="neu-dateien-titel">
+        <h2 class="rand-abschnitt__titel" id="neu-dateien-titel">Dateien</h2>
+        <div class="feld">
+          <label for="neu-dateien">Dateien anhängen (optional)</label>
+          <input id="neu-dateien" type="file" name="dateien" multiple data-max-bytes="{{ anhang_max_bytes }}">
+        </div>
+        <div class="feld">
+          <span class="feld__titel" id="nc-titel">Dateien aus der Nextcloud (optional)</span>
+          <ul id="nc-auswahl" class="anhaenge__liste" aria-labelledby="nc-titel" aria-live="polite">
+            {% for g in nc_gewaehlt %}
+              <li>
+                <svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>
+                <span>{{ g.name }}</span>
+                <input type="hidden" name="nextcloud" value="{{ g.wert }}">
+                <button class="knopf-zweit" type="button" data-nc-entfernen aria-label="„{{ g.name }}“ entfernen">Entfernen</button>
+              </li>
+            {% endfor %}
+          </ul>
+          <div class="knopfreihe">
+            <button class="knopf-zweit" type="button" hx-get="{% url 'nextcloud:dialog' 0 %}?neu=1" hx-target="#dateidialog" hx-swap="innerHTML">
+              <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>Datei aus der Nextcloud wählen
+            </button>
+          </div>
+          <div id="dateidialog" aria-live="polite"></div>
+        </div>
+      </section>
+      {# „Seite anlegen“ nach allen Feldern: am Handy steht die Randspalte unter dem Text. #}
+      <div class="knopfreihe">
+        <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Seite anlegen</button>
+        <a class="knopf-zweit" href="{% url 'seiten:bereiche' %}">Abbrechen</a>
+      </div>
+    </aside>
   </form>
 {% endif %}
 {% endblock %}

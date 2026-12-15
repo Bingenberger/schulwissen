@@ -1,0 +1,9 @@
+{# Bereich, Datum und „Nur Betreuung“ einer Seite; bei „Neue Seite“ in der Randspalte. #}
+{% if not ohne_bereich %}{% include "teile/feld.html" with feld=formular.bereich %}{% endif %}
+{% if formular.datum %}{% include "teile/feld.html" with feld=formular.datum %}{% endif %}
+{% if formular.nur_betreuung %}
+  <div class="feld feld--haken">
+    <label>{{ formular.nur_betreuung }} {{ formular.nur_betreuung.label }}</label>
+    <small class="feld__hilfe">{{ formular.nur_betreuung.help_text }}</small>
+  </div>
+{% endif %}

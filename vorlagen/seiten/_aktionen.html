@@ -1,0 +1,9 @@
+{# Hauptaktionen einer Seite. Erwartet: seite, breite („nur-schmal“ unter dem Titel oder „nur-breit“ in der Randspalte; je Breite ist genau eine Reihe sichtbar). #}
+<div class="knopfreihe seite__aktionen {{ breite }}">
+  <a class="knopf" href="{% url 'seiten:bearbeiten' seite.pk %}">
+    <svg class="symbol" aria-hidden="true"><use href="#s-stift"></use></svg>Bearbeiten
+  </a>
+  <a class="knopf-zweit" href="{% url 'seiten:beschluss_eintragen' seite.pk %}">
+    <svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschluss eintragen
+  </a>
+</div>
