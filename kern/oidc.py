@@ -301,7 +301,7 @@ def _anzeigename(claims: dict, email: str) -> str:
     vor_nach = " ".join(t for t in (_text(claims, "given_name"), _text(claims, "family_name")) if t)
     for wert in (_text(claims, "name"), vor_nach, _text(claims, "preferred_username")):
         if wert:
-            return wert[:120]
+            return wert[:120].rstrip()
     return email.split("@")[0][:120]
 
 

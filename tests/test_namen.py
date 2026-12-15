@@ -139,47 +139,47 @@ def _anmelden(client, oidc_fake, claims) -> Nutzer:
 def test_oidc_name_aus_vor_und_nachname(client, db, oidc_fake):
     nutzer = _anmelden(
         client, oidc_fake,
-        {"sub": "nc-x", "email": "ef@example.org", "preferred_username": "emrich-foerster",
-         "given_name": "Eva", "family_name": "Emrich-Förster"},
+        {"sub": "nc-x", "email": "ak@example.org", "preferred_username": "anna.kaiser",
+         "given_name": "Anna", "family_name": "Kaiser"},
     )
-    assert nutzer.anzeigename == "Eva Emrich-Förster"
+    assert nutzer.anzeigename == "Anna Kaiser"
 
 
 def test_oidc_name_hat_vorrang(client, db, oidc_fake):
     nutzer = _anmelden(
         client, oidc_fake,
-        {"sub": "nc-x", "email": "ef@example.org", "name": "Dr. Eva E.",
-         "given_name": "Eva", "family_name": "Emrich"},
+        {"sub": "nc-x", "email": "ak@example.org", "name": "Dr. Anna K.",
+         "given_name": "Anna", "family_name": "Kaiser"},
     )
-    assert nutzer.anzeigename == "Dr. Eva E."
+    assert nutzer.anzeigename == "Dr. Anna K."
 
 
 @pytest.mark.parametrize(
     ("claims", "erwartet"),
     [
-        ({"given_name": "Eva"}, "Eva"),
-        ({"family_name": "Emrich"}, "Emrich"),
-        ({"given_name": " ", "family_name": "Emrich"}, "Emrich"),
+        ({"given_name": "Anna"}, "Anna"),
+        ({"family_name": "Kaiser"}, "Kaiser"),
+        ({"given_name": " ", "family_name": "Kaiser"}, "Kaiser"),
         ({"given_name": 5, "family_name": ["x"], "preferred_username": "ee"}, "ee"),
     ],
 )
 def test_oidc_nur_vorname(client, db, oidc_fake, claims, erwartet):
-    nutzer = _anmelden(client, oidc_fake, {"sub": "nc-x", "email": "ef@example.org", **claims})
+    nutzer = _anmelden(client, oidc_fake, {"sub": "nc-x", "email": "ak@example.org", **claims})
     assert nutzer.anzeigename == erwartet
 
 
 def test_oidc_fallback_preferred_username(client, db, oidc_fake):
     nutzer = _anmelden(
         client, oidc_fake,
-        {"sub": "nc-x", "email": "ef@example.org", "preferred_username": "emrich-foerster"},
+        {"sub": "nc-x", "email": "ak@example.org", "preferred_username": "anna.kaiser"},
     )
-    assert nutzer.anzeigename == "emrich-foerster"
+    assert nutzer.anzeigename == "anna.kaiser"
 
 
 def test_oidc_name_hoechstens_120_zeichen(client, db, oidc_fake):
     nutzer = _anmelden(
         client, oidc_fake,
-        {"sub": "nc-x", "email": "ef@example.org", "given_name": "v" * 100,
+        {"sub": "nc-x", "email": "ak@example.org", "given_name": "v" * 100,
          "family_name": "n" * 100},
     )
     assert len(nutzer.anzeigename) == 120
@@ -194,3 +194,12 @@ def test_oidc_anmeldung_ueberschreibt_namen_nicht(client, db, oidc_fake):
     oidc_fake.durchlaufen(client)
     assert Nutzer.objects.count() == 1
     assert _angemeldet(client).anzeigename == "Selbst gewählt"
+
+
+def test_oidc_name_ohne_leerzeichen_am_ende(client, db, oidc_fake):
+    nutzer = _anmelden(
+        client, oidc_fake,
+        {"sub": "nc-x", "email": "ak@example.org", "given_name": "v" * 119,
+         "family_name": "Kaiser"},
+    )
+    assert nutzer.anzeigename == "v" * 119
