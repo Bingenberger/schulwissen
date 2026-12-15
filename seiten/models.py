@@ -87,6 +87,8 @@ class Stand(models.Model):
     titel = models.CharField(max_length=200)
     inhalt = models.TextField(blank=True)
     schlagworte = ArrayField(models.CharField(max_length=60), default=list, blank=True)
+    # Schnappschüsse der Seitenerweiterungen (``seiten.erweiterung``), nach Schlüssel.
+    zusatzdaten = models.JSONField(default=dict, blank=True)
     autor = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
     )

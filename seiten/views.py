@@ -8,11 +8,14 @@ from collections import Counter
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Prefetch
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.utils.http import content_disposition_header
+from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
 
 from kern.rechte import ist_betreuung
@@ -20,11 +23,11 @@ from nextcloud.models import Suchordner
 
 from . import anhaenge as anhang_dienst
 from . import beschluesse as beschluss_dienst
-from . import dienste
+from . import dienste, erweiterung
 from .bereinigen import html_bereinigen
-from .formulare import BeschlussFormular, SeitenFormular
+from .formulare import BeschlussFormular, SeitenFormular, waehlbare_bereiche
 from .models import Anhang, Bereich, Beschluss, Gremium, Seite, Stand, Vorlage
-from .rechte import darf_bearbeiten, sichtbare_seiten
+from .rechte import darf_bearbeiten, ist_ausgeblendet, sichtbare_seiten
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +40,17 @@ def _seite(request, pk) -> Seite:
     )
     if seite.nur_betreuung and not ist_betreuung(request.user):
         raise Http404
+    if ist_ausgeblendet(seite):  # Seite einer ausgeschalteten Erweiterung
+        raise Http404
     return seite
+
+
+def _umleitung(seite, aktion: str) -> str | None:
+    """Eine Erweiterung, die diese Seite selbst zeigt oder bearbeitet."""
+    for e in erweiterung.alle():
+        if ziel := e.umleitung(seite, aktion):
+            return ziel
+    return None
 
 
 def _papierkorb_hinweis(request, seite):
@@ -69,6 +82,8 @@ def ansehen(request, pk):
     seite = _seite(request, pk)
     if seite.geloescht_am:
         return _papierkorb_hinweis(request, seite)
+    if ziel := _umleitung(seite, "ansehen"):
+        return redirect(ziel)
     return render(
         request,
         "seiten/ansehen.html",
@@ -136,6 +151,8 @@ def bearbeiten(request, pk):
     seite = _seite(request, pk)
     if seite.geloescht_am:
         return _papierkorb_hinweis(request, seite)
+    if ziel := _umleitung(seite, "bearbeiten"):
+        return redirect(ziel)
     if not darf_bearbeiten(request.user, seite):
         raise PermissionDenied
 
@@ -295,12 +312,15 @@ def stand(request, pk, stand_id):
     if seite.geloescht_am:
         return _papierkorb_hinweis(request, seite)
     stand = get_object_or_404(Stand.objects.select_related("autor"), pk=stand_id, seite=seite)
+    # Die Erweiterungen liefern sicheres HTML; sie verantworten das Escaping.
+    zusatz_html = mark_safe("".join(e.stand_html(stand) for e in erweiterung.alle()))
     return render(
         request,
         "seiten/stand.html",
         {
             "seite": seite,
             "stand": stand,
+            "zusatz_html": zusatz_html,
             "ist_aktuell": stand.pk == seite.aktueller_stand_id,
             "darf_bearbeiten": darf_bearbeiten(request.user, seite),
         },
@@ -329,6 +349,8 @@ def loeschen(request, pk):
         return _papierkorb_hinweis(request, seite)
     if not darf_bearbeiten(request.user, seite):
         raise PermissionDenied
+    if not all(e.loeschbar(seite) for e in erweiterung.alle()):
+        raise PermissionDenied
     dienste.in_papierkorb(seite, request.user)
     messages.success(request, f"„{seite.titel}“ liegt jetzt im Papierkorb.")
     if seite.bereich_id:
@@ -350,7 +372,10 @@ def aus_papierkorb(request, pk):
 @login_required
 def bereiche(request):
     sichtbar = sichtbare_seiten(request.user)
-    oben = Bereich.objects.filter(eltern__isnull=True).prefetch_related("unterbereiche")
+    waehlbar = waehlbare_bereiche()
+    oben = waehlbar.filter(eltern__isnull=True).prefetch_related(
+        Prefetch("unterbereiche", queryset=waehlbar)
+    )
     anzahl = Counter(sichtbar.exclude(bereich=None).values_list("bereich_id", flat=True))
     kacheln = [
         {
@@ -370,6 +395,12 @@ def bereiche(request):
 @login_required
 def bereich(request, pk):
     bereich = get_object_or_404(Bereich.objects.select_related("eltern"), pk=pk)
+    for e in erweiterung.alle():
+        if Bereich.objects.filter(e.bereiche(), pk=bereich.pk).exists():
+            ziel = e.bereich_umleitung(bereich) if e.aktiv() else None
+            if ziel is None:
+                raise Http404
+            return redirect(ziel)
     seiten = (
         sichtbare_seiten(request.user)
         .filter(bereich=bereich)
@@ -381,7 +412,7 @@ def bereich(request, pk):
         {
             "bereich": bereich,
             "brotkrumen": _brotkrumen(bereich.eltern),
-            "unterbereiche": bereich.unterbereiche.all(),
+            "unterbereiche": waehlbare_bereiche().filter(eltern=bereich),
             "seiten": seiten,
         },
     )
@@ -424,13 +455,24 @@ def beschluss_eintragen(request, pk):
 
 @login_required
 def beschluesse(request):
-    """Jüngster Beschluss je sichtbarer Seite, optional nach Gremium gefiltert."""
+    """Jüngster Beschluss je sichtbarer Seite, optional nach Gremium gefiltert.
+
+    Seitenerweiterungen verdecken eigene Beschlüsse und steuern eigene Zeilen bei.
+    """
     alle = list(
         Beschluss.objects.filter(seite__in=sichtbare_seiten(request.user))
         .select_related("seite", "gremium")
         .order_by("seite_id", "-datum", "-erstellt", "-id")
         .distinct("seite_id")
     )
+    verdeckt = erweiterung.oder(e.verdeckte_beschluesse() for e in erweiterung.alle())
+    if verdeckt is not None and alle:
+        weg = set(
+            Beschluss.objects.filter(verdeckt, pk__in=[b.pk for b in alle]).values_list(
+                "pk", flat=True
+            )
+        )
+        alle = [b for b in alle if b.pk not in weg]
     gremien = Gremium.objects.all()
     gewaehlt = None
     wert = request.GET.get("gremium", "")
@@ -438,8 +480,21 @@ def beschluesse(request):
         gewaehlt = gremien.filter(pk=int(wert)).first()
     if gewaehlt:
         alle = [b for b in alle if b.gremium_id == gewaehlt.pk]
-    alle.sort(key=lambda b: (b.datum, b.erstellt, b.pk), reverse=True)
-    zeilen = [(b, b.stand_id != b.seite.aktueller_stand_id) for b in alle]
+    zeilen = [
+        erweiterung.BeschlussZeile(
+            titel=b.seite.titel,
+            url=reverse("seiten:ansehen", args=[b.seite_id]),
+            gremium=b.gremium.name,
+            datum=b.datum,
+            erstellt=b.erstellt,
+            geaendert=b.stand_id != b.seite.aktueller_stand_id,
+        )
+        for b in alle
+    ]
+    for e in erweiterung.alle():
+        if e.aktiv():
+            zeilen += e.beschluss_zeilen(request.user, gewaehlt)
+    zeilen.sort(key=lambda z: (z.datum, z.erstellt), reverse=True)
     return render(
         request,
         "seiten/beschluesse.html",

@@ -311,3 +311,88 @@ def test_zusatz(settings):
     )
     yield
     zusatz._abmelden("testfunktion")
+
+
+# --- Erweiterungspunkt für Seiten (Arbeitspläne, Task 1) -----------------------
+
+ERW_FARBEN: dict[int, str] = {}
+
+
+@pytest.fixture
+def test_erweiterung(db):
+    """Eine registrierte Seitenerweiterung „test“ (an), nach dem Test wieder entfernt.
+
+    Ihre Seiten tragen das Schlagwort „erw“, ihr Bereich heißt „Erw-Bereich“. Der
+    Schnappschuss ist die Farbe aus ``ERW_FARBEN`` (nach ``seite.pk``).
+    """
+    import datetime
+
+    from django.db.models import Q
+    from django.utils import timezone
+    from django.utils.html import format_html
+
+    from seiten import erweiterung
+    from seiten.models import Seite
+
+    class TestErweiterung(erweiterung.Seitenerweiterung):
+        schluessel = "test"
+
+        def __init__(self):
+            self.an = True
+            self.bereich_ziel: str | None = "/erw/"
+            self.farben = ERW_FARBEN
+
+        def aktiv(self):
+            return self.an
+
+        def seiten(self):
+            return Q(schlagworte__contains=["erw"])
+
+        def bereiche(self):
+            return Q(name="Erw-Bereich")
+
+        def schnappschuss(self, seite):
+            if seite.pk not in ERW_FARBEN:
+                return None
+            return {"farbe": ERW_FARBEN[seite.pk]}
+
+        def zurueckholen(self, seite, daten):
+            ERW_FARBEN[seite.pk] = daten["farbe"]
+
+        def suchtext(self, seite):
+            if seite.pk not in ERW_FARBEN:
+                return ("", "")
+            return ("farbtext " + ERW_FARBEN[seite.pk], "kompetenztext")
+
+        def stand_html(self, stand):
+            if "test" not in stand.zusatzdaten:
+                return ""
+            return format_html("<p>Farbe: {}</p>", stand.zusatzdaten["test"]["farbe"])
+
+        def umleitung(self, seite, aktion):
+            return f"/erw/{seite.pk}/" if "erw" in seite.schlagworte else None
+
+        def bereich_umleitung(self, bereich):
+            return self.bereich_ziel
+
+        def loeschbar(self, seite):
+            return seite.titel != "Fest"
+
+        def verdeckte_beschluesse(self):
+            return Q(seite__in=Seite.objects.filter(self.seiten()))
+
+        def beschluss_zeilen(self, nutzer, gremium):
+            if gremium is not None and gremium.name != "Schulkonferenz":
+                return []
+            return [
+                erweiterung.BeschlussZeile(
+                    "Erw-Gesamt", "/erw/", "Schulkonferenz", datetime.date(2026, 11, 5),
+                    timezone.now(), False,
+                )
+            ]  # fmt: skip
+
+    e = TestErweiterung()
+    erweiterung.registrieren(e)
+    yield e
+    erweiterung._abmelden("test")
+    ERW_FARBEN.clear()

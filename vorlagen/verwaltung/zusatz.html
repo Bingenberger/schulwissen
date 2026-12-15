@@ -13,10 +13,11 @@
           <span class="marke-rolle{% if an %} marke-rolle--an{% endif %}">{% if an %}eingeschaltet{% else %}aus{% endif %}</span>
         </div>
         <p>{{ z.beschreibung }}</p>
-        <form method="post" action="{% url 'verwaltung:zusatz_schalten' z.schluessel %}">{% csrf_token %}
+        <form method="post" action="{% url 'verwaltung:zusatz_schalten' z.schluessel %}" class="knopfreihe">{% csrf_token %}
           {% if an %}
             <input type="hidden" name="an" value="0">
             <button class="knopf-zweit" type="submit">Ausschalten<span class="unsichtbar">: {{ z.name }}</span></button>
+            {% if z.einrichten_url %}<a class="knopf" href="{% url z.einrichten_url %}">Einrichten<span class="unsichtbar">: {{ z.name }}</span></a>{% endif %}
           {% else %}
             <input type="hidden" name="an" value="1">
             <button class="knopf" type="submit">Einschalten<span class="unsichtbar">: {{ z.name }}</span></button>

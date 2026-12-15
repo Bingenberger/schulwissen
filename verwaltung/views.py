@@ -24,7 +24,9 @@ from kern.models import Einstellungen, Nutzer, OIDCIdentitaet, startpasswort
 from nextcloud import client
 from nextcloud.models import Suchordner
 from seiten import dienste as seiten_dienste
+from seiten.formulare import waehlbare_bereiche
 from seiten.models import Bereich, Gremium, Seite, Vorlage
+from seiten.rechte import ohne_ausgeblendete
 from verwaltung import checkliste
 from verwaltung.formulare import (
     AnmeldungFormular,
@@ -446,9 +448,11 @@ def _listen_kontext(art: str, formular) -> dict:
     info = LISTEN[art]
     if art == "bereiche":
         anzahl = dict(Bereich.objects.annotate(n=Count("seiten")).values_list("pk", "n"))
-        liste = list(Bereich.objects.filter(eltern=None).prefetch_related("unterbereiche"))
+        sichtbar = waehlbare_bereiche()
+        liste = list(sichtbar.filter(eltern=None))
+        unter = list(sichtbar.exclude(eltern=None))
         for b in liste:
-            b.unter = list(b.unterbereiche.all())
+            b.unter = [u for u in unter if u.eltern_id == b.pk]
             for o in [b, *b.unter]:
                 o.anzahl = anzahl.get(o.pk, 0)
                 o.verboten = info.loeschen_verboten(o)
@@ -459,6 +463,13 @@ def _listen_kontext(art: str, formular) -> dict:
     else:
         liste = list(Vorlage.objects.all())
     return {"formular": formular, "liste": liste}
+
+
+def _pflegbar(art: str):
+    """Was die Verwaltung in dieser Liste anfassen darf (ohne Bereiche der Erweiterungen)."""
+    if art == "bereiche":
+        return waehlbare_bereiche().select_related(None)
+    return LISTEN[art].model.objects.all()
 
 
 @nur_betreuung
@@ -485,7 +496,7 @@ def liste(request, art):
 @require_POST
 def umbenennen(request, art, pk):
     info = LISTEN[art]
-    objekt = get_object_or_404(info.model, pk=pk)
+    objekt = get_object_or_404(_pflegbar(art), pk=pk)
     alt = objekt.name
     formular = forms.modelform_factory(info.model, form=info.formular, fields=["name"])(
         request.POST, instance=objekt
@@ -504,7 +515,7 @@ def verschieben(request, art, pk):
     info = LISTEN[art]
     schritt = {"hoch": -1, "runter": 1}.get(request.POST.get("richtung"))
     with transaction.atomic():
-        objekt = get_object_or_404(info.model.objects.select_for_update(), pk=pk)
+        objekt = get_object_or_404(_pflegbar(art).select_for_update(), pk=pk)
         reihe = list(info.geschwister(objekt).select_for_update())
         i = next(i for i, o in enumerate(reihe) if o.pk == objekt.pk)
         if schritt and 0 <= i + schritt < len(reihe):
@@ -521,7 +532,7 @@ def verschieben(request, art, pk):
 def loeschen(request, art, pk):
     info = LISTEN[art]
     with transaction.atomic():
-        objekt = get_object_or_404(info.model.objects.select_for_update(), pk=pk)
+        objekt = get_object_or_404(_pflegbar(art).select_for_update(), pk=pk)
         verboten = info.loeschen_verboten(objekt)
         if verboten:
             messages.error(request, verboten)
@@ -573,13 +584,14 @@ def zusatz_schalten(request, schluessel):
 
 
 def _im_papierkorb(pk) -> Seite:
-    return get_object_or_404(Seite, pk=pk, geloescht_am__isnull=False)
+    seiten = ohne_ausgeblendete(Seite.objects.filter(geloescht_am__isnull=False))
+    return get_object_or_404(seiten, pk=pk)
 
 
 @nur_betreuung
 @require_GET
 def papierkorb(request):
-    liste = Seite.objects.filter(geloescht_am__isnull=False).select_related(
+    liste = ohne_ausgeblendete(Seite.objects.filter(geloescht_am__isnull=False)).select_related(
         "geloescht_von", "bereich"
     ).order_by("-geloescht_am", "-pk")
     return render(request, "verwaltung/papierkorb.html", {"liste": liste})

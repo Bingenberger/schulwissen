@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django import forms
 
+from .erweiterung import eigene_bereiche
 from .models import Bereich, Gremium, Seite
 
 SCHLAGWORT_LAENGE = 60
@@ -16,9 +17,16 @@ class BereichAuswahl(forms.ModelChoiceField):
         return bereich.name
 
 
+def waehlbare_bereiche():
+    """Alle Bereiche außer den eigenen Bereichen der Seitenerweiterungen."""
+    eigene = eigene_bereiche()
+    bereiche = Bereich.objects.select_related("eltern")
+    return bereiche if eigene is None else bereiche.exclude(eigene)
+
+
 def _bereiche_sortiert():
     """Oberbereiche, jeweils direkt gefolgt von ihren Unterbereichen."""
-    alle = list(Bereich.objects.select_related("eltern"))
+    alle = list(waehlbare_bereiche())
     oben = [b for b in alle if not b.eltern_id]
     reihe: list[int] = []
     for b in oben:
@@ -66,7 +74,7 @@ class SeitenFormular(forms.Form):
         super().__init__(*args, **kwargs)
         reihe = _bereiche_sortiert()
         feld = self.fields["bereich"]
-        feld.queryset = Bereich.objects.select_related("eltern")
+        feld.queryset = waehlbare_bereiche()
         rang = {pk: i for i, pk in enumerate(reihe)}
         feld.choices = [("", feld.empty_label)] + [
             (feld.prepare_value(b), feld.label_from_instance(b))

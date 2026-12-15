@@ -12,6 +12,7 @@ from kern.geheim import verschluesseln
 from kern.models import Einstellungen, Nutzer
 from nextcloud.models import Suchordner
 from seiten.bereinigen import html_bereinigen
+from seiten.formulare import waehlbare_bereiche
 from seiten.models import Bereich, Gremium, Vorlage
 
 GESPERRT = "von der Schulplattform gesetzt"
@@ -328,7 +329,7 @@ class BereichFormular(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if "eltern" in self.fields:
             # Höchstens eine Unterebene: nur Bereiche ganz oben kommen als Eltern infrage.
-            self.fields["eltern"].queryset = Bereich.objects.filter(eltern=None)
+            self.fields["eltern"].queryset = waehlbare_bereiche().filter(eltern=None)
             self.fields["eltern"].empty_label = "– ganz oben –"
             self.fields["eltern"].required = False
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from django.contrib.postgres.search import SearchVector
 from django.db import transaction
@@ -8,6 +9,7 @@ from django.db.models import Q, Value
 from django.utils import timezone
 
 from .bereinigen import html_bereinigen, nur_text
+from .erweiterung import alle as erweiterungen
 from .models import Anhang, Beschluss, Seite, Stand, Verweis
 from .rechte import sichtbare_seiten
 
@@ -31,8 +33,15 @@ def _schlagworte(werte) -> list[str]:
     return sauber
 
 
+def zusatzdaten(seite: Seite) -> dict:
+    """Die Schnappschüsse aller Seitenerweiterungen für den nächsten Stand."""
+    return {e.schluessel: d for e in erweiterungen() if (d := e.schnappschuss(seite)) is not None}
+
+
 def suchvektor_aktualisieren(seite: Seite) -> None:
     """Suchvektor aus Titel und Schlagworten (A), Inhalt (B) und Text hochgeladener Anhänge (C).
+
+    Seitenerweiterungen steuern eigenen Text mit Gewicht B und C bei.
 
     Liest die gespeicherten Werte frisch aus der Datenbank, damit es keine Rolle
     spielt, wie aktuell das übergebene Objekt ist.
@@ -43,11 +52,16 @@ def suchvektor_aktualisieren(seite: Seite) -> None:
     anhangstext = " ".join(
         Anhang.objects.filter(seite_id=seite.pk, art="upload").values_list("suchtext", flat=True)
     )
+    text_b, text_c = [nur_text(inhalt)], [anhangstext]
+    for e in erweiterungen():
+        b, c = e.suchtext(seite)
+        text_b.append(b)
+        text_c.append(c)
     vektor = (
         SearchVector(Value(titel), weight="A", config="german")
         + SearchVector(Value(" ".join(schlagworte)), weight="A", config="german")
-        + SearchVector(Value(nur_text(inhalt)), weight="B", config="german")
-        + SearchVector(Value(anhangstext), weight="C", config="german")
+        + SearchVector(Value(" ".join(t for t in text_b if t)), weight="B", config="german")
+        + SearchVector(Value(" ".join(t for t in text_c if t)), weight="C", config="german")
     )
     Seite.objects.filter(pk=seite.pk).update(suchvektor=vektor)
 
@@ -58,6 +72,7 @@ def _neuer_stand(seite: Seite, autor) -> Stand:
         titel=seite.titel,
         inhalt=seite.inhalt,
         schlagworte=list(seite.schlagworte),
+        zusatzdaten=zusatzdaten(seite),
         autor=autor,
     )
     seite.aktueller_stand = stand
@@ -66,7 +81,12 @@ def _neuer_stand(seite: Seite, autor) -> Stand:
 
 
 @transaction.atomic
-def anlegen(autor, titel, inhalt, *, bereich=None, schlagworte=(), nur_betreuung=False) -> Seite:
+def anlegen(
+    autor, titel, inhalt, *, bereich=None, schlagworte=(), nur_betreuung=False,
+    beim_anlegen: Callable[[Seite], None] | None = None,
+) -> Seite:  # fmt: skip
+    """Neue Seite mit erstem Stand. ``beim_anlegen`` läuft vor dem ersten Stand,
+    etwa damit eine Erweiterung ihre Daten anlegt, die der Stand mitspeichert."""
     seite = Seite.objects.create(
         titel=titel.strip(),
         inhalt=html_bereinigen(inhalt),
@@ -74,6 +94,8 @@ def anlegen(autor, titel, inhalt, *, bereich=None, schlagworte=(), nur_betreuung
         bereich=bereich,
         nur_betreuung=nur_betreuung,
     )
+    if beim_anlegen:
+        beim_anlegen(seite)
     _neuer_stand(seite, autor)
     suchvektor_aktualisieren(seite)
     verweise_aktualisieren(seite)
@@ -84,16 +106,28 @@ def anlegen(autor, titel, inhalt, *, bereich=None, schlagworte=(), nur_betreuung
 def speichern(
     seite, autor, *, titel, inhalt, schlagworte, bereich, nur_betreuung,
     basis_stand_id: int | None, trotzdem: bool = False,
+    beim_speichern: Callable[[Seite], None] | None = None,
 ) -> Stand:  # fmt: skip
+    """Seite speichern; ein neuer Stand entsteht nur bei einer Änderung.
+
+    ``beim_speichern`` läuft nach Sperre und Konfliktprüfung: Was es an den Daten
+    einer Erweiterung ändert, zählt als Änderung der Seite.
+    """
     seite = Seite.objects.select_for_update().get(pk=seite.pk)
     if basis_stand_id != seite.aktueller_stand_id and not trotzdem:
         raise Konflikt(seite.aktueller_stand)
+    if beim_speichern:
+        beim_speichern(seite)
 
     titel = titel.strip()
     inhalt = html_bereinigen(inhalt)
     schlagworte = _schlagworte(schlagworte)
+    vorher = seite.aktueller_stand.zusatzdaten if seite.aktueller_stand else {}
     geaendert = (
-        titel != seite.titel or inhalt != seite.inhalt or schlagworte != list(seite.schlagworte)
+        titel != seite.titel
+        or inhalt != seite.inhalt
+        or schlagworte != list(seite.schlagworte)
+        or zusatzdaten(seite) != vorher
     )
     seite.titel, seite.inhalt, seite.schlagworte = titel, inhalt, schlagworte
     seite.bereich, seite.nur_betreuung = bereich, nur_betreuung
@@ -115,6 +149,9 @@ def wiederherstellen(seite, stand, autor) -> Stand:
     seite.inhalt = html_bereinigen(stand.inhalt)
     seite.schlagworte = list(stand.schlagworte)
     seite.save()
+    for e in erweiterungen():
+        if e.schluessel in stand.zusatzdaten:
+            e.zurueckholen(seite, stand.zusatzdaten[e.schluessel])
     neu = _neuer_stand(seite, autor)
     suchvektor_aktualisieren(seite)
     verweise_aktualisieren(seite)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from kern.rechte import ist_betreuung
 
+from .erweiterung import ausgeblendete_seiten
 from .models import Seite
 
 
@@ -16,7 +17,19 @@ def sichtbare_seiten(nutzer):
     seiten = Seite.objects.filter(geloescht_am__isnull=True)
     if not ist_betreuung(nutzer):
         seiten = seiten.filter(nur_betreuung=False)
-    return seiten
+    return ohne_ausgeblendete(seiten)
+
+
+def ohne_ausgeblendete(seiten):
+    """Ohne die Seiten ausgeschalteter Seitenerweiterungen – für alle, auch die Betreuung."""
+    verborgen = ausgeblendete_seiten()
+    return seiten if verborgen is None else seiten.exclude(verborgen)
+
+
+def ist_ausgeblendet(seite) -> bool:
+    """Gehört die Seite zu einer ausgeschalteten Seitenerweiterung?"""
+    verborgen = ausgeblendete_seiten()
+    return verborgen is not None and Seite.objects.filter(verborgen, pk=seite.pk).exists()
 
 
 def darf_bearbeiten(nutzer, seite) -> bool:

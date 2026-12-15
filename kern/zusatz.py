@@ -33,6 +33,7 @@ class Zusatzfunktion:
     kachel: Kachel | None = None
     navigation: tuple[tuple[str, str], ...] | list[tuple[str, str]] = ()
     suchquelle: Callable | None = None
+    einrichten_url: str | None = None  # URL-Name; „Einrichten“ in der Verwaltung, wenn an
 
 
 _REGISTER: dict[str, Zusatzfunktion] = {}

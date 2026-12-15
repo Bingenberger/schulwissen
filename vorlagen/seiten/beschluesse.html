@@ -13,10 +13,10 @@
 </form>
 {% if zeilen %}
   <ul class="liste">
-    {% for b, geaendert in zeilen %}
-      <li><a class="liste__punkt" href="{% url 'seiten:ansehen' b.seite.pk %}">
-        <span class="liste__titel">{{ b.seite.titel }}</span>
-        <span class="liste__neben">{{ b.gremium.name }} · {{ b.datum|date:"j.n.Y" }}{% if geaendert %} · seit dem Beschluss geändert{% endif %}</span>
+    {% for z in zeilen %}
+      <li><a class="liste__punkt" href="{{ z.url }}">
+        <span class="liste__titel">{{ z.titel }}</span>
+        <span class="liste__neben">{{ z.gremium }} · {{ z.datum|date:"j.n.Y" }}{% if z.geaendert %} · seit dem Beschluss geändert{% endif %}</span>
       </a></li>
     {% endfor %}
   </ul>
