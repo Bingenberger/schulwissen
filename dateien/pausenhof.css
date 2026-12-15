@@ -466,10 +466,9 @@ img { max-width: 100%; height: auto; }
   background: var(--weiss);
   border: 1px solid var(--linie);
   border-radius: var(--pille);
-  border: 1px solid var(--linie);
   color: var(--leise);
 }
-.suchfeld:focus-within { border-color: var(--rand); }
+.suchfeld:focus-within { border-color: var(--rand); outline: 3px solid var(--text); outline-offset: 1px; }
 .suchfeld input {
   flex: 1;
   min-width: 0;
@@ -1213,7 +1212,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   .inhalt, .rahmen { max-width: none; margin: 0; padding: 0; }
   /* Kopfleiste und Randspalte verschwinden, der Inhalt füllt die Breite. */
   .kopf, .kopf__menue, .raster__rand { display: none !important; }
-  .raster { display: block; max-width: none; }
+  .raster, .raster:not(.raster--breit) { display: block; max-width: none; }
   .lesespalte { max-width: none; }
   .karte { box-shadow: none; border: 1px solid #999; }
   .ap-steckbrief { border-top: 4px solid #999; }

@@ -91,3 +91,14 @@ def test_ohne_form_bleibt_eine_spalte():
     html = _basis("{% block inhalt %}INHALT{% endblock %}{% block rand %}RAND{% endblock %}")
     assert '<div class="raster raster--breit">' in html and "INHALT" in html
     assert "raster__rand" not in html and "RAND" not in html
+
+
+def test_druck_hebt_das_raster_auch_auf_breitem_papier_auf():
+    druck = CSS.split("@media print", 1)[1]
+    regel = re.search(r"\.raster:not\(\.raster--breit\)[^{]*\{([^}]*)\}", druck)
+    assert regel and "display: block" in regel.group(1)
+
+
+def test_suchfeld_zeigt_deutlichen_fokusring():
+    regel = re.search(r"\.suchfeld:focus-within\s*\{([^}]*)\}", CSS)
+    assert regel and re.search(r"outline:\s*3px solid var\(--text\)", regel.group(1))
