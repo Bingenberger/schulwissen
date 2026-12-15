@@ -231,7 +231,9 @@ Wer sich mit der Nextcloud anmeldet, erscheint von selbst in der Liste.
   Beschlusses unter „Wer hat beschlossen?“.
 - **Vorlagen** geben einer neuen Seite ein paar Zwischenüberschriften vor, zum
   Beispiel „Ablauf“ oder „Protokoll“. Mit **Bearbeiten** änderst du eine
-  Vorlage.
+  Vorlage. Der Haken **Datum mit heute vorbelegen** (bei „Protokoll“ schon
+  gesetzt) trägt in neue Seiten aus dieser Vorlage gleich das heutige Datum
+  ein.
 
 Bei allen drei gibt es Pfeile zum Sortieren, **Umbenennen** und **Löschen**.
 Einen Bereich, in dem noch Seiten liegen, kann man nicht löschen;
@@ -306,11 +308,13 @@ Das brauchst du nicht einzurichten, aber gut zu wissen, wenn jemand fragt:
 
 1. **Neue Seite:** Auf der Startseite auf **Neue Seite** klicken, eine Vorlage
    wählen (zum Beispiel „Ablauf“), Titel und Text schreiben, Bereich wählen,
-   **Seite anlegen**.
+   **Seite anlegen**. Das Feld „Datum“ ist freiwillig, etwa für den Tag einer
+   Sitzung. Seiten mit Datum stehen in ihrem Bereich oben, die neueste zuerst.
 2. **Datei anhängen:** Beim Anlegen unter „Dateien anhängen (optional)“ oder
    später beim Bearbeiten unter „Datei anhängen“ und **Hochladen**. Mit
    **Datei aus der Nextcloud wählen** lässt sich auch eine Nextcloud-Datei
-   verknüpfen.
+   verknüpfen – schon beim Anlegen (**Auswählen**, verknüpft wird mit **Seite
+   anlegen**) oder später auf der Seite (**Anhängen**).
 3. **Suchen:** Oben ins Suchfeld tippen. Die Suche findet Seiten, den Text in
    angehängten Dateien und Dateien aus den Nextcloud-Ordnern.
 4. **Beschluss eintragen:** Auf der Seite auf **Beschluss eintragen** klicken,

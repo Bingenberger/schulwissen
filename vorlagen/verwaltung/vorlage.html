@@ -12,6 +12,10 @@
   {% include "teile/formularfehler.html" with form=formular %}
   {% include "teile/feld.html" with feld=formular.name %}
   {% include "teile/feld.html" with feld=formular.inhalt %}
+  <div class="feld feld--haken">
+    <label>{{ formular.mit_datum }} {{ formular.mit_datum.label }}</label>
+    <small class="feld__hilfe">{{ formular.mit_datum.help_text }}</small>
+  </div>
   <div class="knopfreihe">
     <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Speichern</button>
     <a class="knopf-zweit" href="{% url 'verwaltung:vorlagen' %}">Abbrechen</a>

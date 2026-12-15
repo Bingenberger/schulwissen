@@ -14,6 +14,7 @@
   </div>
   {% include "teile/feld.html" with feld=formular.bereich %}
 </div>
+{% if formular.datum %}{% include "teile/feld.html" with feld=formular.datum %}{% endif %}
 {% if formular.nur_betreuung %}
   <div class="feld feld--haken">
     <label>{{ formular.nur_betreuung }} {{ formular.nur_betreuung.label }}</label>

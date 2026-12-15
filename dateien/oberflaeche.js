@@ -478,6 +478,56 @@
     });
   });
 
+  // „Neue Seite“: Nextcloud-Dateien im Dialog auswählen; verknüpft wird beim Anlegen.
+  document.addEventListener("click", (e) => {
+    const waehlen = e.target.closest("[data-nc-waehlen]");
+    if (waehlen) {
+      const liste = document.getElementById("nc-auswahl");
+      if (!liste) return;
+      const wert = waehlen.dataset.ordner + "|" + waehlen.dataset.pfad;
+      const da = Array.from(liste.querySelectorAll("input[name=nextcloud]")).some(
+        (i) => i.value === wert
+      );
+      if (!da) {
+        const li = document.createElement("li");
+        const symbol = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        symbol.setAttribute("class", "symbol");
+        symbol.setAttribute("aria-hidden", "true");
+        const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+        use.setAttribute("href", "#s-wolke");
+        symbol.appendChild(use);
+        const name = document.createElement("span");
+        name.textContent = waehlen.dataset.name;
+        const feld = document.createElement("input");
+        feld.type = "hidden";
+        feld.name = "nextcloud";
+        feld.value = wert;
+        const weg = document.createElement("button");
+        weg.type = "button";
+        weg.className = "knopf-zweit";
+        weg.dataset.ncEntfernen = "";
+        weg.textContent = "Entfernen";
+        weg.setAttribute("aria-label", "„" + waehlen.dataset.name + "“ entfernen");
+        li.append(symbol, name, feld, weg);
+        liste.appendChild(li);
+      }
+      waehlen.textContent = "Ausgewählt";
+      waehlen.disabled = true;
+      return;
+    }
+    const entfernen = e.target.closest("[data-nc-entfernen]");
+    if (!entfernen) return;
+    const li = entfernen.closest("li");
+    const wert = li.querySelector("input[name=nextcloud]").value;
+    document.querySelectorAll("[data-nc-waehlen]").forEach((k) => {
+      if (k.dataset.ordner + "|" + k.dataset.pfad === wert) {
+        k.disabled = false;
+        k.textContent = "Auswählen";
+      }
+    });
+    li.remove();
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
     aufbauen(document);
     // Nach dem Austausch durch HTMX neu aufbauen und weiter tippen können.

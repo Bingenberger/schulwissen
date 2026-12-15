@@ -347,10 +347,11 @@ class GremiumFormular(forms.ModelForm):
 class VorlageFormular(forms.ModelForm):
     class Meta:
         model = Vorlage
-        fields = ["name", "inhalt"]
-        labels = {"name": "Name", "inhalt": "Inhalt"}
+        fields = ["name", "inhalt", "mit_datum"]
+        labels = {"name": "Name", "inhalt": "Inhalt", "mit_datum": "Datum mit heute vorbelegen"}
         help_texts = {
-            "inhalt": "Am besten nur Zwischenüberschriften – den Rest füllt, wer die Seite anlegt."
+            "inhalt": "Am besten nur Zwischenüberschriften – den Rest füllt, wer die Seite anlegt.",
+            "mit_datum": "Sinnvoll für Protokolle: Neue Seiten bekommen das heutige Datum.",
         }
         error_messages = {"name": _NAME_FEHLER}
         widgets = {"inhalt": forms.Textarea(attrs={"data-editor": "richtext", "rows": 14})}

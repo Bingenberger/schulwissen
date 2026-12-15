@@ -1,4 +1,4 @@
-{# HTMX-Teil: Dateien aus freigegebenen Nextcloud-Ordnern wählen. #}
+{# HTMX-Teil: Dateien aus freigegebenen Nextcloud-Ordnern wählen (an eine Seite oder für „Neue Seite“). #}
 <div class="karte dateidialog" role="dialog" aria-label="Datei aus der Nextcloud wählen">
   {% if hinweis %}
     <p class="hinweis">{{ hinweis }}</p>
@@ -8,7 +8,7 @@
       {% for o in ordner_liste %}
         <li>
           <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>
-          <a href="{% url 'nextcloud:dialog' o.pk %}?seite={{ seite.pk }}" hx-get="{% url 'nextcloud:dialog' o.pk %}?seite={{ seite.pk }}" hx-target="#dateidialog" hx-swap="innerHTML">{{ o.name }}</a>
+          <a href="{% url 'nextcloud:dialog' o.pk %}?{{ ziel }}" hx-get="{% url 'nextcloud:dialog' o.pk %}?{{ ziel }}" hx-target="#dateidialog" hx-swap="innerHTML">{{ o.name }}</a>
         </li>
       {% endfor %}
     </ul>
@@ -17,9 +17,9 @@
     <p class="leise">{{ pfad }}</p>
     <p>
       {% if zurueck %}
-        <a class="knopf-zweit" href="{% url 'nextcloud:dialog' ordner.pk %}?seite={{ seite.pk }}&amp;pfad={{ zurueck|urlencode }}" hx-get="{% url 'nextcloud:dialog' ordner.pk %}?seite={{ seite.pk }}&amp;pfad={{ zurueck|urlencode }}" hx-target="#dateidialog" hx-swap="innerHTML">Eine Ebene nach oben</a>
+        <a class="knopf-zweit" href="{% url 'nextcloud:dialog' ordner.pk %}?{{ ziel }}&amp;pfad={{ zurueck|urlencode }}" hx-get="{% url 'nextcloud:dialog' ordner.pk %}?{{ ziel }}&amp;pfad={{ zurueck|urlencode }}" hx-target="#dateidialog" hx-swap="innerHTML">Eine Ebene nach oben</a>
       {% else %}
-        <a class="knopf-zweit" href="{% url 'nextcloud:dialog' 0 %}?seite={{ seite.pk }}" hx-get="{% url 'nextcloud:dialog' 0 %}?seite={{ seite.pk }}" hx-target="#dateidialog" hx-swap="innerHTML">Alle Ordner</a>
+        <a class="knopf-zweit" href="{% url 'nextcloud:dialog' 0 %}?{{ ziel }}" hx-get="{% url 'nextcloud:dialog' 0 %}?{{ ziel }}" hx-target="#dateidialog" hx-swap="innerHTML">Alle Ordner</a>
       {% endif %}
     </p>
     {% if fehler %}
@@ -30,15 +30,19 @@
           <li>
             {% if e.ist_ordner %}
               <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>
-              <a href="{% url 'nextcloud:dialog' ordner.pk %}?seite={{ seite.pk }}&amp;pfad={{ e.pfad|urlencode }}" hx-get="{% url 'nextcloud:dialog' ordner.pk %}?seite={{ seite.pk }}&amp;pfad={{ e.pfad|urlencode }}" hx-target="#dateidialog" hx-swap="innerHTML">{{ e.name }}</a>
+              <a href="{% url 'nextcloud:dialog' ordner.pk %}?{{ ziel }}&amp;pfad={{ e.pfad|urlencode }}" hx-get="{% url 'nextcloud:dialog' ordner.pk %}?{{ ziel }}&amp;pfad={{ e.pfad|urlencode }}" hx-target="#dateidialog" hx-swap="innerHTML">{{ e.name }}</a>
             {% else %}
               <svg class="symbol" aria-hidden="true"><use href="#s-datei"></use></svg>
               <span>{{ e.name }}</span>
-              <form method="post" action="{% url 'seiten:anhang_verknuepfen' seite.pk %}" hx-post="{% url 'seiten:anhang_verknuepfen' seite.pk %}" hx-target="#anhaenge" hx-swap="outerHTML">{% csrf_token %}
-                <input type="hidden" name="ordner_id" value="{{ ordner.pk }}">
-                <input type="hidden" name="pfad" value="{{ e.pfad }}">
-                <button class="knopf" type="submit">Anhängen</button>
-              </form>
+              {% if seite %}
+                <form method="post" action="{% url 'seiten:anhang_verknuepfen' seite.pk %}" hx-post="{% url 'seiten:anhang_verknuepfen' seite.pk %}" hx-target="#anhaenge" hx-swap="outerHTML">{% csrf_token %}
+                  <input type="hidden" name="ordner_id" value="{{ ordner.pk }}">
+                  <input type="hidden" name="pfad" value="{{ e.pfad }}">
+                  <button class="knopf" type="submit">Anhängen</button>
+                </form>
+              {% else %}
+                <button class="knopf" type="button" data-nc-waehlen data-ordner="{{ ordner.pk }}" data-pfad="{{ e.pfad }}" data-name="{{ e.name }}">Auswählen</button>
+              {% endif %}
             {% endif %}
           </li>
         {% empty %}

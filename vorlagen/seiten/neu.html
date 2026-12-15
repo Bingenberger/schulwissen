@@ -24,6 +24,25 @@
       <label for="neu-dateien">Dateien anhängen (optional)</label>
       <input id="neu-dateien" type="file" name="dateien" multiple data-max-bytes="{{ anhang_max_bytes }}">
     </div>
+    <div class="feld">
+      <span class="feld__titel" id="nc-titel">Dateien aus der Nextcloud (optional)</span>
+      <ul id="nc-auswahl" class="anhaenge__liste" aria-labelledby="nc-titel" aria-live="polite">
+        {% for g in nc_gewaehlt %}
+          <li>
+            <svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>
+            <span>{{ g.name }}</span>
+            <input type="hidden" name="nextcloud" value="{{ g.wert }}">
+            <button class="knopf-zweit" type="button" data-nc-entfernen aria-label="„{{ g.name }}“ entfernen">Entfernen</button>
+          </li>
+        {% endfor %}
+      </ul>
+      <p>
+        <button class="knopf-zweit" type="button" hx-get="{% url 'nextcloud:dialog' 0 %}?neu=1" hx-target="#dateidialog" hx-swap="innerHTML">
+          <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>Datei aus der Nextcloud wählen
+        </button>
+      </p>
+      <div id="dateidialog" aria-live="polite"></div>
+    </div>
     <div class="knopfreihe">
       <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Seite anlegen</button>
       <a class="knopf-zweit" href="{% url 'seiten:bereiche' %}">Abbrechen</a>

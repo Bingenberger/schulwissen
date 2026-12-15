@@ -22,16 +22,24 @@ KEINE_ORDNER = "Die Betreuung hat noch keine Nextcloud-Ordner freigegeben."
 @login_required
 @require_GET
 def dateidialog(request, ordner_id: int, pfad: str = ""):
-    """``ordner_id`` 0 zeigt die freigegebenen Ordner; ``?seite=`` ist die Zielseite."""
-    try:
-        seite_id = int(request.GET.get("seite", ""))
-    except ValueError:
-        raise Http404 from None
-    seite = get_object_or_404(sichtbare_seiten(request.user), pk=seite_id)
-    if not darf_bearbeiten(request.user, seite):
-        raise PermissionDenied
+    """``ordner_id`` 0 zeigt die freigegebenen Ordner.
 
-    kontext = {"seite": seite, "ordner_liste": [], "eintraege": []}
+    ``?seite=`` ist die Zielseite: Dateien werden gleich angehängt. ``?neu=1`` gehört
+    zum Formular „Neue Seite“: Dateien werden nur ausgewählt und beim Anlegen verknüpft.
+    """
+    if request.GET.get("neu") == "1" and "seite" not in request.GET:
+        seite, ziel = None, "neu=1"
+    else:
+        try:
+            seite_id = int(request.GET.get("seite", ""))
+        except ValueError:
+            raise Http404 from None
+        seite = get_object_or_404(sichtbare_seiten(request.user), pk=seite_id)
+        if not darf_bearbeiten(request.user, seite):
+            raise PermissionDenied
+        ziel = f"seite={seite.pk}"
+
+    kontext = {"seite": seite, "ziel": ziel, "ordner_liste": [], "eintraege": []}
     ordner_liste = list(Suchordner.objects.all())
     if konfig.nextcloud() is None or not ordner_liste:
         kontext["hinweis"] = KEINE_ORDNER

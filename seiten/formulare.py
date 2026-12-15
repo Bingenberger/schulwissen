@@ -62,6 +62,13 @@ class SeitenFormular(forms.Form):
         required=False,
         empty_label="Kein Bereich",
     )
+    datum = forms.DateField(
+        label="Datum (optional)",
+        required=False,
+        help_text="Zum Beispiel der Tag der Sitzung.",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        error_messages={"invalid": "Bitte gib ein gültiges Datum an."},
+    )
     nur_betreuung = forms.BooleanField(
         label="Nur für die Betreuung sichtbar",
         required=False,

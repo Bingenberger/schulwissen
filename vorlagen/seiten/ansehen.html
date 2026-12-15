@@ -6,6 +6,7 @@
 <article class="seite">
   {% include "seiten/_brotkrumen.html" %}
   <h1 class="seite__titel">{{ seite.titel }}</h1>
+  {% if seite.datum %}<p class="seite__datum"><time datetime="{{ seite.datum|date:'Y-m-d' }}">{{ seite.datum|date:"l, j.n.Y" }}</time></p>{% endif %}
   {% include "seiten/_siegel.html" %}
   <p class="seite__meta">
     {% if seite.nur_betreuung %}<span class="seite__intern">Nur für die Betreuung</span> · {% endif %}

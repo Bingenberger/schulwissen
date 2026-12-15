@@ -40,6 +40,7 @@ class Bereich(models.Model):
 class Vorlage(models.Model):
     name = models.CharField("Name", max_length=120)
     inhalt = models.TextField("Inhalt (HTML)", blank=True)
+    mit_datum = models.BooleanField("Datum mit heute vorbelegen", default=False)
     reihenfolge = models.PositiveIntegerField("Reihenfolge", default=0)
 
     class Meta:
@@ -59,6 +60,8 @@ class Seite(models.Model):
         Bereich, null=True, blank=True, on_delete=models.SET_NULL, related_name="seiten"
     )
     nur_betreuung = models.BooleanField("Nur für die Betreuung", default=False)
+    # Optional, etwa das Datum einer Sitzung; wie der Bereich nicht Teil des Verlaufs.
+    datum = models.DateField("Datum", null=True, blank=True)
     aktueller_stand = models.ForeignKey(
         "Stand", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )

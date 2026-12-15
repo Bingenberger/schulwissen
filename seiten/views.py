@@ -8,7 +8,7 @@ from collections import Counter
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Prefetch
+from django.db.models import F, Prefetch
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -110,6 +110,7 @@ def neu(request):
                 bereich=d["bereich"],
                 schlagworte=d["schlagworte"],
                 nur_betreuung=_nur_betreuung(formular),
+                datum=d["datum"],
             )
             for datei in request.FILES.getlist("dateien"):
                 try:
@@ -123,9 +124,21 @@ def neu(request):
                         f"„{datei.name}“ konnte nicht gespeichert werden. "
                         "Versuch es bitte auf der Seite noch einmal.",
                     )
+            for wahl in _nc_auswahl(request):
+                try:
+                    ordner = Suchordner.objects.get(pk=wahl["ordner_id"])
+                    anhang_dienst.verknuepfen(seite, request.user, ordner, wahl["pfad"])
+                except (Suchordner.DoesNotExist, PermissionDenied):
+                    messages.error(
+                        request, f"„{wahl['name']}“ konnte nicht verknüpft werden."
+                    )
             messages.success(request, "Die Seite ist angelegt.")
             return redirect("seiten:ansehen", pk=seite.pk)
-        return render(request, "seiten/neu.html", {"formular": formular})
+        return render(
+            request,
+            "seiten/neu.html",
+            {"formular": formular, "nc_gewaehlt": _nc_auswahl(request)},
+        )
 
     bereich = Bereich.objects.filter(pk=_zahl(request.GET.get("bereich"))).first()
     vorlagen = list(Vorlage.objects.all())
@@ -134,9 +147,36 @@ def neu(request):
     vorlage = Vorlage.objects.filter(pk=_zahl(request.GET.get("vorlage"))).first()
     formular = _formular(
         request,
-        initial={"inhalt": vorlage.inhalt if vorlage else "", "bereich": bereich},
+        initial={
+            "inhalt": vorlage.inhalt if vorlage else "",
+            "bereich": bereich,
+            "datum": timezone.localdate() if vorlage and vorlage.mit_datum else None,
+        },
     )
     return render(request, "seiten/neu.html", {"formular": formular, "vorlage": vorlage})
+
+
+def _nc_auswahl(request) -> list[dict]:
+    """Im Formular „Neue Seite“ gewählte Nextcloud-Dateien (``ordner_id|pfad``).
+
+    Geprüft wird erst beim Verknüpfen; ``ordner_id`` ist ``None``, wenn der Wert
+    kaputt ist, und führt dann zu „nicht verknüpft“.
+    """
+    auswahl, gesehen = [], set()
+    for wert in request.POST.getlist("nextcloud"):
+        if wert in gesehen:
+            continue
+        gesehen.add(wert)
+        ordner_id, _, pfad = wert.partition("|")
+        auswahl.append(
+            {
+                "wert": wert,
+                "ordner_id": _zahl(ordner_id),
+                "pfad": pfad,
+                "name": pfad.rsplit("/", 1)[-1] or wert,
+            }
+        )
+    return auswahl
 
 
 def _zahl(wert) -> int | None:
@@ -171,6 +211,7 @@ def bearbeiten(request, pk):
                     nur_betreuung=_nur_betreuung(formular, seite.nur_betreuung),
                     basis_stand_id=d["basis_stand_id"],
                     trotzdem=d["trotzdem"],
+                    datum=d["datum"],
                 )
             except dienste.Konflikt as konflikt:
                 return _konflikt(request, seite, formular, konflikt.aktuell)
@@ -185,6 +226,7 @@ def bearbeiten(request, pk):
                 "schlagworte": ", ".join(seite.schlagworte),
                 "bereich": seite.bereich,
                 "nur_betreuung": seite.nur_betreuung,
+                "datum": seite.datum,
                 "basis_stand_id": seite.aktueller_stand_id,
             },
         )
@@ -401,10 +443,12 @@ def bereich(request, pk):
             if ziel is None:
                 raise Http404
             return redirect(ziel)
+    # Datierte Seiten (etwa Protokolle) zuerst, die neueste oben; dann nach Titel.
     seiten = (
         sichtbare_seiten(request.user)
         .filter(bereich=bereich)
         .select_related("aktueller_stand__autor")
+        .order_by(F("datum").desc(nulls_last=True), "titel")
     )
     return render(
         request,

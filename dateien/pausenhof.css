@@ -407,7 +407,7 @@ img { max-width: 100%; height: auto; }
 /* --- Formulare ------------------------------------------------------------ */
 
 .feld { margin-bottom: 1rem; }
-.feld label { display: block; font-weight: 700; margin-bottom: .3rem; }
+.feld label, .feld__titel { display: block; font-weight: 700; margin-bottom: .3rem; }
 .feld input[type="text"],
 .feld input[type="email"],
 .feld input[type="password"],
@@ -495,6 +495,7 @@ select { max-width: 100%; }
 
 .seite { max-width: 46rem; }
 .seite__titel { font-size: 1.75rem; margin-bottom: .4rem; overflow-wrap: anywhere; }
+.seite__datum { font-weight: 600; margin: 0 0 .25rem; }
 .seite__meta { color: var(--leise); font-size: .9rem; margin: .5rem 0 1rem; }
 .seite__intern { font-weight: 700; color: var(--koralle-text); }
 

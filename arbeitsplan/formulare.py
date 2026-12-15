@@ -15,7 +15,7 @@ class KapitelFormular(SeitenFormular):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name in ("titel", "bereich", "nur_betreuung"):
+        for name in ("titel", "bereich", "nur_betreuung", "datum"):
             self.fields.pop(name, None)
 
 
@@ -90,6 +90,7 @@ class SteckbriefFormular(SeitenFormular):
     def __init__(self, plan, data=None, initial=None, vorhanden: Steckbrief | None = None):
         super().__init__(data, initial=initial)
         self.fields.pop("bereich", None)
+        self.fields.pop("datum", None)
         self.fields["titel"].help_text = "Gern wie bei QUA-LiS: „Motto – Untertitel“."
         self.fields["titel"].error_messages["required"] = "Bitte gib dem Vorhaben einen Titel."
         self.fields["inhalt"].label = "Weitere Hinweise"

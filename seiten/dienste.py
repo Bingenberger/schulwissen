@@ -82,7 +82,7 @@ def _neuer_stand(seite: Seite, autor) -> Stand:
 
 @transaction.atomic
 def anlegen(
-    autor, titel, inhalt, *, bereich=None, schlagworte=(), nur_betreuung=False,
+    autor, titel, inhalt, *, bereich=None, schlagworte=(), nur_betreuung=False, datum=None,
     beim_anlegen: Callable[[Seite], None] | None = None,
 ) -> Seite:  # fmt: skip
     """Neue Seite mit erstem Stand. ``beim_anlegen`` läuft vor dem ersten Stand,
@@ -93,6 +93,7 @@ def anlegen(
         schlagworte=_schlagworte(schlagworte),
         bereich=bereich,
         nur_betreuung=nur_betreuung,
+        datum=datum,
     )
     if beim_anlegen:
         beim_anlegen(seite)
@@ -102,10 +103,13 @@ def anlegen(
     return seite
 
 
+UNVERAENDERT = object()  # ``speichern(datum=…)`` nicht angegeben: Datum bleibt
+
+
 @transaction.atomic
 def speichern(
     seite, autor, *, titel, inhalt, schlagworte, bereich, nur_betreuung,
-    basis_stand_id: int | None, trotzdem: bool = False,
+    basis_stand_id: int | None, trotzdem: bool = False, datum=UNVERAENDERT,
     beim_speichern: Callable[[Seite], None] | None = None,
 ) -> Stand:  # fmt: skip
     """Seite speichern; ein neuer Stand entsteht nur bei einer Änderung.
@@ -131,6 +135,8 @@ def speichern(
     )
     seite.titel, seite.inhalt, seite.schlagworte = titel, inhalt, schlagworte
     seite.bereich, seite.nur_betreuung = bereich, nur_betreuung
+    if datum is not UNVERAENDERT:
+        seite.datum = datum  # wie der Bereich: kein neuer Stand
     seite.save()
     if geaendert or seite.aktueller_stand_id is None:
         stand = _neuer_stand(seite, autor)
