@@ -42,7 +42,8 @@ def _hauptnavigation(request, zusatz_navigation) -> list[NavEintrag]:
         eintraege.append(NavEintrag("Dateien", reverse(dateien), ansicht == dateien))
     for titel, name in zusatz_navigation:
         url = reverse(name)
-        eintraege.append(NavEintrag(titel, url, request.path.startswith(url)))
+        # Eine Zusatzseite unter „/“ wäre sonst überall aktiv.
+        eintraege.append(NavEintrag(titel, url, url != "/" and request.path.startswith(url)))
     return eintraege
 
 

@@ -312,7 +312,7 @@ Das brauchst du nicht einzurichten, aber gut zu wissen, wenn jemand fragt:
    Sitzung. Seiten mit Datum stehen in ihrem Bereich oben, die neueste zuerst.
 2. **Datei anhängen:** Beim Anlegen unter „Dateien anhängen (optional)“ oder
    später beim Bearbeiten unter „Datei anhängen“ und **Hochladen**. Mit
-   **Datei aus der Nextcloud wählen** lässt sich auch eine Nextcloud-Datei
+   **Aus der Nextcloud** lässt sich auch eine Nextcloud-Datei
    verknüpfen – schon beim Anlegen (**Auswählen**, verknüpft wird mit **Seite
    anlegen**) oder später auf der Seite (**Anhängen**).
 3. **Suchen:** Oben ins Suchfeld tippen. Schon beim Tippen erscheinen

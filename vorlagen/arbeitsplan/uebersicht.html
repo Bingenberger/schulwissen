@@ -46,7 +46,7 @@
         <h3 id="rituale-titel">Rituale <span class="leise">(laufen das ganze Jahr)</span></h3>
         <ul class="ap-rituale__liste">
           {% for z in u.rituale %}
-            <li><div class="ap-zeile__innen">
+            <li class="ap-zeile"><div class="ap-zeile__innen">
               <span class="ap-zeile__text">
                 <span aria-hidden="true">↻ </span><a href="{% url 'arbeitsplan:vorhaben' z.seite.pk %}">{{ z.seite.titel }}</a>
                 <span class="leise"> · {{ z.jahrgang }}{% if z.steckbrief.rhythmus %} · {{ z.steckbrief.rhythmus }}{% endif %}</span>

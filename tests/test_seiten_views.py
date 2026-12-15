@@ -694,12 +694,10 @@ def test_knoepfe_nur_einmal(client_kollegin, seite_mit_text):
     am Handy unter dem Titel (.nur-schmal), ab 64rem oben in der Randspalte (.nur-breit)."""
     html = _ansehen(client_kollegin, seite_mit_text)
     haupt, rand = html.split('<aside class="raster__rand"', 1)
+    reihen = re.findall(r'<div class="knopfreihe seite__aktionen ([\w-]+)">(.*?)</div>', html, re.S)
     for name in ("seiten:bearbeiten", "seiten:beschluss_eintragen"):
         url = reverse(name, args=[seite_mit_text.pk])
         assert html.count(f'href="{url}"') == 2
-        reihen = re.findall(
-            r'<div class="knopfreihe seite__aktionen ([\w-]+)">(.*?)</div>', html, re.S
-        )
         assert [k for k, inhalt in reihen if url in inhalt] == ["nur-schmal", "nur-breit"]
         assert url in haupt.split('class="knopfreihe seite__aktionen nur-schmal"', 1)[1]
         assert rand.split("</aside>")[0].count(url) == 1
@@ -751,6 +749,21 @@ def test_stand_knoepfe_ueber_dem_text(client_kollegin, seite_mit_text, kollegin)
     html = client_kollegin.get(url).content.decode()
     assert "raster--breit" in html and "raster__rand" not in html
     assert html.index("Diesen Stand wiederherstellen") < html.index('class="text"')
+
+
+def test_konflikt_knoepfe_vor_der_gegenueberstellung(client_kollegin, kollegin, betreuung):
+    seite = anlegen(kollegin, "Plan", "<p>Anfang</p>")
+    alt = _konflikt_herbeifuehren(seite, betreuung)
+    antwort = client_kollegin.post(
+        reverse("seiten:bearbeiten", args=[seite.pk]),
+        {"titel": "Plan", "inhalt": "<p>Meins</p>", "schlagworte": "", "basis_stand_id": alt},
+    )
+    assert antwort.status_code == 409
+    html = antwort.content.decode()
+    assert "raster--breit" in html and "raster__rand" not in html
+    vergleich = html.index('class="vergleich"')
+    assert html.index("Meine Änderungen trotzdem speichern") < vergleich
+    assert html.index("Verwerfen und neuen Stand ansehen") < vergleich
 
 
 def test_konto_ohne_inline_style(client_kollegin):

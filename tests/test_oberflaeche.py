@@ -45,6 +45,7 @@ def test_anmeldeseite_zeigt_nextcloud_nur_wenn_eingerichtet(client, db, settings
     # Mit Nextcloud ist „Mit Passwort anmelden“ eingeklappt.
     assert "Mit Passwort anmelden" in html
     assert not re.search(r"<details[^>]*\bopen\b", html)
+    assert 'style="' not in html.split("<main", 1)[1]  # keine Inline-Styles
 
 
 def test_anmeldeseite_zeigt_schulname(client, db):

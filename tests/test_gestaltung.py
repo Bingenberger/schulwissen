@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 
 import pytest
 from django.conf import settings
 from django.urls import reverse
 
 from seiten import dienste
+from seiten.beschluesse import eintragen
+from seiten.models import Gremium
 
 CSS = (settings.BASIS / "dateien" / "pausenhof.css").read_text()
 
@@ -101,3 +104,64 @@ def test_druck_hebt_das_raster_auch_auf_breitem_papier_auf():
 def test_suchfeld_zeigt_deutlichen_fokusring():
     regel = re.search(r"\.suchfeld:focus-within\s*\{([^}]*)\}", CSS)
     assert regel and re.search(r"outline:\s*3px solid var\(--text\)", regel.group(1))
+
+
+# --- Feinschliff aus der Abnahme (Task 7) --------------------------------------
+
+
+def _regel(selektor: str) -> str:
+    """Rumpf der ersten Regel, deren Selektorliste genau mit ``selektor`` beginnt."""
+    treffer = re.search(r"(?:^|\n)\s*" + re.escape(selektor) + r"\s*\{([^}]*)\}", CSS)
+    assert treffer, selektor
+    return treffer.group(1)
+
+
+def test_nur_breit_ohne_subpixel_fuge():
+    assert "max-width: 63.999rem" not in CSS
+    assert re.search(r"@media not all and \(min-width: 64rem\) \{\s*\n\s*\.nur-breit", CSS)
+
+
+def test_kopflinks_normal_aktiver_kraeftig():
+    assert "font-weight: 400" in _regel(".kopf__link")
+    assert "font-weight: 650" in _regel('.kopf__link[aria-current="page"]')
+
+
+def test_unterbereiche_in_der_liste_unterstrichen():
+    assert "text-decoration: underline" in _regel(".liste-ruhig__neben a")
+
+
+def test_pflegeknoepfe_ohne_abstand_unten():
+    assert "margin-bottom: 0" in _regel(".pflege__knoepfe")
+
+
+def test_lange_woerter_in_rand_und_listen_getrennt():
+    assert "hyphens: auto" in _regel(".raster__rand")
+    assert "hyphens: auto" in _regel(".liste-ruhig")
+
+
+def test_keine_ungenutzten_kachelreihen():
+    assert ".kacheln" not in CSS
+
+
+def test_suchtreffer_titel_bricht_neben_dem_symbol_um(client_kollegin, seite):
+    assert "min-width: 0" in _regel(".treffer__titeltext")
+    html = client_kollegin.get(reverse("suche:ergebnisse"), {"q": "Elternbrief"}).content.decode()
+    assert '<span class="treffer__titeltext">Elternbrief</span>' in html
+
+
+def test_suchtreffer_siegel_folgt_dem_titel(client_kollegin, kollegin, seite):
+    seite.refresh_from_db()
+    eintragen(seite, kollegin, gremium=Gremium.objects.first(), datum=date(2026, 12, 3))
+    html = client_kollegin.get(reverse("suche:ergebnisse"), {"q": "Elternbrief"}).content.decode()
+    titel = html.split('<span class="treffer__titeltext">', 1)[1].split("</a>", 1)[0]
+    assert titel.startswith("Elternbrief <span class=\"siegel\">") and "Beschlossen" in titel
+
+
+def test_arbeitsplan_zeilen_hervorgehoben():
+    assert ".ap-zeile:hover, .ap-zeile:focus-within" in CSS
+
+
+def test_druck_ohne_handy_aktionen():
+    """Hochformat ist schmaler als 64rem: Ohne eigene Regel kämen Bearbeiten & Co. aufs Papier."""
+    druck = CSS.split("@media print {", 1)[1]
+    assert re.search(r"\.nur-schmal \{ display: none !important; \}", druck)

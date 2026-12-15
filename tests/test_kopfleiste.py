@@ -2,11 +2,13 @@
 
 import re
 
+from django.contrib.auth.models import AnonymousUser
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from kern import zusatz
+from kern.kontext import _hauptnavigation, oberflaeche
 
 
 def _nav(html: str) -> str:
@@ -54,8 +56,6 @@ def test_aktiv_start_und_zusatz(client_kollegin, test_zusatz):
     assert nav.count('aria-current="page"') == 1
     zusatz.schalten("testfunktion", True)
     # Die Testseite antwortet ohne Vorlage; darum die Kontextvariable prüfen.
-    from kern.kontext import oberflaeche
-
     anfrage = client_kollegin.get("/zusatz-test/").wsgi_request
     eintraege = list(oberflaeche(anfrage)["hauptnavigation"])
     assert [e.titel for e in eintraege if e.aktiv] == ["Testseite"]
@@ -92,12 +92,17 @@ def test_navigation_kostet_hoechstens_eine_abfrage(client_kollegin):
 
 
 def test_abgemeldet_leer(rf, db):
-    from django.contrib.auth.models import AnonymousUser
-
-    from kern.kontext import oberflaeche
-
     anfrage = rf.get("/")
     anfrage.user = AnonymousUser()
     with CaptureQueriesContext(connection) as abfragen:
         assert list(oberflaeche(anfrage)["hauptnavigation"]) == []
     assert not [q for q in abfragen.captured_queries if "suchordner" in q["sql"]]
+
+
+def test_zusatzeintrag_unter_wurzel_nie_aktiv(client_kollegin):
+    """Ein Zusatzeintrag mit der URL „/“ würde sonst auf jeder Seite hervorgehoben."""
+    anfrage = client_kollegin.get(reverse("seiten:bereiche")).wsgi_request
+    eintraege = _hauptnavigation(anfrage, [("Wurzel", "kern:startseite")])
+    assert eintraege[-1].titel == "Wurzel" and eintraege[-1].url == "/"
+    assert not eintraege[-1].aktiv
+    assert [e.titel for e in eintraege if e.aktiv] == ["Bereiche"]

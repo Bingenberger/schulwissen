@@ -190,7 +190,7 @@ img { max-width: 100%; height: auto; }
   padding: .4rem .75rem;
   border-radius: 8px;
   color: var(--text);
-  font-weight: 600;
+  font-weight: 400;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -274,6 +274,7 @@ img { max-width: 100%; height: auto; }
   border-top: 1px solid var(--linie);
   font-size: .95rem;
   overflow-wrap: anywhere;
+  hyphens: auto; /* lang="de": lange Komposita mit Trennstrich, wo der Browser es kann */
 }
 @media (min-width: 64rem) {
   .raster:not(.raster--breit) {
@@ -323,6 +324,7 @@ img { max-width: 100%; height: auto; }
   padding: 0;
   border-top: 1px solid var(--linie);
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .liste-ruhig__zeile {
   display: flex;
@@ -337,6 +339,8 @@ img { max-width: 100%; height: auto; }
 .liste-ruhig a:hover, .liste-ruhig a:focus-visible,
 .randliste a:hover, .randliste a:focus-visible { color: var(--koralle-text); text-decoration: underline; }
 .liste-ruhig__neben { color: var(--leise); font-size: .88rem; }
+/* Links neben dem Haupteintrag (z. B. Unterbereiche) leise unterstrichen, damit sie sich von „ · “ abheben. */
+.liste-ruhig__neben a { text-decoration: underline; text-decoration-color: var(--linie); text-decoration-thickness: 2px; text-underline-offset: .2em; }
 
 /* Kleine Farbpunkte der Bereiche (Reihenfolge wie {% cycle %}) */
 .farbpunkt {
@@ -356,7 +360,8 @@ img { max-width: 100%; height: auto; }
 @media (min-width: 64rem) {
   .nur-schmal { display: none !important; }
 }
-@media (max-width: 63.999rem) {
+/* Genau das Gegenteil von „min-width: 64rem“: keine Lücke bei Bruchteilen eines Pixels. */
+@media not all and (min-width: 64rem) {
   .nur-breit { display: none !important; }
   /* Hat der Rand nur Breitbild-Inhalt (z. B. den Gremienfilter), bleibt er am Handy weg. */
   .raster__rand:not(:has(> :not(.nur-breit))) { display: none; }
@@ -528,16 +533,7 @@ img { max-width: 100%; height: auto; }
   text-decoration: none;
 }
 
-/* Kacheln: Pastellflächen mit großem Symbol, z. B. auf der Startseite. */
-.kacheln {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .75rem;
-  margin: 1rem 0 1.5rem;
-}
-@media (min-width: 40rem) {
-  .kacheln { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
+/* Kacheln: Pastellflächen mit großem Symbol (Vorlagenwahl bei „Neue Seite“). */
 .kachel {
   display: flex;
   flex-direction: column;
@@ -699,6 +695,7 @@ select { max-width: 100%; }
 .empfang h1 { text-align: center; }
 .empfang__unterzeile { text-align: center; color: var(--leise); margin-bottom: 1.5rem; }
 .empfang__fuss { text-align: center; margin-top: 1.25rem; }
+.empfang__hinweis { text-align: center; margin: .6rem 0 0; }
 
 .aufklapp { margin-top: 1.25rem; }
 .aufklapp > summary {
@@ -777,14 +774,13 @@ select { max-width: 100%; }
 .titelzeile h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .titelzeile > .knopfreihe { margin: 0; }
 
-ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
-.kachel small { font-weight: 600; color: var(--leise); }
+.vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .vorlagen { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .75rem; margin: 1rem 0; }
 .vorlagen .kachel { height: 100%; }
 .unterbereiche { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1.25rem; }
 
 /* Einfache Listen (Seiten in einem Bereich, Verlauf) */
-.liste { list-style: none; margin: 0 0 1rem; padding: 0; }
+.liste { list-style: none; margin: 0 0 1rem; padding: 0; overflow-wrap: anywhere; hyphens: auto; }
 .liste > li + li { margin-top: .6rem; }
 .liste__punkt {
   display: block;
@@ -847,7 +843,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .verwandt-hand > .leise { font-size: .9rem; }
 .seitenwahl { position: relative; max-width: 30rem; }
 .seitenwahl .suchfeld { padding-right: .25rem; }
-.seitenwahl__knopf { min-height: 2.2rem; padding: .3rem .9rem; box-shadow: none; }
+.seitenwahl__knopf { min-height: 2.2rem; padding: .3rem .9rem; }
 
 /* Schlagwort-Eingabe (oberflaeche.js) */
 .schlagwort-feld { position: relative; }
@@ -991,6 +987,11 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 /* Im Dateidialog steht der Knopf unter dem Namen, damit lange Dateinamen Platz haben. */
 .dateidialog .anhaenge__liste li { grid-template-columns: auto minmax(0, 1fr); }
 .dateidialog .anhaenge__liste li > :is(form, button) { grid-column: 2; justify-self: start; }
+/* In der 300-px-Randspalte ebenso: Sonst bleiben für lange Dateinamen nur gut 100 px. */
+@media (min-width: 64rem) {
+  .raster__rand .anhaenge__liste li { grid-template-columns: auto minmax(0, 1fr); }
+  .raster__rand .anhaenge__liste li > form { grid-column: 2; justify-self: start; }
+}
 .anhaenge__hochladen input[type="file"], .seitenformular input[type="file"] { max-width: 100%; }
 #dateidialog > .dateidialog { margin-top: .75rem; }
 .raster__rand .dateidialog { padding: .9rem; }
@@ -1001,6 +1002,9 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .suchseite__feld .knopf { min-height: 2.2rem; }
 .suchseite__beispiele { justify-content: center; }
 .treffer .liste__titel { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; overflow-wrap: anywhere; }
+/* Langer Titel bricht neben dem Symbol um, statt das Symbol allein in einer Zeile zu lassen. */
+.treffer__titeltext { flex: 1 1 0; min-width: 0; }
+.treffer__titeltext .siegel { margin-left: .3rem; vertical-align: .1em; }
 .treffer__auszug { display: block; margin: .25rem 0; overflow-wrap: anywhere; }
 .treffer mark, .vorschlaege mark { background: var(--vanille); color: var(--text); border-radius: 4px; padding: 0 .1em; }
 .kopf__suche { position: relative; }
@@ -1145,7 +1149,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .pflege__kopf b { overflow-wrap: anywhere; }
 .pflege__kopf small { overflow-wrap: anywhere; }
 .pflege__bearbeiten { margin-left: auto; font-weight: 650; display: inline-flex; align-items: center; gap: .35rem; }
-.pflege__knoepfe { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem .9rem; margin-top: .6rem; }
+.pflege__knoepfe { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem .9rem; margin-top: .6rem; margin-bottom: 0; }
 .pflege__knoepfe form { margin: 0; display: flex; gap: .4rem; }
 .pflege__pfeil {
   display: inline-grid; place-items: center;
@@ -1319,10 +1323,17 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-jahrgaenge a { min-width: 2.75rem; min-height: 2.75rem; display: inline-grid; place-items: center; font-size: .95rem; }
 .ap-jahrgaenge__titel { font-weight: 650; }
 .ap-rituale h3, .ap-gruppe h3 { margin: 0 0 .5rem; }
-.ap-rituale__liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.ap-rituale__liste { list-style: none; margin: 0; padding: 0; }
+/* Die Liste bleibt schmal genug, dass ↑/↓ nah bei ihrem Titel stehen. */
+.ap-rituale, .ap-gruppe, .ap-abdeckung { max-width: 60rem; }
 .ap-gruppe { margin: 1.5rem 0; }
 .ap-gruppe__liste { margin: 0; padding-left: 1.6rem; }
-.ap-zeile { padding: .4rem 0; border-bottom: 1px solid var(--linie); }
+.ap-zeile { padding: .4rem .5rem; border-bottom: 1px solid var(--linie); border-radius: 6px; }
+.ap-rituale__liste > .ap-zeile:last-child { border-bottom: 0; }
+/* Zeile hervorheben, auf der Maus oder Tastatur gerade ist: ↑/↓ gehören sichtbar zu ihr. */
+@media screen {
+  .ap-zeile:hover, .ap-zeile:focus-within { background: rgb(255 225 211 / .55); }
+}
 .ap-zeile::marker { font-weight: 650; }
 .ap-zeile__text .ap-marke { margin-left: .3rem; }
 .ap-zeile__knoepfe { display: flex; gap: .4rem; margin: .3rem 0 0; }
@@ -1382,6 +1393,8 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   .inhalt, .rahmen { max-width: none; margin: 0; padding: 0; }
   /* Kopfleiste und Randspalte verschwinden, der Inhalt füllt die Breite. */
   .kopf, .kopf__menue, .raster__rand { display: none !important; }
+  /* Die Handy-Kopien der Randaktionen (Bearbeiten, Neue Seite …) auf schmalem Papier ebenso. */
+  .nur-schmal { display: none !important; }
   .raster, .raster:not(.raster--breit) { display: block; max-width: none; }
   .lesespalte { max-width: none; }
   .karte { box-shadow: none; border: 1px solid #999; }

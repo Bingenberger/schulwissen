@@ -6,6 +6,7 @@ import pytest
 from django.contrib.messages import get_messages
 from django.urls import reverse
 
+from seiten.dienste import anlegen
 from seiten.models import Anhang, Seite
 
 
@@ -17,13 +18,21 @@ def dateien(fake_dav):
     return fake_dav
 
 
+def test_seite_hat_kurzen_nextcloud_knopf(client_kollegin, kollegin):
+    seite = anlegen(kollegin, "Mit Dateien", "<p>x</p>")
+    html = client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])).content.decode()
+    assert "</svg>Aus der Nextcloud\n" in html
+    assert "Datei aus der Nextcloud wählen" not in html
+
+
 def dialog(client, ordner_id=0, **abfrage):
     return client.get(reverse("nextcloud:dialog", args=[ordner_id]), {"neu": "1", **abfrage})
 
 
 def test_neue_seite_hat_nextcloud_knopf(client_kollegin):
     html = client_kollegin.get(reverse("seiten:neu"), {"vorlage": ""}).content.decode()
-    assert "Datei aus der Nextcloud wählen" in html
+    assert "</svg>Aus der Nextcloud\n" in html
+    assert "Datei aus der Nextcloud wählen" not in html  # kurz, wie es die Schule wünscht
     assert reverse("nextcloud:dialog", args=[0]) + "?neu=1" in html
     assert 'id="nc-auswahl"' in html
 
