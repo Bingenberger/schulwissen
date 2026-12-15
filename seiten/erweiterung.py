@@ -31,6 +31,8 @@ class BeschlussZeile:
 
 class Seitenerweiterung:
     schluessel: str = ""
+    # Titel einer eigenen Gruppe in der Suche; leer heißt: Treffer bleiben unter „Seiten“.
+    suchgruppe: str = ""
 
     def aktiv(self) -> bool:
         """Ausgeschaltet sind die Seiten aus ``seiten()`` für niemanden sichtbar."""

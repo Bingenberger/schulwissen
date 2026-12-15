@@ -11,6 +11,7 @@ from seiten.erweiterung import BeschlussZeile, Seitenerweiterung
 
 class ArbeitsplanErweiterung(Seitenerweiterung):
     schluessel = "arbeitsplan"
+    suchgruppe = "Arbeitspläne"
 
     def aktiv(self) -> bool:
         return zusatz.ist_an("arbeitsplaene")
