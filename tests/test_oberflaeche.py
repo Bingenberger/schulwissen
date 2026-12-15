@@ -356,3 +356,11 @@ def test_eingabefelder_jeder_art_sind_gestaltet(typ):
     css = (django_settings.BASIS / "dateien" / "pausenhof.css").read_text()
     regel = re.search(r"((?:\.feld [^{]+,\s*)*\.feld select)\s*\{", css)
     assert regel and f'.feld input[type="{typ}"]' in regel.group(1)
+
+
+def test_basis_hat_vorschaudialog(client_kollegin):
+    html = client_kollegin.get(reverse("kern:startseite")).content.decode()
+    assert '<dialog id="vorschau" class="vorschau" aria-labelledby="vorschau-titel"' in html
+    teil = html.split('<dialog id="vorschau"', 1)[1].split("</dialog>", 1)[0]
+    assert 'data-vorschau-zu' in teil and "Schließen" in teil
+    assert "data-vorschau-inhalt" in teil

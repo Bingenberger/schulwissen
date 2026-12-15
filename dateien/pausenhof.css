@@ -1101,3 +1101,40 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   overflow-wrap: anywhere;
 }
 .vorschau__knoepfe { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 0; }
+
+/* Vorschaufenster (<dialog id="vorschau">): mobil bildschirmfüllend, ab 48rem als Fenster */
+dialog.vorschau {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  background: var(--grund);
+  color: var(--text);
+  overflow: auto;
+}
+dialog.vorschau[open] { display: flex; flex-direction: column; }
+dialog.vorschau::backdrop { background: rgb(59 47 42 / .6); }
+html:has(dialog.vorschau[open]) { overflow: hidden; }
+.vorschau__zu { position: absolute; top: 1rem; right: 1rem; }
+.vorschau__inhalt { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.vorschau__inhalt .vorschau__titel { min-height: 2.75rem; padding-right: 9rem; }
+.vorschau__inhalt > .vorschau { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .75rem; }
+.vorschau__inhalt > .vorschau > * { margin-bottom: 0; }
+.vorschau__inhalt .vorschau__rahmen { flex: 1 1 auto; height: auto; min-height: 20rem; }
+@media (min-width: 48rem) {
+  dialog.vorschau {
+    width: min(60rem, calc(100% - 3rem));
+    height: fit-content;
+    max-height: calc(100dvh - 3rem);
+    margin: auto;
+    padding: 1.25rem 1.5rem 1.5rem;
+    border: 2px solid var(--sand);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 0 var(--sand);
+  }
+  dialog.vorschau:has(.vorschau__rahmen) { height: calc(100dvh - 3rem); }
+  .vorschau__zu { top: 1.25rem; right: 1.5rem; }
+}

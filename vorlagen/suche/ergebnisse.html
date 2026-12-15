@@ -20,7 +20,7 @@
       <h2 class="treffer-gruppe__titel" id="gruppe-{{ g.schluessel }}">{{ g.titel }} ({{ g.anzahl }})</h2>
       <ul class="liste treffer">
         {% for t in g.treffer %}
-          <li><a class="liste__punkt" href="{{ t.url }}"{% if t.art == "datei" %} rel="noopener" target="_blank"{% endif %}>
+          <li><a class="liste__punkt" href="{{ t.url }}"{% if t.art == "datei" %} rel="noopener" target="_blank"{% if t.datei_id %} data-vorschau="{% url 'nextcloud:datei_vorschau' t.datei_id %}"{% endif %}{% endif %}>
             <span class="liste__titel">
               <svg class="symbol" aria-hidden="true"><use href="#s-{% if t.art == 'datei' %}wolke{% elif t.art == 'anhang' %}datei{% else %}buch{% endif %}"></use></svg>
               {{ t.titel }}

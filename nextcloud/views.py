@@ -87,7 +87,7 @@ def uebersicht(request):
             o.dateien.order_by(F("geaendert").desc(nulls_last=True), "name", "pk")[:PRO_ORDNER]
         )
         eintraege = [
-            {"name": d.name, "link": client.weblink(d.pfad, basis) if basis else ""}
+            {"pk": d.pk, "name": d.name, "link": client.weblink(d.pfad, basis) if basis else ""}
             for d in dateien
         ]
         ordner.append({"ordner": o, "dateien": eintraege})

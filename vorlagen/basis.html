@@ -78,5 +78,10 @@
     <p></p>
     <button class="knopf-zweit" type="button" data-netzfehler-zu>Schließen</button>
   </div>
+  {# Vorschaufenster für Anhänge und Nextcloud-Dateien (oberflaeche.js lädt den Inhalt). #}
+  <dialog id="vorschau" class="vorschau" aria-labelledby="vorschau-titel">
+    <button class="knopf-zweit vorschau__zu" type="button" data-vorschau-zu><svg class="symbol" aria-hidden="true"><use href="#s-kreuz"></use></svg>Schließen</button>
+    <div class="vorschau__inhalt" data-vorschau-inhalt></div>
+  </dialog>
 </body>
 </html>

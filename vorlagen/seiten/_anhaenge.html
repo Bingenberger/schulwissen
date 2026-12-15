@@ -12,14 +12,14 @@
             {% if a.art == "nextcloud" %}
               {% nextcloud_link a.nextcloud_pfad as nc_adresse %}
               {% if nc_adresse %}
-                <a href="{{ nc_adresse }}" target="_blank" rel="noopener">{{ a.name }}</a>
+                <a href="{{ nc_adresse }}" target="_blank" rel="noopener" data-vorschau="{% url 'seiten:anhang_vorschau' a.pk %}">{{ a.name }}</a>
                 <span class="leise">aus der Nextcloud</span>
               {% else %}
                 <span>{{ a.name }}</span>
                 <span class="leise">aus der Nextcloud (zurzeit nicht erreichbar)</span>
               {% endif %}
             {% else %}
-              <a href="{% url 'seiten:anhang_laden' a.pk %}">{{ a.name }}</a>
+              <a href="{% url 'seiten:anhang_laden' a.pk %}" data-vorschau="{% url 'seiten:anhang_vorschau' a.pk %}">{{ a.name }}</a>
               <span class="leise">{{ a.groesse|filesizeformat }}</span>
             {% endif %}
             {% if darf_bearbeiten %}

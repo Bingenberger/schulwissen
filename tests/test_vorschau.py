@@ -397,3 +397,68 @@ def test_vorschau_braucht_anmeldung(client, kollegin, suchordner):
         antwort = client.get(url)
         assert antwort.status_code == 302
         assert "/anmelden" in antwort.url
+
+
+# --- Vorschaufenster im Browser (Links mit data-vorschau) ----------------------
+
+
+def _such_datei(ordner, pfad, text):
+    from django.contrib.postgres.search import SearchVector
+    from django.db.models import Value
+
+    d = NextcloudDatei.objects.create(
+        ordner=ordner, pfad=pfad, name=pfad.rsplit("/", 1)[-1], suchtext=text
+    )
+    NextcloudDatei.objects.filter(pk=d.pk).update(
+        suchvektor=SearchVector(Value(d.name), weight="A", config="german")
+        + SearchVector(Value(text), weight="C", config="german")
+    )
+    return d
+
+
+def test_anhaenge_haben_vorschau_link(client_kollegin, seite, nc_zugang, suchordner):
+    upload = hochgeladen(seite, "Plan.pdf", PDF)
+    nc = verknuepft(seite, "Kollegium/Konzepte/Medien.docx")
+    html = client_kollegin.get(reverse("seiten:ansehen", args=[seite.pk])).content.decode()
+    assert (
+        f'<a href="{reverse("seiten:anhang_laden", args=[upload.pk])}" '
+        f'data-vorschau="{reverse("seiten:anhang_vorschau", args=[upload.pk])}">Plan.pdf</a>'
+    ) in html
+    assert (
+        '<a href="https://cloud.example.org/apps/files/'
+        '?dir=/Kollegium/Konzepte&amp;scrollto=Medien.docx" target="_blank" rel="noopener" '
+        f'data-vorschau="{reverse("seiten:anhang_vorschau", args=[nc.pk])}">Medien.docx</a>'
+    ) in html
+
+
+def test_suchtreffer_nextcloud_mit_vorschau(client_kollegin, kollegin, nc_zugang, suchordner):
+    datei = _such_datei(suchordner, "Kollegium/Zirkus.txt", "Zirkusprojekt Ablauf")
+    dienste.anlegen(kollegin, "Zirkusseite", "<p>Zirkusprojekt</p>")
+    erwartet = f'data-vorschau="{reverse("nextcloud:datei_vorschau", args=[datei.pk])}"'
+
+    html = client_kollegin.get(reverse("suche:ergebnisse"), {"q": "Zirkusprojekt"}).content.decode()
+    assert html.count("data-vorschau=") == 1
+    assert erwartet in html
+    assert "https://cloud.example.org/apps/files/?dir=/Kollegium&amp;scrollto=Zirkus.txt" in html
+
+    html = client_kollegin.get(reverse("suche:vorschlaege"), {"q": "Zirkus"}).content.decode()
+    assert html.count("data-vorschau=") == 1
+    assert erwartet in html
+
+
+def test_dateien_uebersicht_mit_vorschau(client_kollegin, nc_zugang, suchordner):
+    datei = NextcloudDatei.objects.create(
+        ordner=suchordner, pfad="Kollegium/Plan.pdf", name="Plan.pdf"
+    )
+    html = client_kollegin.get(reverse("nextcloud:uebersicht")).content.decode()
+    assert (
+        'href="https://cloud.example.org/apps/files/?dir=/Kollegium&amp;scrollto=Plan.pdf"'
+    ) in html
+    assert f'data-vorschau="{reverse("nextcloud:datei_vorschau", args=[datei.pk])}"' in html
+
+
+def test_vorschlaege_gruppe_ohne_presentation(client_kollegin, kollegin, nc_zugang, suchordner):
+    _such_datei(suchordner, "Kollegium/Zirkus.txt", "Zirkusprojekt Ablauf")
+    html = client_kollegin.get(reverse("suche:vorschlaege"), {"q": "Zirkus"}).content.decode()
+    assert '<li class="vorschlaege__gruppe">' in html
+    assert 'role="presentation"' not in html

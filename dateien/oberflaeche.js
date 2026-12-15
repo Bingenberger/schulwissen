@@ -416,6 +416,104 @@
     }
   });
 
+  // Vorschaufenster: Ein normaler Klick auf einen Link mit data-vorschau lädt
+  // die Vorschau in das <dialog id="vorschau">. Strg/⌘/Umschalt/Alt-Klick,
+  // Mittelklick und Seiten ohne JavaScript nutzen weiter das href des Links.
+  let vorschauAusloeser = null;
+  let vorschauNummer = 0;
+
+  function vorschauFuellen(inhalt, titelText, text, link) {
+    const titel = document.createElement("h2");
+    titel.className = "vorschau__titel";
+    titel.id = "vorschau-titel";
+    titel.textContent = titelText;
+    const absatz = document.createElement("p");
+    absatz.className = "leise";
+    absatz.textContent = text;
+    inhalt.replaceChildren(titel, absatz);
+    if (link) {
+      const weiter = document.createElement("a");
+      weiter.className = "knopf-zweit";
+      weiter.href = link.href;
+      if (link.target) {
+        weiter.target = link.target;
+        weiter.rel = "noopener";
+      }
+      weiter.textContent = "Datei so öffnen";
+      const zeile = document.createElement("p");
+      zeile.className = "vorschau__knoepfe";
+      zeile.appendChild(weiter);
+      inhalt.appendChild(zeile);
+    }
+  }
+
+  function vorschauOeffnen(link) {
+    const fenster = document.getElementById("vorschau");
+    const inhalt = fenster && fenster.querySelector("[data-vorschau-inhalt]");
+    if (!inhalt || typeof fenster.showModal !== "function") return false;
+    const nummer = ++vorschauNummer;
+    vorschauAusloeser = link;
+    vorschauFuellen(inhalt, "Vorschau", "Die Vorschau wird geladen …");
+    if (!fenster.open) fenster.showModal();
+    fenster.querySelector("[data-vorschau-zu]").focus();
+    fetch(link.dataset.vorschau, { credentials: "same-origin" })
+      .then((r) => {
+        // Umgeleitet (z. B. zur Anmeldung) zählt als Fehler.
+        if (!r.ok || r.redirected) throw new Error(String(r.status));
+        return r.text();
+      })
+      .then((html) => {
+        if (nummer === vorschauNummer && fenster.open) inhalt.innerHTML = html;
+      })
+      .catch(() => {
+        if (nummer !== vorschauNummer || !fenster.open) return;
+        vorschauFuellen(
+          inhalt,
+          "Vorschau",
+          "Die Vorschau konnte nicht geladen werden. Du kannst die Datei trotzdem öffnen.",
+          link
+        );
+      });
+    return true;
+  }
+
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest && e.target.closest("a[data-vorschau]");
+    if (!link || e.defaultPrevented) return;
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (vorschauOeffnen(link)) e.preventDefault();
+  });
+
+  document.addEventListener("click", (e) => {
+    const fenster = document.getElementById("vorschau");
+    if (!fenster || !fenster.open) return;
+    if (e.target.closest && e.target.closest("[data-vorschau-zu]")) {
+      fenster.close();
+      return;
+    }
+    // Klick auf den abgedunkelten Hintergrund (außerhalb des Fensters).
+    if (e.target === fenster) {
+      const r = fenster.getBoundingClientRect();
+      const drinnen =
+        e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!drinnen) fenster.close();
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const fenster = document.getElementById("vorschau");
+    if (!fenster) return;
+    fenster.addEventListener("close", () => {
+      // Das close-Ereignis kommt verzögert; ist das Fenster schon wieder offen, nichts tun.
+      if (fenster.open) return;
+      vorschauNummer++; // laufende Anfrage verwerfen
+      fenster.querySelector("[data-vorschau-inhalt]").replaceChildren();
+      const link = vorschauAusloeser;
+      vorschauAusloeser = null;
+      if (link && link.isConnected) link.focus();
+    });
+  });
+
   function aufbauen(wurzel) {
     wurzel.querySelectorAll("[data-kopieren]").forEach(kopierknopfAufbauen);
     wurzel.querySelectorAll(".schlagwort-feld").forEach(schlagworteAufbauen);

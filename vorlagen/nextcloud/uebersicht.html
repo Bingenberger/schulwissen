@@ -28,7 +28,7 @@
             <li class="liste__punkt">
               <svg class="symbol" aria-hidden="true"><use href="#s-datei"></use></svg>
               {% if d.link %}
-                <a class="liste__titel" href="{{ d.link }}" target="_blank" rel="noopener">{{ d.name }}</a>
+                <a class="liste__titel" href="{{ d.link }}" target="_blank" rel="noopener" data-vorschau="{% url 'nextcloud:datei_vorschau' d.pk %}">{{ d.name }}</a>
               {% else %}
                 <span class="liste__titel">{{ d.name }}</span>
                 <span class="leise">aus der Nextcloud (zurzeit nicht erreichbar)</span>
