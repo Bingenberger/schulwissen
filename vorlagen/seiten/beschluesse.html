@@ -1,16 +1,11 @@
 {% extends "basis.html" %}
 {% block titel %}Beschlüsse{% endblock %}
 
+{% block form %}rand{% endblock %}
+
 {% block inhalt %}
 <h1>Beschlüsse</h1>
-<form method="get" class="knopfreihe">
-  <label for="gremium">Gremium</label>
-  <select id="gremium" name="gremium" onchange="this.form.submit()">
-    <option value="">Alle</option>
-    {% for g in gremien %}<option value="{{ g.pk }}"{% if g == gewaehlt %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
-  </select>
-  <noscript><button class="knopf-zweit" type="submit">Anzeigen</button></noscript>
-</form>
+<div class="nur-schmal">{% include "seiten/_gremienfilter.html" with kennung="schmal" %}</div>
 {% if zeilen %}
   <ul class="liste">
     {% for z in zeilen %}
@@ -27,4 +22,11 @@
     <p>Auf einer Seite kannst du mit „Beschluss eintragen“ festhalten, was beschlossen wurde.</p>
   </div>
 {% endif %}
+{% endblock %}
+
+{% block rand %}
+<section class="rand-abschnitt nur-breit" aria-labelledby="filter-titel">
+  <h2 class="rand-abschnitt__titel" id="filter-titel">Filtern</h2>
+  {% include "seiten/_gremienfilter.html" with kennung="rand" %}
+</section>
 {% endblock %}

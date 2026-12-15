@@ -1,7 +1,7 @@
 {% comment %}Knöpfe einer Zeile in Bereiche/Gremien/Vorlagen: Sortieren, Umbenennen, Löschen.
 Erwartet: o (Objekt), einzahl ("bereich" …), erster, letzter, umbenennen (bool), verboten (Text oder leer).{% endcomment %}
 {% with verschieben="verwaltung:"|add:einzahl|add:"_verschieben" loeschen="verwaltung:"|add:einzahl|add:"_loeschen" umbenennen_url="verwaltung:"|add:einzahl|add:"_umbenennen" %}
-<div class="pflege__knoepfe">
+<div class="knopfreihe pflege__knoepfe">
   <form method="post" action="{% url verschieben o.pk %}">{% csrf_token %}
     <button class="pflege__pfeil" type="submit" name="richtung" value="hoch"{% if erster %} disabled{% endif %}>
       <svg class="symbol pflege__hoch" aria-hidden="true"><use href="#s-runter"></use></svg><span class="unsichtbar">„{{ o.name }}“ nach oben</span>

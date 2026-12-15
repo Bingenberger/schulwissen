@@ -1,0 +1,11 @@
+{# Gremienfilter der Beschlussliste (GET). Erwartet: kennung (für eindeutige ids). Ohne JavaScript schickt „Anzeigen“ ab. #}
+<form method="get" action="{% url 'seiten:beschluesse' %}" class="gremienfilter">
+  <label for="gremium-{{ kennung }}">Gremium</label>
+  <div class="knopfreihe">
+    <select id="gremium-{{ kennung }}" name="gremium" data-sofort-absenden>
+      <option value="">Alle</option>
+      {% for g in gremien %}<option value="{{ g.pk }}"{% if g == gewaehlt %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
+    </select>
+    <noscript><button class="knopf-zweit" type="submit">Anzeigen</button></noscript>
+  </div>
+</form>

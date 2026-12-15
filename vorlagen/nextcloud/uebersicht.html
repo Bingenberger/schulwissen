@@ -19,6 +19,7 @@
     <p>Die Betreuung hat noch keine Nextcloud-Ordner freigegeben.</p>
   </div>
 {% else %}
+  <div class="dateiordner-raster">
   {% for o in ordner %}
     <section class="dateiordner">
       <h2>{{ o.ordner.name }}</h2>
@@ -41,5 +42,6 @@
       {% endif %}
     </section>
   {% endfor %}
+  </div>
 {% endif %}
 {% endblock %}

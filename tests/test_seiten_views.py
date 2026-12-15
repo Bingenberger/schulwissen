@@ -729,3 +729,32 @@ def test_neu_felder_links_bereich_dateien_anlegen_rechts(client_kollegin):
     assert form < html.index('name="inhalt"') < rand
     for teil in ('name="bereich"', 'name="dateien"', 'id="nc-auswahl"', "Seite anlegen"):
         assert rand < html.index(teil) < ende, teil
+
+
+# --- Neugestaltung: Verlauf, Stand, Konflikt, Konto ---------------------------
+
+
+def test_verlauf_breit(client_kollegin, seite_mit_text):
+    html = client_kollegin.get(reverse("seiten:verlauf", args=[seite_mit_text.pk])).content.decode()
+    assert "raster--breit" in html and "raster__rand" not in html
+    stand = reverse("seiten:stand", args=[seite_mit_text.pk, seite_mit_text.aktueller_stand_id])
+    assert stand in html
+
+
+def test_stand_knoepfe_ueber_dem_text(client_kollegin, seite_mit_text, kollegin):
+    alt = seite_mit_text.aktueller_stand_id
+    speichern(
+        seite_mit_text, kollegin, titel="Regenpause", inhalt="<p>Neu</p>", schlagworte=[],
+        bereich=None, nur_betreuung=False, basis_stand_id=alt,
+    )  # fmt: skip
+    url = reverse("seiten:stand", args=[seite_mit_text.pk, alt])
+    html = client_kollegin.get(url).content.decode()
+    assert "raster--breit" in html and "raster__rand" not in html
+    assert html.index("Diesen Stand wiederherstellen") < html.index('class="text"')
+
+
+def test_konto_ohne_inline_style(client_kollegin):
+    for name in ("kern:konto", "kern:passwort_aendern"):
+        html = client_kollegin.get(reverse(name)).content.decode()
+        assert 'style="' not in html.split("<main", 1)[1], name
+        assert 'class="kopf__nav"' in html, name  # volle Kopfleiste

@@ -1,4 +1,5 @@
 import datetime
+import re
 
 import pytest
 from django.db.models import ProtectedError
@@ -195,3 +196,19 @@ def test_zeilen_fuer_absteigend_sichtbar_und_gefiltert(kollegin, betreuung):
     assert [z.titel for z in beschluesse.zeilen_fuer(betreuung)] == ["Intern", "Neu", "Alt"]
     gefiltert = beschluesse.zeilen_fuer(kollegin, _gremium("Schulkonferenz"))
     assert [z.titel for z in gefiltert] == ["Neu"]
+
+
+def test_beschluesse_filter_im_rand(client_kollegin, kollegin):
+    a = anlegen(kollegin, "Handyregel", "")
+    beschluesse.eintragen(a, kollegin, gremium=_gremium(), datum=TAG)
+    url = reverse("seiten:beschluesse")
+    html = client_kollegin.get(url).content.decode()
+    haupt, rand = html.split('<aside class="raster__rand"', 1)
+    formular = re.search(r'<form[^>]*method="get"[^>]*>.*?</form>', rand, re.S)
+    assert formular and 'name="gremium"' in formular.group(0)
+    assert "Handyregel" in haupt and "Handyregel" not in rand
+    assert "onchange" not in html  # keine Inline-Skripte
+    # Ohne JavaScript: Knopf „Anzeigen“ schickt per GET ab.
+    assert re.search(r'<button[^>]*type="submit"[^>]*>Anzeigen</button>', formular.group(0))
+    gefiltert = client_kollegin.get(url, {"gremium": _gremium("Schulkonferenz").pk})
+    assert "Handyregel" not in gefiltert.content.decode().split('<aside class="raster__rand"')[0]

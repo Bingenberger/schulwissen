@@ -11,6 +11,14 @@
   diese Seite gespeichert. Deine Änderungen sind noch nicht gespeichert. Schau dir beide Stände an und entscheide.</p>
 </div>
 
+<form method="post" action="{% if aktion %}{{ aktion }}{% else %}{% url 'seiten:bearbeiten' seite.pk %}{% endif %}" class="knopfreihe">
+  {% csrf_token %}
+  {% for feld in formular %}{% if feld.name != "trotzdem" %}{{ feld.as_hidden }}{% endif %}{% endfor %}
+  <input type="hidden" name="trotzdem" value="1">
+  <button class="knopf" type="submit">Meine Änderungen trotzdem speichern</button>
+  <a class="knopf-zweit" href="{% url 'seiten:ansehen' seite.pk %}">Verwerfen und neuen Stand ansehen</a>
+</form>
+
 <div class="vergleich">
   <section class="karte">
     <h2 class="vergleich__titel">Neuer Stand</h2>
@@ -25,12 +33,4 @@
     <div class="text">{{ mein_inhalt|bereinigt }}</div>
   </section>
 </div>
-
-<form method="post" action="{% if aktion %}{{ aktion }}{% else %}{% url 'seiten:bearbeiten' seite.pk %}{% endif %}" class="knopfreihe">
-  {% csrf_token %}
-  {% for feld in formular %}{% if feld.name != "trotzdem" %}{{ feld.as_hidden }}{% endif %}{% endfor %}
-  <input type="hidden" name="trotzdem" value="1">
-  <button class="knopf" type="submit">Meine Änderungen trotzdem speichern</button>
-  <a class="knopf-zweit" href="{% url 'seiten:ansehen' seite.pk %}">Verwerfen und neuen Stand ansehen</a>
-</form>
 {% endblock %}

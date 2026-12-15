@@ -620,3 +620,29 @@ def test_papierkorb_fragt_nach(client_betreuung, kollegin):
     nachfrage = zeile[zeile.index("<details"):zeile.index("</details>")]
     assert loeschen in nachfrage
     assert "kann man nicht rückgängig machen" in nachfrage
+
+
+# --- Neugestaltung: Navigation im Rand, Knopfgruppen -------------------------
+
+
+def test_verwaltung_nav_im_rand(client_betreuung):
+    html = client_betreuung.get(reverse("verwaltung:personen")).content.decode()
+    haupt, rand = html.split('<aside class="raster__rand"', 1)
+    nav = re.search(r'<nav class="verwaltung-nav.*?</nav>', rand, re.S)
+    assert nav, "Verwaltungsnavigation fehlt im Rand"
+    assert 'class="verwaltung-nav' not in haupt.split("<main", 1)[1]
+    for name in ("start", "schule", "nextcloud", "anmeldung", "ordner", "personen",
+                 "bereiche", "gremien", "vorlagen", "zusatz", "papierkorb"):
+        assert f'href="{reverse("verwaltung:" + name)}"' in nav.group(0), name
+    assert re.search(r'aria-current="page"[^>]*>\s*Personen\s*</a>', nav.group(0))
+    assert nav.group(0).count('aria-current="page"') == 1
+    # Am Handy steht der Rand unter dem Inhalt: ein Sprunglink führt hin.
+    assert 'href="#verwaltung-nav"' in haupt
+
+
+def test_pflege_knoepfe_in_knopfreihe(client_betreuung, kollegin):
+    Bereich.objects.create(name="Konzepte")
+    for url in (reverse("verwaltung:personen"), reverse("verwaltung:bereiche")):
+        html = client_betreuung.get(url).content.decode()
+        for tag in re.findall(r'<div class="[^"]*pflege__knoepfe[^"]*"', html):
+            assert "knopfreihe" in tag, (url, tag)

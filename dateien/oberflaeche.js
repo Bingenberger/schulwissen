@@ -357,6 +357,11 @@
     if (e.target.matches && e.target.matches("input[type=file][data-max-bytes]")) {
       dateiPruefen(e.target);
     }
+    // Auswahllisten mit data-sofort-absenden (z. B. Gremienfilter) schicken ihr
+    // Formular gleich ab; ohne JavaScript gibt es dafür einen Knopf.
+    if (e.target.matches && e.target.matches("select[data-sofort-absenden]") && e.target.form) {
+      e.target.form.requestSubmit ? e.target.form.requestSubmit() : e.target.form.submit();
+    }
   });
   // Auch beim Abschicken (vor HTMX, das am Formular selbst lauscht).
   document.addEventListener(

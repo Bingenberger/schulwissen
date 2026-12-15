@@ -317,3 +317,12 @@ def test_vorschlaege_haben_ueberschriften(client_kollegin, kollegin, suchordner,
     assert "Seiten" in html and "Nextcloud" in html
     assert html.count('class="vorschlaege__punkt"') == 5  # 4 Seiten + 1 Datei
     assert html.rstrip().rfind("Alle Treffer zeigen") > html.rfind("Zirkus.txt")
+
+
+def test_suche_breit(client_kollegin, kollegin):
+    from django.urls import reverse
+
+    dienste.anlegen(kollegin, "Zirkusprojekt", "<p>Manege</p>")
+    html = client_kollegin.get(reverse("suche:ergebnisse"), {"q": "Zirkusprojekt"}).content.decode()
+    assert "raster--breit" in html and "raster__rand" not in html
+    assert "treffer-gruppe" in html

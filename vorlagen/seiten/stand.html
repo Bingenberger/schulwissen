@@ -10,13 +10,6 @@
   gespeichert am {{ stand.erstellt|date:"j. F Y, H:i" }} Uhr{% if stand.autor %} von {{ stand.autor.get_full_name }}{% endif %}.</p>
 </div>
 <h1>{{ stand.titel }}</h1>
-{% if zusatz_html %}{{ zusatz_html }}{% endif %}
-<div class="karte">
-  {% if stand.inhalt %}<div class="text">{{ stand.inhalt|bereinigt }}</div>{% else %}<p class="leise">Ohne Text.</p>{% endif %}
-  {% if stand.schlagworte %}
-    <ul class="schlagworte" aria-label="Schlagworte">{% for wort in stand.schlagworte %}<li><span class="schlagwort">{{ wort }}</span></li>{% endfor %}</ul>
-  {% endif %}
-</div>
 {% if not ist_aktuell and darf_bearbeiten %}
   <form method="post" action="{% url 'seiten:wiederherstellen' seite.pk stand.pk %}" class="knopfreihe">{% csrf_token %}
     <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-kreislauf"></use></svg>Diesen Stand wiederherstellen</button>
@@ -24,4 +17,11 @@
   </form>
   <p class="leise">Beim Wiederherstellen geht nichts verloren: Der heutige Stand bleibt im Verlauf.</p>
 {% endif %}
+{% if zusatz_html %}{{ zusatz_html }}{% endif %}
+<div class="karte lesespalte">
+  {% if stand.inhalt %}<div class="text">{{ stand.inhalt|bereinigt }}</div>{% else %}<p class="leise">Ohne Text.</p>{% endif %}
+  {% if stand.schlagworte %}
+    <ul class="schlagworte" aria-label="Schlagworte">{% for wort in stand.schlagworte %}<li><span class="schlagwort">{{ wort }}</span></li>{% endfor %}</ul>
+  {% endif %}
+</div>
 {% endblock %}

@@ -11,7 +11,7 @@
         <b>{{ fach.name }}</b>
         {% if vorhanden %}<span class="marke-rolle marke-rolle--an">angelegt</span>{% endif %}
       </div>
-      <div class="pflege__knoepfe">
+      <div class="knopfreihe pflege__knoepfe">
         <form method="post" action="{% url 'arbeitsplan:anlegen' fach.schluessel %}">{% csrf_token %}
           {% if vorhanden %}
             <button class="knopf-zweit" type="submit">Arbeitsplan prüfen<span class="unsichtbar">: {{ fach.name }}</span></button>

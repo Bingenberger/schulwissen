@@ -24,7 +24,7 @@
         {% if p.nextcloud %}<span class="marke-rolle marke-rolle--nextcloud"><svg class="symbol" aria-hidden="true"><use href="#s-wolke"></use></svg>mit Nextcloud verbunden</span>{% endif %}
         {% if not p.is_active %}<span class="marke-rolle marke-rolle--aus">deaktiviert</span>{% endif %}
       </p>
-      <div class="pflege__knoepfe">
+      <div class="knopfreihe pflege__knoepfe">
         {% if p.is_active %}
           <form method="post" action="{% url 'verwaltung:person_rolle' p.pk %}">{% csrf_token %}
             {% if p.betreuend %}

@@ -3,21 +3,31 @@
 
 {% block titel %}{% block verwaltung_titel %}{% endblock %} · Verwaltung{% endblock %}
 
+{% block form %}rand{% endblock %}
+
 {% block inhalt %}
 <div class="verwaltung">
-  <nav class="verwaltung-nav" aria-label="Verwaltung">
-    {% url 'verwaltung:start' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Übersicht</a>
-    {% url 'verwaltung:schule' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Schule</a>
-    {% url 'verwaltung:nextcloud' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Nextcloud</a>
-    {% url 'verwaltung:anmeldung' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Anmeldung</a>
-    {% url 'verwaltung:ordner' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Ordner</a>
-    {% url 'verwaltung:personen' as u %}<a href="{{ u }}"{% if request.path == u or request.resolver_match.url_name == "person_neu" %} aria-current="page"{% endif %}>Personen</a>
-    {% url 'verwaltung:bereiche' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Bereiche</a>
-    {% url 'verwaltung:gremien' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Gremien</a>
-    {% url 'verwaltung:vorlagen' as u %}<a href="{{ u }}"{% if request.path == u or request.resolver_match.url_name == "vorlage" %} aria-current="page"{% endif %}>Vorlagen</a>
-    {% url 'verwaltung:zusatz' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Zusatzfunktionen</a>
-    {% url 'verwaltung:papierkorb' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Papierkorb</a>
-  </nav>
+  {# Am Handy steht die Navigation im Rand unter dem Inhalt: Sprunglink dorthin. #}
+  <p class="nur-schmal verwaltung__sprung"><a href="#verwaltung-nav">Alle Bereiche der Verwaltung</a></p>
   {% block verwaltung_inhalt %}{% endblock %}
 </div>
+{% endblock %}
+
+{% block rand %}
+<nav class="verwaltung-nav rand-abschnitt" id="verwaltung-nav" aria-labelledby="verwaltung-nav-titel">
+  <h2 class="rand-abschnitt__titel" id="verwaltung-nav-titel">Verwaltung</h2>
+  <ul class="verwaltung-nav__liste">
+    {% url 'verwaltung:start' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Übersicht</a></li>
+    {% url 'verwaltung:schule' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Schule</a></li>
+    {% url 'verwaltung:nextcloud' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Nextcloud</a></li>
+    {% url 'verwaltung:anmeldung' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Anmeldung</a></li>
+    {% url 'verwaltung:ordner' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Ordner</a></li>
+    {% url 'verwaltung:personen' as u %}<li><a href="{{ u }}"{% if request.path == u or request.resolver_match.url_name == "person_neu" %} aria-current="page"{% endif %}>Personen</a></li>
+    {% url 'verwaltung:bereiche' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Bereiche</a></li>
+    {% url 'verwaltung:gremien' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Gremien</a></li>
+    {% url 'verwaltung:vorlagen' as u %}<li><a href="{{ u }}"{% if request.path == u or request.resolver_match.url_name == "vorlage" %} aria-current="page"{% endif %}>Vorlagen</a></li>
+    {% url 'verwaltung:zusatz' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Zusatzfunktionen</a></li>
+    {% url 'verwaltung:papierkorb' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Papierkorb</a></li>
+  </ul>
+</nav>
 {% endblock %}

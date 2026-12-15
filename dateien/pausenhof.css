@@ -358,6 +358,8 @@ img { max-width: 100%; height: auto; }
 }
 @media (max-width: 63.999rem) {
   .nur-breit { display: none !important; }
+  /* Hat der Rand nur Breitbild-Inhalt (z. B. den Gremienfilter), bleibt er am Handy weg. */
+  .raster__rand:not(:has(> :not(.nur-breit))) { display: none; }
 }
 
 /* Bereiche in der Randspalte: Farbpunkt, Name, Seitenzahl */
@@ -638,6 +640,20 @@ img { max-width: 100%; height: auto; }
 .leer__symbol .symbol { width: 1.6rem; height: 1.6rem; }
 .leer strong { display: block; color: var(--text); font-size: 1.1rem; margin-bottom: .25rem; }
 .leer p:last-child { margin-bottom: 0; }
+.leer--mitte { max-width: 32rem; margin: 2rem auto; }
+
+/* Schmale Spalte für kurze Seiten (Mein Konto, Passwort ändern) */
+.schmalspalte { max-width: 30rem; }
+
+/* Gremienfilter (Beschlüsse): am Handy unter dem Titel, breit im Rand */
+.gremienfilter { margin: 0 0 1.25rem; }
+.gremienfilter label { display: block; margin-bottom: .3rem; font-weight: 650; }
+.gremienfilter select {
+  flex: 1 1 12rem; min-width: 0; max-width: 100%; min-height: 2.75rem;
+  padding: .5rem .9rem; border: 2px solid var(--rand); border-radius: 12px;
+  background: var(--weiss); color: var(--text); font: inherit;
+}
+.raster__rand .gremienfilter { margin: 0; }
 
 /* --- Formulare ------------------------------------------------------------ */
 
@@ -708,8 +724,6 @@ select { max-width: 100%; }
 .angaben { margin: 0 0 1rem; }
 .angaben dt { color: var(--leise); font-size: .9rem; }
 .angaben dd { margin: 0 0 .6rem; font-weight: 650; word-break: break-word; }
-
-.knopfreihe { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
 
 /* --- Seiten --------------------------------------------------------------- */
 
@@ -983,10 +997,10 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .raster__rand .dateidialog h3 { font-size: 1rem; overflow-wrap: anywhere; }
 
 /* Suche: Trefferliste und Vorschläge unter dem Suchfeld im Kopf */
-.suchseite__feld { margin: 0 0 1.25rem; padding-right: .3rem; }
+.suchseite__feld { max-width: var(--breite-lesen); margin: 0 0 1.25rem; padding-right: .3rem; }
 .suchseite__feld .knopf { min-height: 2.2rem; }
 .suchseite__beispiele { justify-content: center; }
-.treffer .liste__titel { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.treffer .liste__titel { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; overflow-wrap: anywhere; }
 .treffer__auszug { display: block; margin: .25rem 0; overflow-wrap: anywhere; }
 .treffer mark, .vorschlaege mark { background: var(--vanille); color: var(--text); border-radius: 4px; padding: 0 .1em; }
 .kopf__suche { position: relative; }
@@ -1027,23 +1041,19 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 /* --- Verwaltung ----------------------------------------------------------- */
 
 .verwaltung { min-width: 0; }
-.verwaltung-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-  margin: 0 0 1.25rem;
-}
+.verwaltung__sprung { margin: 0 0 .75rem; font-size: .9rem; font-weight: 650; }
+/* Navigation der Verwaltung in der Randspalte: eine ruhige Liste, die aktuelle Seite pfirsichfarben. */
+.verwaltung-nav__liste { list-style: none; margin: 0; padding: 0; }
 .verwaltung-nav a {
-  padding: .35rem .9rem;
-  border-radius: var(--pille);
-  background: var(--weiss);
-  border: 1px solid var(--linie);
+  display: block;
+  padding: .45rem .75rem;
+  border-radius: 8px;
   color: var(--text);
   font-weight: 650;
-  font-size: .9rem;
   text-decoration: none;
 }
-.verwaltung-nav a[aria-current="page"] { background: var(--pfirsich); border-color: var(--pfirsich-kante); }
+.verwaltung-nav a:hover { background: var(--weiss); color: var(--koralle-text); }
+.verwaltung-nav a[aria-current="page"] { background: var(--pfirsich); color: var(--text); }
 
 /* Checkliste „Einrichtung“ wie im Entwurf: nummerierte Karten mit Häkchen. */
 .checkliste { margin-bottom: 1.5rem; }
@@ -1061,12 +1071,10 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   display: flex;
   gap: .75rem;
   align-items: flex-start;
-  background: var(--weiss);
-  border-radius: var(--radius);
-  border: 1px solid var(--linie);
-  padding: .9rem 1rem;
-  margin-bottom: .75rem;
+  padding: .9rem 0;
+  border-top: 1px solid var(--linie);
 }
+.schritt:last-child { border-bottom: 1px solid var(--linie); }
 .schritt__nummer {
   flex: none;
   width: 2rem; height: 2rem;
@@ -1190,8 +1198,13 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   text-transform: uppercase;
 }
 .start__wann { margin-left: auto; white-space: nowrap; }
-.dateiordner { margin-bottom: 1.25rem; }
+.dateiordner { margin-bottom: 1.25rem; min-width: 0; }
+.dateiordner h2 { overflow-wrap: anywhere; }
 .dateiordner .liste__punkt { display: flex; align-items: center; gap: .5rem; }
+.dateiordner .liste__titel { min-width: 0; overflow-wrap: anywhere; }
+.dateiordner .symbol { flex: none; }
+/* Dateien: Ordner nebeneinander, wenn die volle Breite es hergibt. */
+.dateiordner-raster { display: grid; gap: 0 2rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
 @media (min-width: 40rem) {
   .start__gruss { font-size: 2.1rem; }
 }
