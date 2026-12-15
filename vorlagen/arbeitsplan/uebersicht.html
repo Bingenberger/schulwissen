@@ -4,16 +4,115 @@
 {% block inhalt %}
 <article class="seite ap-plan">
   {% include "arbeitsplan/_kopf.html" %}
-  <h1 class="seite__titel">{{ plan.bereich.name }}</h1>
+  <div class="titelzeile">
+    <h1 class="seite__titel">{{ plan.bereich.name }}</h1>
+    {# Platz für das Siegel des letzten Gesamtbeschlusses (Task 6). #}
+  </div>
 
   <section aria-labelledby="vorhaben-titel">
-    <h2 id="vorhaben-titel">2.1 Unterrichtsvorhaben</h2>
-    <p><a class="knopf" href="{% url 'arbeitsplan:vorhaben_neu' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Vorhaben</a></p>
-    <div class="leer">
-      <div class="leer__symbol" aria-hidden="true"><svg class="symbol"><use href="#s-buch"></use></svg></div>
-      <strong>Hier stehen bald die Unterrichtsvorhaben.</strong>
-      <p>Bis dahin kannst du schon die Kapitel oben ausfüllen.</p>
+    <h2 id="vorhaben-titel" class="unsichtbar">2.1 Unterrichtsvorhaben</h2>
+    <div class="ap-werkzeuge">
+      <nav class="ap-jahrgaenge" aria-label="Nach Jahrgang filtern">
+        <span class="ap-jahrgaenge__titel" aria-hidden="true">Jahrgang:</span>
+        <ul>
+          <li><a href="?"{% if not jahrgang %} aria-current="true"{% endif %}>alle<span class="unsichtbar"> Jahrgänge</span></a></li>
+          {% for j in jahrgaenge %}
+            <li><a href="?jahrgang={{ j }}"{% if j == jahrgang %} aria-current="true"{% endif %}><span class="unsichtbar">Jahrgang </span>{{ j }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      <a class="knopf" href="{% url 'arbeitsplan:vorhaben_neu' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Vorhaben<span class="unsichtbar"> anlegen</span></a>
     </div>
+
+    {% if leer %}
+      <div class="leer">
+        <div class="leer__symbol" aria-hidden="true"><svg class="symbol"><use href="#s-buch"></use></svg></div>
+        {% if jahrgang %}
+          <strong>Für Jahrgang {{ jahrgang }} gibt es noch kein Unterrichtsvorhaben.</strong>
+          <p><a href="?">Alle Jahrgänge zeigen</a></p>
+        {% else %}
+          <strong>Noch keine Unterrichtsvorhaben</strong>
+          <p>Leg das erste Unterrichtsvorhaben an.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if u.rituale %}
+      <section class="karte ap-rituale" aria-labelledby="rituale-titel">
+        <h3 id="rituale-titel">Rituale <span class="leise">(laufen das ganze Jahr)</span></h3>
+        <ul class="ap-rituale__liste">
+          {% for z in u.rituale %}
+            <li>
+              <span aria-hidden="true">↻ </span><a href="{% url 'arbeitsplan:vorhaben' z.seite.pk %}">{{ z.seite.titel }}</a>
+              <span class="leise"> · {{ z.jahrgang }}{% if z.steckbrief.rhythmus %} · {{ z.steckbrief.rhythmus }}{% endif %}</span>
+              {% if z.faecherverbindend %}<span class="ap-marke ap-marke--kooperation">fächerübergreifend ({{ z.faecherverbindend|join:", " }})</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% for ueberschrift, zeilen in u.gruppen %}
+      <section class="ap-gruppe" aria-labelledby="gruppe-{{ forloop.counter }}">
+        <h3 id="gruppe-{{ forloop.counter }}">{{ ueberschrift }}</h3>
+        <ol class="ap-gruppe__liste">
+          {% for z in zeilen %}
+            <li class="ap-zeile"><div class="ap-zeile__innen">
+              <span class="ap-zeile__text">
+                <a href="{% url 'arbeitsplan:vorhaben' z.seite.pk %}">{{ z.seite.titel }}</a>
+                {% if z.steckbrief.zeitumfang %}<span class="leise"> · ca. {{ z.steckbrief.zeitumfang }} Std.</span>{% endif %}
+                {% if z.steckbrief.quartal %}<span class="leise"> · {{ z.steckbrief.quartal }}</span>{% endif %}
+                {% if z.faecherverbindend %}<span class="ap-marke ap-marke--kooperation">fächerübergreifend ({{ z.faecherverbindend|join:", " }})</span>{% endif %}
+              </span>
+              {% if zeilen|length > 1 %}
+                <form class="ap-zeile__knoepfe" method="post" action="{% url 'arbeitsplan:verschieben' z.seite.pk %}">{% csrf_token %}
+                  {% if jahrgang %}<input type="hidden" name="jahrgang" value="{{ jahrgang }}">{% endif %}
+                  <button class="ap-pfeil" type="submit" name="richtung" value="hoch"{% if forloop.first %} disabled{% endif %}>
+                    <svg class="symbol ap-pfeil--hoch" aria-hidden="true"><use href="#s-runter"></use></svg><span class="unsichtbar">„{{ z.seite.titel }}“ nach oben</span>
+                  </button>
+                  <button class="ap-pfeil" type="submit" name="richtung" value="runter"{% if forloop.last %} disabled{% endif %}>
+                    <svg class="symbol" aria-hidden="true"><use href="#s-runter"></use></svg><span class="unsichtbar">„{{ z.seite.titel }}“ nach unten</span>
+                  </button>
+                </form>
+              {% endif %}
+            </div></li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endfor %}
+
+    {% with anzahl=u.fehlend|length %}
+      {% if anzahl %}
+        <details class="ap-abdeckung">
+          <summary>
+            <span aria-hidden="true">⚠ </span>{% if anzahl == 1 %}1 Kompetenzerwartung ist{% else %}{{ anzahl }} Kompetenzerwartungen sind{% endif %} noch in keinem Vorhaben Schwerpunkt
+            <span class="ap-abdeckung__anzeigen">anzeigen</span>
+          </summary>
+          {% regroup u.fehlend by kompetenz.bereich_name as bereiche %}
+          {% for bereich in bereiche %}
+            <h3 class="ap-kompetenzen__bereich">{{ bereich.grouper }}</h3>
+            <ul class="ap-kompetenzen__liste">
+              {% for f in bereich.list %}
+                <li>{{ f.kompetenz.text }}{% if f.nur_beruehrt %} <span class="leise">(nur berührt)</span>{% endif %}</li>
+              {% endfor %}
+            </ul>
+          {% endfor %}
+        </details>
+      {% else %}
+        <p class="hinweis hinweis--gut">Alle Kompetenzerwartungen sind abgedeckt.</p>
+      {% endif %}
+    {% endwith %}
+
+    {% if u.aus_anderen %}
+      <section class="ap-aus-anderen" aria-labelledby="aus-anderen-titel">
+        <h3 id="aus-anderen-titel">Fächerübergreifend aus anderen Fächern</h3>
+        <ul>
+          {% for s in u.aus_anderen %}
+            <li><a href="{% url 'arbeitsplan:vorhaben' s.pk %}">{{ s.titel }}</a> <span class="leise">({{ s.planseite.plan.fach_obj.name|default:s.planseite.plan.fach }})</span></li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
   </section>
 </article>
 {% endblock %}

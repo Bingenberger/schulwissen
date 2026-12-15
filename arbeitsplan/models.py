@@ -130,9 +130,10 @@ class Steckbrief(models.Model):
             (lehrplan.KUERZEL.get(s, s), f.name if (f := lehrplan.fach(s)) else s)
             for s in self.kooperation_faecher or []
         ]
+        from .uebersicht import jahrgang_kurz  # die Übersicht braucht dieses Modul
+
         return {
-            # Vorerst einfach; die Übersicht bringt die QUA-LiS-Schreibweise (SEP, 3/4 …).
-            "jahrgang": "Jg. " + ", ".join(str(j) for j in sorted(self.jahrgaenge or [])),
+            "jahrgang": jahrgang_kurz(self.jahrgaenge or []),
             "quartal": dict(self.QUARTALE).get(self.quartal, ""),
             "gruppen": lehrplan.kompetenz_gruppen(fach_schluessel, self.schwerpunkt, self.beruehrt),
             "kooperation": kooperation,

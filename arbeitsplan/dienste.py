@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from django.db import connection, transaction
 from django.db.models import Max
 
@@ -129,3 +131,46 @@ def vorhaben_speichern(
             trotzdem=trotzdem,
             beim_speichern=schreiben,
         )
+
+
+def verschieben(seite: Seite, richtung: Literal["hoch", "runter"]) -> None:
+    """Vorhaben in seiner Gruppe (gleiche Jahrgänge, gleiches Ritual) eins hoch oder runter.
+
+    Tauscht die Reihenfolge mit dem Nachbarn; am Rand passiert nichts. Keine
+    Inhaltsänderung: Es entsteht kein neuer Stand.
+    """
+    if richtung not in ("hoch", "runter"):
+        raise ValueError(f"Unbekannte Richtung {richtung!r}")
+    with transaction.atomic():
+        eigene = Planseite.objects.filter(seite=seite, art="vorhaben").first()
+        if eigene is None:
+            return
+        # Alle Vorhaben des Plans in fester Reihenfolge sperren: gleichzeitiges Verschieben wartet.
+        planseiten = list(
+            Planseite.objects.select_for_update()
+            .filter(plan_id=eigene.plan_id, art="vorhaben", seite__geloescht_am__isnull=True)
+            .order_by("reihenfolge", "seite_id")
+        )
+        steckbriefe = {
+            sb.seite_id: (tuple(sorted(sb.jahrgaenge or [])), bool(sb.ritual))
+            for sb in Steckbrief.objects.filter(seite_id__in=[p.seite_id for p in planseiten])
+        }
+        art = steckbriefe.get(seite.pk, ((), False))
+        gruppe = [p for p in planseiten if steckbriefe.get(p.seite_id, ((), False)) == art]
+        stelle = next((i for i, p in enumerate(gruppe) if p.seite_id == seite.pk), None)
+        if stelle is None:
+            return  # im Papierkorb
+        nachbar = stelle - 1 if richtung == "hoch" else stelle + 1
+        if not 0 <= nachbar < len(gruppe):
+            return
+        werte = [p.reihenfolge for p in gruppe]
+        geaendert = [gruppe[stelle], gruppe[nachbar]]
+        if len(set(werte)) < len(werte):
+            # Gleiche Werte zuerst auseinanderziehen, sonst ändert ein Tausch nichts.
+            for i, p in enumerate(gruppe):
+                p.reihenfolge = werte[0] + i
+            geaendert = gruppe
+        a, b = gruppe[stelle], gruppe[nachbar]
+        a.reihenfolge, b.reihenfolge = b.reihenfolge, a.reihenfolge
+        for p in geaendert:
+            p.save(update_fields=["reihenfolge"])

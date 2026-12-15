@@ -14,6 +14,9 @@ urlpatterns = [
         views.vorhaben_bearbeiten,
         name="vorhaben_bearbeiten",
     ),
+    path(
+        "arbeitsplaene/vorhaben/<int:pk>/verschieben/", views.verschieben, name="verschieben"
+    ),
     path("arbeitsplaene/<str:fach>/", views.uebersicht, name="uebersicht"),
     path("arbeitsplaene/<str:fach>/vorhaben/neu/", views.vorhaben_neu, name="vorhaben_neu"),
     path(

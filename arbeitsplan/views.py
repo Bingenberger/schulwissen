@@ -7,7 +7,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import Http404
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.cache import add_never_cache_headers
@@ -21,11 +21,12 @@ from seiten.bereinigen import html_bereinigen
 from seiten.models import Seite
 from seiten.rechte import darf_bearbeiten, sichtbare_seiten
 
-from . import lehrplan
+from . import dienste, lehrplan
 from .dienste import plan_anlegen, steckbrief_setzen, vorhaben_anlegen, vorhaben_speichern
 from .formulare import KapitelFormular, SteckbriefFormular
 from .gliederung import KAPITEL
 from .models import Arbeitsplan, Planseite, Steckbrief
+from .uebersicht import uebersicht as uebersicht_daten
 
 _HINWEIS = {k.schluessel: k.hinweis for k in KAPITEL}
 
@@ -117,7 +118,45 @@ def anlegen(request, fach):
 @zusatz_noetig("arbeitsplaene")
 def uebersicht(request, fach):
     plan = _plan(fach)
-    return render(request, "arbeitsplan/uebersicht.html", _kopf(plan, "2.1"))
+    jahrgang = _jahrgang(request.GET.get("jahrgang"))
+    daten = uebersicht_daten(plan, request.user, jahrgang)
+    return render(
+        request,
+        "arbeitsplan/uebersicht.html",
+        {
+            **_kopf(plan, "2.1"),
+            "u": daten,
+            "jahrgang": jahrgang,
+            "jahrgaenge": (1, 2, 3, 4),
+            "leer": not (daten.rituale or daten.gruppen),
+        },
+    )
+
+
+def _jahrgang(wert) -> int | None:
+    """Jahrgang aus dem Filter; alles andere heißt „alle“."""
+    return int(wert) if wert in ("1", "2", "3", "4") else None
+
+
+@login_required
+@zusatz_noetig("arbeitsplaene")
+@require_POST
+def verschieben(request, pk):
+    planseite = get_object_or_404(
+        Planseite.objects.select_related("plan"), seite_id=pk, art="vorhaben"
+    )
+    seite = get_object_or_404(sichtbare_seiten(request.user), pk=pk)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+    richtung = request.POST.get("richtung")
+    if richtung not in ("hoch", "runter"):
+        return HttpResponseBadRequest("Unbekannte Richtung")
+    dienste.verschieben(seite, richtung)
+    ziel = reverse("arbeitsplan:uebersicht", args=[planseite.plan.fach])
+    jahrgang = _jahrgang(request.POST.get("jahrgang"))
+    if jahrgang is not None:
+        ziel += f"?jahrgang={jahrgang}"
+    return redirect(ziel)
 
 
 def _kapitel(request, fach, schluessel) -> tuple[Arbeitsplan, Seite]:

@@ -82,7 +82,7 @@ def test_vorhaben_anlegen_minimal(client_kollegin, arbeitsplan_an):
     assert bearbeiten.url == reverse("arbeitsplan:vorhaben_bearbeiten", args=[seite.pk])
 
     inhalt = client_kollegin.get(reverse("arbeitsplan:vorhaben", args=[seite.pk])).content.decode()
-    assert "Gut ankommen!" in inhalt and "Jg. 1, 2" in inhalt
+    assert "Gut ankommen!" in inhalt and "SEP (1/2)" in inhalt
     assert "Arbeitsplan Deutsch" in inhalt
     assert reverse("seiten:verlauf", args=[seite.pk]) in inhalt
     assert reverse("arbeitsplan:vorhaben_bearbeiten", args=[seite.pk]) in inhalt
@@ -221,7 +221,7 @@ def test_wiederherstellen_holt_steckbrief(client_kollegin, arbeitsplan_an):
     assert sb.zugaenge == "<p>Erzählkreis</p>"
 
     stand = client_kollegin.get(reverse("seiten:stand", args=[seite.pk, alt.pk])).content.decode()
-    assert "Jg. 1" in stand and "Jg. 3, 4" not in stand
+    assert "Jg. 1" in stand and "3/4" not in stand
     assert "Erzählkreis" in stand
 
 
