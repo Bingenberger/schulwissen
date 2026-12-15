@@ -75,6 +75,7 @@ class FakeDav:
         self.status: dict[str, int] = {}  # feste Antwort für PROPFIND und GET
         self.status_get: dict[str, int] = {}  # nur für GET
         self.abrufe: list[str] = []
+        self.anfragen: list[tuple[str, str]] = []  # (Methode, Pfad), alle Anfragen
         self.nicht_erreichbar = False
 
     def datei(self, pfad: str, inhalt: bytes | str, etag: str) -> None:
@@ -116,6 +117,7 @@ class FakeDav:
 
         import httpx
 
+        self.anfragen.append((request.method, unquote(request.url.path)[len(self.PRAEFIX):]))
         if self.nicht_erreichbar:
             raise httpx.ConnectError("Verbindung abgelehnt", request=request)
         erwartet = "Basic " + base64.b64encode(f"{NC_NUTZER}:{NC_PASSWORT}".encode()).decode()
@@ -125,6 +127,10 @@ class FakeDav:
         if pfad in self.status:
             return httpx.Response(self.status[pfad])
         if request.method == "PROPFIND":
+            if pfad in self.dateien:  # Eigenschaften einer einzelnen Datei
+                xml = '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">'
+                xml += self._antwort(pfad, False) + "</d:multistatus>"
+                return httpx.Response(207, text=xml)
             ordner = self._ordner()
             if pfad not in ordner:
                 return httpx.Response(404)

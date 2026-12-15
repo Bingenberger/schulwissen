@@ -1,0 +1,21 @@
+{# Vorschau eines Anhangs oder einer Nextcloud-Datei; HTML-Teil für das Vorschaufenster (<dialog>). Erwartet: name, art (pdf|bild|text), inhalt_url, text, gekuerzt, herunterladen_url, nextcloud_url, fehler. #}
+<div class="vorschau">
+  <h2 class="vorschau__titel" id="vorschau-titel">{{ name }}</h2>
+  {% if fehler %}
+    <div class="hinweis hinweis--fehler" role="alert"><svg class="symbol" aria-hidden="true"><use href="#s-achtung"></use></svg><p>{{ fehler }}</p></div>
+  {% elif art == "pdf" %}
+    <iframe class="vorschau__rahmen" title="Vorschau: {{ name }}" src="{{ inhalt_url }}"></iframe>
+  {% elif art == "bild" %}
+    <img class="vorschau__bild" src="{{ inhalt_url }}" alt="{{ name }}">
+  {% elif text %}
+    <pre class="vorschau__text">{{ text }}</pre>
+    {% if gekuerzt %}<p class="leise">Die Vorschau ist gekürzt. Den ganzen Text siehst du in der Datei.</p>{% endif %}
+  {% else %}
+    <p class="leise">Für diese Datei gibt es keine Vorschau.</p>
+  {% endif %}
+  <p class="vorschau__knoepfe">
+    {% if herunterladen_url %}<a class="knopf-zweit" href="{{ herunterladen_url }}" download><svg class="symbol" aria-hidden="true"><use href="#s-datei"></use></svg>Herunterladen</a>{% endif %}
+    {% if nextcloud_url %}<a class="knopf-zweit" href="{{ nextcloud_url }}" target="_blank" rel="noopener">In der Nextcloud öffnen</a>{% endif %}
+    {% if art != "text" and not fehler %}<a class="knopf-zweit" href="{{ inhalt_url }}" target="_blank" rel="noopener">In neuem Tab öffnen</a>{% endif %}
+  </p>
+</div>

@@ -177,23 +177,25 @@ def _status_pruefen(status: int) -> None:
         raise NextcloudFehler(KEIN_ZUGRIFF, status=status)
 
 
+_PROPFIND = (
+    '<?xml version="1.0"?>'
+    '<d:propfind xmlns:d="DAV:"><d:prop>'
+    "<d:displayname/><d:resourcetype/><d:getcontentlength/>"
+    "<d:getcontenttype/><d:getetag/><d:getlastmodified/>"
+    "</d:prop></d:propfind>"
+)
+
+
 def auflisten(pfad: str = "", zeitgrenze: float = 15.0) -> list[Eintrag]:
     """Listet einen Ordner der Nextcloud per WebDAV auf (eine Ebene)."""
     zugang = _zugang()
     pfad = pfad_saeubern(pfad)
     wurzel = _dav_wurzel(zugang)
     adresse = urljoin(wurzel, quote(pfad) + "/" if pfad else "")
-    anfrage = (
-        '<?xml version="1.0"?>'
-        '<d:propfind xmlns:d="DAV:"><d:prop>'
-        "<d:displayname/><d:resourcetype/><d:getcontentlength/>"
-        "<d:getcontenttype/><d:getetag/><d:getlastmodified/>"
-        "</d:prop></d:propfind>"
-    )
     try:
         with _http(zugang, zeitgrenze) as http:
             antwort = http.request(
-                "PROPFIND", adresse, content=anfrage,
+                "PROPFIND", adresse, content=_PROPFIND,
                 headers={"Depth": "1", "Content-Type": "application/xml"},
             )
     except (httpx.HTTPError, httpx.InvalidURL) as fehler:
@@ -223,15 +225,52 @@ def _zeit(text: str | None) -> datetime | None:
         return None
 
 
-def _antwort_lesen(xml: str, wurzel: str, pfad: str) -> list[Eintrag]:
+def eigenschaften(pfad: str, zeitgrenze: float = 10.0) -> Eintrag:
+    """Größe und Art einer einzelnen Datei (PROPFIND mit Tiefe 0), ohne sie zu laden.
+
+    Fehlt die Datei oder darf das Konto nicht darauf zugreifen, kommt ein
+    ``NextcloudFehler`` mit ``status`` 403/404/410.
+    """
+    zugang = _zugang()
+    pfad = pfad_saeubern(pfad)
+    wurzel = _dav_wurzel(zugang)
+    try:
+        with _http(zugang, zeitgrenze) as http:
+            antwort = http.request(
+                "PROPFIND", wurzel + quote(pfad, safe="/"), content=_PROPFIND,
+                headers={"Depth": "0", "Content-Type": "application/xml"},
+            )
+    except (httpx.HTTPError, httpx.InvalidURL) as fehler:
+        logger.info("Nextcloud nicht erreichbar: %s", fehler)
+        raise NextcloudFehler(NICHT_ERREICHBAR, art="netz") from fehler
+    _status_pruefen(antwort.status_code)
+    if antwort.status_code != 207:
+        raise NextcloudFehler(
+            f"Die Nextcloud hat unerwartet geantwortet (Fehler {antwort.status_code}). "
+            "Versuch es später noch einmal.",
+            status=antwort.status_code,
+        )
+    try:
+        eintraege = _antwort_lesen(antwort.text, wurzel, pfad, selbst=True)
+    except ElementTree.ParseError as fehler:
+        raise NextcloudFehler(
+            "Die Nextcloud hat eine unverständliche Antwort geschickt."
+        ) from fehler
+    if not eintraege:
+        raise NextcloudFehler(ORDNER_FEHLT, status=404)
+    return eintraege[0]
+
+
+def _antwort_lesen(xml: str, wurzel: str, pfad: str, selbst: bool = False) -> list[Eintrag]:
+    """``selbst``: nur den Eintrag zu ``pfad`` selbst liefern (Tiefe 0) statt seines Inhalts."""
     wurzelpfad = unquote(urlparse(wurzel).path)
     eigener_pfad = f"{wurzelpfad}{pfad}" if pfad else wurzelpfad
 
     eintraege: list[Eintrag] = []
     for knoten in ElementTree.fromstring(xml).findall(f"{DAV}response"):
         href = unquote(urlparse(knoten.findtext(f"{DAV}href") or "").path)
-        if href.rstrip("/") == eigener_pfad.rstrip("/"):
-            continue  # Der Ordner selbst steht auch in der Antwort.
+        if (href.rstrip("/") == eigener_pfad.rstrip("/")) != selbst:
+            continue  # Der Ordner selbst steht auch in der Antwort (Tiefe 1) bzw. nur er (Tiefe 0).
         prop = knoten.find(f"{DAV}propstat/{DAV}prop")
         if prop is None or not href.startswith(wurzelpfad):
             continue

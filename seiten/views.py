@@ -14,16 +14,16 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
-from django.utils.http import content_disposition_header
 from django.utils.safestring import mark_safe
-from django.views.decorators.http import require_POST
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.decorators.http import require_GET, require_POST
 
 from kern.rechte import ist_betreuung
-from nextcloud.models import Suchordner
+from nextcloud.models import NextcloudDatei, Suchordner
 
 from . import anhaenge as anhang_dienst
 from . import beschluesse as beschluss_dienst
-from . import dienste, erweiterung
+from . import dienste, erweiterung, vorschau
 from .bereinigen import html_bereinigen
 from .formulare import BeschlussFormular, SeitenFormular, waehlbare_bereiche
 from .models import Anhang, Bereich, Beschluss, Gremium, Seite, Stand, Vorlage
@@ -554,16 +554,8 @@ def beschluesse(request):
     )
 
 
-# Nur diese Arten dürfen im Browser direkt angezeigt werden; alles andere
-# (auch HTML und SVG) wird immer zum Herunterladen ausgeliefert.
-_INLINE = {
-    ".pdf": "application/pdf",
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".gif": "image/gif",
-    ".webp": "image/webp",
-}
+# Nur diese Arten dürfen im Browser direkt angezeigt werden (Liste in ``vorschau``).
+_INLINE = vorschau.INLINE
 
 
 def _anhaenge_antwort(request, seite, fehler: str = ""):
@@ -617,22 +609,68 @@ def anhang_entfernen(request, pk):
 
 
 @login_required
+@xframe_options_sameorigin  # damit die Vorschau PDF und Bilder im Rahmen zeigen kann
 def anhang_laden(request, pk):
-    anhang = get_object_or_404(Anhang.objects.select_related("seite"), pk=pk)
-    get_object_or_404(sichtbare_seiten(request.user), pk=anhang.seite_id)
+    anhang = _sichtbarer_anhang(request, pk)
     if anhang.art != "upload" or not anhang.datei:
         raise Http404
-    endung = "." + anhang.name.rsplit(".", 1)[-1].lower() if "." in anhang.name else ""
-    typ = _INLINE.get(endung)
     try:
-        antwort = FileResponse(
-            anhang.datei.open("rb"), content_type=typ or "application/octet-stream"
-        )
+        datei = anhang.datei.open("rb")
     except FileNotFoundError:
         raise Http404 from None
-    antwort["Content-Disposition"] = content_disposition_header(not typ, anhang.name)
-    antwort["X-Content-Type-Options"] = "nosniff"
-    if typ:
-        # Im Browser geöffnet: ohne Skripte und ohne Zugriff auf unsere Seite.
-        antwort["Content-Security-Policy"] = "sandbox"
-    return antwort
+    typ = vorschau.typ(anhang.name) or "application/octet-stream"
+    return vorschau.sicher_ausliefern(FileResponse(datei, content_type=typ), anhang.name)
+
+
+def _sichtbarer_anhang(request, pk) -> Anhang:
+    """Anhang einer Seite, die der Nutzer sehen darf – sonst 404."""
+    anhang = get_object_or_404(Anhang.objects.select_related("seite"), pk=pk)
+    get_object_or_404(sichtbare_seiten(request.user), pk=anhang.seite_id)
+    return anhang
+
+
+def _nextcloud_pfad(anhang) -> str:
+    """Pfad eines Nextcloud-Anhangs, wenn er in einem freigegebenen Suchordner liegt – sonst 404."""
+    pfad = anhang.nextcloud_pfad
+    return vorschau.nextcloud_pruefen(vorschau.ordner_zum_pfad(pfad), pfad)
+
+
+@login_required
+@require_GET
+def anhang_vorschau(request, pk):
+    """HTML-Teil für das Vorschaufenster – für hochgeladene und Nextcloud-Anhänge."""
+    anhang = _sichtbarer_anhang(request, pk)
+    if anhang.art == "nextcloud":
+        pfad = _nextcloud_pfad(anhang)
+        suchtext = (
+            NextcloudDatei.objects.filter(pfad=pfad).values_list("suchtext", flat=True).first()
+            or ""
+        )
+        kontext = vorschau.nextcloud_kontext(
+            pfad, anhang.name, reverse("seiten:anhang_inhalt", args=[anhang.pk]), suchtext
+        )
+    else:
+        laden = reverse("seiten:anhang_laden", args=[anhang.pk])
+        text, gekuerzt = vorschau.text_kurz(anhang.suchtext)
+        kontext = {
+            "name": anhang.name,
+            "art": vorschau.art(anhang.name),
+            "inhalt_url": laden,
+            "text": text,
+            "gekuerzt": gekuerzt,
+            "herunterladen_url": laden,
+            "nextcloud_url": "",
+            "fehler": "",
+        }
+    return render(request, "seiten/_vorschau.html", kontext)
+
+
+@login_required
+@require_GET
+@xframe_options_sameorigin
+def anhang_inhalt(request, pk):
+    """Datei eines Nextcloud-Anhangs über WebDAV holen und sicher ausliefern."""
+    anhang = _sichtbarer_anhang(request, pk)
+    if anhang.art != "nextcloud":
+        raise Http404  # hochgeladene Dateien liefert ``anhang_laden``
+    return vorschau.nextcloud_ausliefern(_nextcloud_pfad(anhang), anhang.name)

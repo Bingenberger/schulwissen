@@ -7,13 +7,16 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET
 
 from kern import konfig
+from seiten import vorschau
 from seiten.rechte import darf_bearbeiten, sichtbare_seiten
 
 from . import client
-from .models import Suchordner
+from .models import NextcloudDatei, Suchordner
 from .zugriff import pfad_im_ordner
 
 KEINE_ORDNER = "Die Betreuung hat noch keine Nextcloud-Ordner freigegeben."
@@ -91,3 +94,30 @@ def uebersicht(request):
     return render(
         request, "nextcloud/uebersicht.html", {"ordner": ordner, "keine_ordner": not ordner_liste}
     )
+
+
+def _datei(pk) -> NextcloudDatei:
+    """Indexierte Nextcloud-Datei, deren Pfad (noch) im freigegebenen Ordner liegt – sonst 404."""
+    datei = get_object_or_404(NextcloudDatei.objects.select_related("ordner"), pk=pk)
+    datei.pfad = vorschau.nextcloud_pruefen(datei.ordner, datei.pfad)
+    return datei
+
+
+@login_required
+@require_GET
+def datei_vorschau(request, pk: int):
+    """HTML-Teil für das Vorschaufenster einer Nextcloud-Datei aus der Suche."""
+    datei = _datei(pk)
+    kontext = vorschau.nextcloud_kontext(
+        datei.pfad, datei.name, reverse("nextcloud:datei_inhalt", args=[datei.pk]), datei.suchtext
+    )
+    return render(request, "seiten/_vorschau.html", kontext)
+
+
+@login_required
+@require_GET
+@xframe_options_sameorigin
+def datei_inhalt(request, pk: int):
+    """Datei über WebDAV holen und sicher ausliefern (inline nur PDF und Bilder)."""
+    datei = _datei(pk)
+    return vorschau.nextcloud_ausliefern(datei.pfad, datei.name)
