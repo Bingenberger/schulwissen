@@ -8,8 +8,9 @@
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'pausenhof.css' %}">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
-  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+  {# oberflaeche.js vor Alpine: Sie meldet Alpine-Komponenten bei „alpine:init“ an. #}
   <script src="{% static 'oberflaeche.js' %}" defer></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
   {% block kopf_extra %}{% endblock %}
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>

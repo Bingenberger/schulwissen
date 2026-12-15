@@ -1,0 +1,37 @@
+{% extends "basis.html" %}
+{% load seiten_html %}
+{% load seitenzeit %}
+{% block titel %}Jemand war schneller{% endblock %}
+
+{% block inhalt %}
+<h1>Jemand war schneller</h1>
+<div class="hinweis" role="alert">
+  <svg class="symbol" aria-hidden="true"><use href="#s-info"></use></svg>
+  <p>Das Vorhaben wurde inzwischen geändert: Während du bearbeitet hast, hat {% if aktuell.autor %}{{ aktuell.autor.get_full_name }}{% else %}jemand anderes{% endif %}
+  es gespeichert. Deine Änderungen sind noch nicht gespeichert. Schau dir beide Stände an und entscheide.</p>
+</div>
+
+<div class="vergleich">
+  <section class="karte">
+    <h2 class="vergleich__titel">Neuer Stand</h2>
+    <p class="seite__meta">von {% if aktuell.autor %}{{ aktuell.autor.get_full_name }}{% else %}jemand anderem{% endif %} · {{ aktuell.erstellt|vor_wann }}</p>
+    {% include "arbeitsplan/_steckbrief.html" with steckbrief=andere.steckbrief titel=andere.titel jahrgang=andere.jahrgang quartal=andere.quartal gruppen=andere.gruppen kooperation=andere.kooperation kooperation_kuerzel=andere.kooperation_kuerzel %}
+    {% if anderer_inhalt %}<h3>Weitere Hinweise</h3><div class="text">{{ anderer_inhalt|bereinigt }}</div>{% endif %}
+  </section>
+  <section class="karte vergleich--meins">
+    <h2 class="vergleich__titel">Deine Änderungen</h2>
+    <p class="seite__meta">noch nicht gespeichert</p>
+    {% include "arbeitsplan/_steckbrief.html" with steckbrief=meins.steckbrief titel=meins.titel jahrgang=meins.jahrgang quartal=meins.quartal gruppen=meins.gruppen kooperation=meins.kooperation kooperation_kuerzel=meins.kooperation_kuerzel %}
+    {% if mein_inhalt %}<h3>Weitere Hinweise</h3><div class="text">{{ mein_inhalt|bereinigt }}</div>{% endif %}
+  </section>
+</div>
+
+<form method="post" action="{{ aktion }}" class="knopfreihe">
+  {% csrf_token %}
+  {% for feld in formular %}{% if feld.name != "trotzdem" %}{{ feld.as_hidden }}{% endif %}{% endfor %}
+  {% for name, wert in kompetenzen %}<input type="hidden" name="{{ name }}" value="{{ wert }}">{% endfor %}
+  <input type="hidden" name="trotzdem" value="1">
+  <button class="knopf" type="submit">Meine Änderungen trotzdem speichern</button>
+  <a class="knopf-zweit" href="{% url 'arbeitsplan:vorhaben' seite.pk %}">Verwerfen und neuen Stand ansehen</a>
+</form>
+{% endblock %}

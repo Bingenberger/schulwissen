@@ -1,0 +1,48 @@
+{# Kompetenzauswahl im Vorhaben-Formular. Erwartet: auswahl (SteckbriefFormular.kompetenz_auswahl).
+   Ohne JavaScript sind alle Kompetenzen sichtbar; Alpine („steckbrief“) filtert nur. #}
+<fieldset class="ap-auswahl">
+  <legend>Kompetenzerwartungen</legend>
+  <p class="feld__hilfe">Wähle je Kompetenz „Schwerpunkt“ oder „berührt“. Beides zugleich geht nicht.</p>
+  <div class="ap-filter" hidden :hidden="false">
+    <div class="feld">
+      <label for="ap-kompetenzsuche">In den Kompetenzen suchen</label>
+      <input id="ap-kompetenzsuche" type="search" autocomplete="off" x-model="suche" @keydown.enter.prevent>
+    </div>
+    <div class="feld feld--haken">
+      <label><input type="checkbox" x-model="alle"> alle zeigen</label>
+      <small class="feld__hilfe" x-text="hinweis()"></small>
+    </div>
+  </div>
+
+  {% for kb in auswahl.bereiche %}
+    <section class="ap-auswahl__bereich" x-show="sichtbarIn($el)">
+      <h3>{{ kb.ueberschrift }}</h3>
+      {% for sp in kb.schwerpunkte %}
+        <div class="ap-auswahl__schwerpunkt" x-show="sichtbarIn($el)">
+          <h4>{{ sp.titel }}</h4>
+          {% for e in sp.kompetenzen %}
+            <div class="ap-wahl" role="radiogroup" aria-labelledby="kt-{{ e.k.id }}"
+                 data-id="{{ e.k.id }}" data-stufe="{{ e.k.stufe }}" data-text="{{ e.k.id|lower }} {{ e.k.text|lower }}"
+                 x-show="sichtbar($el)">
+              <p class="ap-wahl__text" id="kt-{{ e.k.id }}">{{ e.k.text }} <span class="leise">{{ e.k.id }}</span></p>
+              {% include "arbeitsplan/_wahlknoepfe.html" with id=e.k.id wahl=e.wahl %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endfor %}
+
+  {% if auswahl.unbekannte %}
+    <section class="ap-auswahl__bereich">
+      <h3>Nicht mehr im Lehrplan</h3>
+      <p class="leise">Diese Kompetenzen kennt der Lehrplan nicht mehr. Sie bleiben gespeichert, bis du sie hier abwählst.</p>
+      {% for e in auswahl.unbekannte %}
+        <div class="ap-wahl" role="radiogroup" aria-labelledby="kt-{{ e.id }}">
+          <p class="ap-wahl__text" id="kt-{{ e.id }}">Unbekannte Kompetenz {{ e.id }}</p>
+          {% include "arbeitsplan/_wahlknoepfe.html" with id=e.id wahl=e.wahl %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+</fieldset>

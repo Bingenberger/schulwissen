@@ -938,3 +938,53 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-hinweis > summary { cursor: pointer; font-weight: 700; color: var(--leise); }
 .ap-hinweis[open] > summary { margin-bottom: .4rem; }
 .ap-hinweis p { margin: 0; }
+
+/* Steckbrief eines Unterrichtsvorhabens (wie der QUA-LiS-Kasten). */
+.ap-steckbrief { border-top: 6px solid var(--himmel-kante); }
+.ap-steckbrief__kopf { font-size: 1.05rem; }
+.ap-marken { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ap-marke {
+  display: inline-block;
+  padding: 0 .6rem;
+  border-radius: var(--pille);
+  font-size: .85rem;
+  font-weight: 700;
+}
+.ap-marke--ritual { background: var(--vanille); color: var(--text); }
+.ap-marke--kooperation { background: var(--mint); color: var(--gruen-text); }
+.ap-kompetenzen { margin-bottom: 1rem; }
+.ap-kompetenzen__bereich { margin: 1rem 0 .2rem; }
+.ap-kompetenzen__vorsatz { margin: 0 0 .2rem; color: var(--leise); }
+.ap-kompetenzen__liste { margin: 0 0 .6rem; padding-left: 1.4rem; }
+.ap-texte { display: grid; gap: 0 1.5rem; }
+@media (min-width: 48rem) { .ap-texte { grid-template-columns: 1fr 1fr; } }
+
+/* Formular eines Vorhabens: Haken in einer Reihe, Kompetenzauswahl. */
+.ap-haken { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
+.ap-haken legend, .ap-auswahl legend { font-weight: 700; margin-bottom: .3rem; padding: 0; }
+.ap-haken label { display: inline-flex; align-items: center; gap: .35rem; margin: 0 1rem .3rem 0; }
+.ap-haken input { width: 1.2rem; height: 1.2rem; accent-color: var(--koralle-kante); }
+.ap-auswahl { border: 2px solid var(--sand); border-radius: var(--radius); padding: .8rem 1rem; margin: 0 0 1rem; min-width: 0; }
+.ap-filter:not([hidden]) { display: grid; gap: 0 1rem; }
+@media (min-width: 40rem) { .ap-filter:not([hidden]) { grid-template-columns: 2fr 1fr; align-items: end; } }
+.ap-auswahl__bereich h3 { margin-top: 1rem; }
+.ap-auswahl__schwerpunkt h4 { margin: .8rem 0 .3rem; color: var(--leise); }
+.ap-wahl { padding: .5rem 0; border-top: 1px solid var(--sand); }
+.ap-wahl__text { margin: 0 0 .3rem; }
+.ap-wahl__knoepfe { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ap-wahl__knoepfe label { position: relative; }
+.ap-wahl__knoepfe input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ap-wahl__knoepfe label > span {
+  display: inline-block;
+  min-width: 2.75rem;
+  padding: .3rem .8rem;
+  border-radius: var(--pille);
+  border: 2px solid var(--rand);
+  background: var(--weiss);
+  text-align: center;
+  font-size: .9rem;
+  cursor: pointer;
+}
+.ap-wahl__knoepfe input:checked + span { background: var(--pfirsich); border-color: var(--koralle-kante); font-weight: 700; }
+.ap-wahl__knoepfe input[value="b"]:checked + span { background: var(--himmel); border-color: var(--himmel-kante); }
+.ap-wahl__knoepfe input:focus-visible + span { outline: 3px solid var(--koralle-kante); outline-offset: 2px; }

@@ -1,0 +1,55 @@
+{% extends "basis.html" %}
+{% load seiten_html %}
+{% block titel %}{{ seite.titel }} · {{ plan.bereich.name }}{% endblock %}
+
+{% block inhalt %}
+<article class="seite">
+  {% include "arbeitsplan/_kopf.html" %}
+  <h1 class="seite__titel">{{ seite.titel }}</h1>
+  {% include "seiten/_siegel.html" %}
+  <p class="seite__meta">
+    {% include "seiten/_geaendert.html" %} · <a href="{% url 'seiten:verlauf' seite.pk %}">Verlauf</a>
+  </p>
+
+  {% include "arbeitsplan/_steckbrief.html" %}
+
+  <div class="karte">
+    <h2>Weitere Hinweise</h2>
+    {% if seite.inhalt %}
+      <div class="text">{{ seite.inhalt|bereinigt }}</div>
+    {% else %}
+      <p class="leise">Keine weiteren Hinweise.</p>
+    {% endif %}
+    {% if seite.schlagworte %}
+      <ul class="schlagworte" aria-label="Schlagworte">
+        {% for wort in seite.schlagworte %}<li><a class="schlagwort" href="{% url 'suche:ergebnisse' %}?q={{ wort|urlencode }}">{{ wort }}</a></li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% include "seiten/_anhaenge.html" %}
+  </div>
+
+  {% if verwandte %}
+    <section class="karte verwandt" aria-labelledby="verwandt-titel">
+      <h2 id="verwandt-titel">Verwandte Seiten</h2>
+      <ul>
+        {% for v in verwandte %}<li><a href="{% url 'seiten:ansehen' v.pk %}">{{ v.titel }}</a></li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if darf_bearbeiten %}
+    <div class="knopfreihe">
+      <a class="knopf" href="{% url 'arbeitsplan:vorhaben_bearbeiten' seite.pk %}">
+        <svg class="symbol" aria-hidden="true"><use href="#s-stift"></use></svg>Bearbeiten
+      </a>
+    </div>
+    <details class="aufklapp gefahr">
+      <summary>Vorhaben löschen …</summary>
+      <form method="post" action="{% url 'seiten:loeschen' seite.pk %}">{% csrf_token %}
+        <p>Das Vorhaben wandert in den Papierkorb. Die Betreuung kann es von dort zurückholen.</p>
+        <button class="knopf-zweit" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-muell"></use></svg>In den Papierkorb legen</button>
+      </form>
+    </details>
+  {% endif %}
+</article>
+{% endblock %}

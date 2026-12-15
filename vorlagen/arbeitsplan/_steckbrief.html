@@ -1,0 +1,58 @@
+{# Steckbrief eines Unterrichtsvorhabens wie der QUA-LiS-Kasten.
+   Erwartet: steckbrief, titel, jahrgang, quartal, gruppen, kooperation, kooperation_kuerzel. #}
+{% load seiten_html %}
+<section class="karte ap-steckbrief" aria-label="Steckbrief">
+  <p class="ap-steckbrief__kopf">
+    <strong>{{ titel }}</strong>
+    {% if steckbrief.ritual %}{% if steckbrief.rhythmus %}<span> · {{ steckbrief.rhythmus }}</span>{% endif %}
+    {% elif steckbrief.zeitumfang %}<span> · ca. {{ steckbrief.zeitumfang }} Std.</span>{% endif %}
+    <span> · {{ jahrgang }}</span>
+    {% if quartal %}<span> · {{ quartal }}</span>{% endif %}
+  </p>
+  {% if steckbrief.ritual or kooperation %}
+    <p class="ap-marken">
+      {% if steckbrief.ritual %}<span class="ap-marke ap-marke--ritual"><span aria-hidden="true">↻ </span>Ritual</span>{% endif %}
+      {% if kooperation %}<span class="ap-marke ap-marke--kooperation">fächerübergreifend ({{ kooperation_kuerzel }})</span>{% endif %}
+    </p>
+  {% endif %}
+
+  <div class="ap-kompetenzen">
+    {% for kb in gruppen %}
+      <h3 class="ap-kompetenzen__bereich">{{ kb.ueberschrift }}</h3>
+      <p class="ap-kompetenzen__vorsatz">Die Schülerinnen und Schüler …</p>
+      <ul class="ap-kompetenzen__liste">
+        {% for g in kb.kompetenzen %}
+          <li class="{% if g.schwerpunkt %}ap-schwerpunkt{% else %}ap-beruehrt{% endif %}">
+            {% if g.kompetenz %}
+              {% if g.schwerpunkt %}<strong>{{ g.kompetenz.text }}</strong>{% else %}{{ g.kompetenz.text }} <span class="leise">(berührt)</span>{% endif %}
+            {% else %}
+              Unbekannte Kompetenz {{ g.id }}{% if not g.schwerpunkt %} <span class="leise">(berührt)</span>{% endif %}
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% empty %}
+      <p class="leise">Noch keine Kompetenzen gewählt.</p>
+    {% endfor %}
+  </div>
+
+  {% if steckbrief.zugaenge or steckbrief.materialien or steckbrief.leistung %}
+    <div class="ap-texte">
+      {% if steckbrief.zugaenge %}<div><h3>Didaktische bzw. methodische Zugänge</h3><div class="text">{{ steckbrief.zugaenge|bereinigt }}</div></div>{% endif %}
+      {% if steckbrief.materialien %}<div><h3>Materialien / Medien / außerschulische Angebote</h3><div class="text">{{ steckbrief.materialien|bereinigt }}</div></div>{% endif %}
+      {% if steckbrief.leistung %}<div><h3>Lernerfolgsüberprüfung / Leistungsbewertung / Feedback</h3><div class="text">{{ steckbrief.leistung|bereinigt }}</div></div>{% endif %}
+    </div>
+  {% endif %}
+
+  {% if steckbrief.ritual and steckbrief.waechst_mit %}
+    <h3>So wächst es mit</h3>
+    <div class="text">{{ steckbrief.waechst_mit|bereinigt }}</div>
+  {% endif %}
+
+  {% if kooperation or steckbrief.kooperation_text %}
+    <h3>Kooperationen</h3>
+    <p>
+      {% for kuerzel, name in kooperation %}{{ name }} ({{ kuerzel }}){% if not forloop.last %}, {% endif %}{% endfor %}{% if kooperation and steckbrief.kooperation_text %} – {% endif %}{{ steckbrief.kooperation_text }}
+    </p>
+  {% endif %}
+</section>

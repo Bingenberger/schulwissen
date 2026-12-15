@@ -422,6 +422,62 @@
     wurzel.querySelectorAll("form[data-seitensuche]").forEach(seitenwahlAufbauen);
   }
 
+  /* Steckbrief eines Unterrichtsvorhabens (Alpine-Komponente „steckbrief“):
+   * blendet die Ritual-Felder ein und Quartal aus und filtert die Kompetenzauswahl
+   * nach Suchtext und den Stufen der angehakten Jahrgänge (wie lehrplan.stufen_fuer).
+   * Gewählte Kompetenzen bleiben immer sichtbar. Ohne JavaScript ist alles sichtbar.
+   * Diese Datei lädt vor Alpine, damit die Komponente beim Start schon bekannt ist.
+   */
+  document.addEventListener("alpine:init", () => {
+    window.Alpine.data("steckbrief", () => {
+      let wurzel = null;
+      return {
+        ritual: false,
+        jahrgaenge: [],
+        gewaehlt: {},
+        suche: "",
+        alle: false,
+        init() {
+          wurzel = this.$el;
+          this.lesen();
+          wurzel.addEventListener("change", () => this.lesen());
+        },
+        lesen() {
+          this.ritual = Boolean(wurzel.querySelector('input[name="ritual"]:checked'));
+          this.jahrgaenge = Array.from(
+            wurzel.querySelectorAll('input[name="jahrgaenge"]:checked'),
+            (e) => Number(e.value),
+          );
+          const wahl = {};
+          wurzel.querySelectorAll(".ap-wahl input:checked").forEach((e) => {
+            if (e.value) wahl[e.name] = e.value;
+          });
+          this.gewaehlt = wahl;
+        },
+        stufen() {
+          const jg = this.jahrgaenge;
+          if (this.alle || !jg.length) return null;
+          if (jg.every((j) => j <= 2)) return ["S", "D"];
+          if (jg.every((j) => j >= 3)) return ["K", "D"];
+          return null;
+        },
+        hinweis() {
+          return this.stufen() ? "Gezeigt wird, was zu den gewählten Jahrgängen passt." : "";
+        },
+        sichtbar(el) {
+          if (this.gewaehlt["k_" + el.dataset.id]) return true;
+          const wort = this.suche.trim().toLowerCase();
+          if (wort && !el.dataset.text.includes(wort)) return false;
+          const stufen = this.stufen();
+          return !stufen || stufen.includes(el.dataset.stufe);
+        },
+        sichtbarIn(el) {
+          return Array.from(el.querySelectorAll("[data-id]")).some((e) => this.sichtbar(e));
+        },
+      };
+    });
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
     aufbauen(document);
     // Nach dem Austausch durch HTMX neu aufbauen und weiter tippen können.

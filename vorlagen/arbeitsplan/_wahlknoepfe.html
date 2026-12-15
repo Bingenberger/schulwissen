@@ -1,0 +1,6 @@
+{# Drei Radioknöpfe einer Kompetenz. Erwartet: id, wahl ("", "s" oder "b"). #}
+<div class="ap-wahl__knoepfe">
+  <label><input type="radio" name="k_{{ id }}" value=""{% if not wahl %} checked{% endif %}><span><span aria-hidden="true">—</span><span class="unsichtbar">nicht gewählt</span></span></label>
+  <label><input type="radio" name="k_{{ id }}" value="s"{% if wahl == "s" %} checked{% endif %}><span>Schwerpunkt</span></label>
+  <label><input type="radio" name="k_{{ id }}" value="b"{% if wahl == "b" %} checked{% endif %}><span>berührt</span></label>
+</div>

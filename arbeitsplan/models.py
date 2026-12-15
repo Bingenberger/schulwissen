@@ -124,6 +124,21 @@ class Steckbrief(models.Model):
             "kooperation_text": self.kooperation_text or "",
         }
 
+    def anzeige(self, fach_schluessel: str) -> dict:
+        """Was die Ansicht des Steckbriefs außer den Feldern braucht."""
+        kooperation = [
+            (lehrplan.KUERZEL.get(s, s), f.name if (f := lehrplan.fach(s)) else s)
+            for s in self.kooperation_faecher or []
+        ]
+        return {
+            # Vorerst einfach; die Übersicht bringt die QUA-LiS-Schreibweise (SEP, 3/4 …).
+            "jahrgang": "Jg. " + ", ".join(str(j) for j in sorted(self.jahrgaenge or [])),
+            "quartal": dict(self.QUARTALE).get(self.quartal, ""),
+            "gruppen": lehrplan.kompetenz_gruppen(fach_schluessel, self.schwerpunkt, self.beruehrt),
+            "kooperation": kooperation,
+            "kooperation_kuerzel": ", ".join(k for k, _ in kooperation),
+        }
+
     def aus_dict(self, d: dict) -> None:
         """Werte zurückschreiben (ohne Speichern); fehlende Schlüssel nehmen die Vorgabe."""
         for name in self.FELDER:

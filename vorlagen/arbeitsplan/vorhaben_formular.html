@@ -1,0 +1,69 @@
+{% extends "basis.html" %}
+{% load static %}
+{% block titel %}{% if seite %}{{ seite.titel }} bearbeiten{% else %}Neues Unterrichtsvorhaben{% endif %} · {{ plan.bereich.name }}{% endblock %}
+{% block kopf_extra %}
+  <script src="{% static 'vendor/editor.js' %}" defer></script>
+{% endblock %}
+
+{% block inhalt %}
+<p class="zurueck"><a href="{{ zurueck }}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>{% if seite %}Zum Vorhaben{% else %}Zum {{ plan.bereich.name }}{% endif %}</a></p>
+<h1>{% if seite %}Vorhaben bearbeiten{% else %}Neues Unterrichtsvorhaben{% endif %}</h1>
+<p class="leise">Pflicht sind nur der Titel und mindestens ein Jahrgang. Alles andere darf leer bleiben.</p>
+
+<form method="post" action="{{ request.path }}" class="karte seitenformular ap-formular" x-data="steckbrief">
+  {% include "teile/formularfehler.html" with form=formular %}
+  {% csrf_token %}
+  {{ formular.basis_stand_id }}{{ formular.trotzdem }}
+  {% include "teile/feld.html" with feld=formular.titel %}
+
+  <fieldset class="feld ap-haken{% if formular.jahrgaenge.errors %} feld--fehler{% endif %}">
+    <legend>{{ formular.jahrgaenge.label }}</legend>
+    {% for haken in formular.jahrgaenge %}<label>{{ haken.tag }} {{ haken.choice_label }}</label>{% endfor %}
+    {% for fehler in formular.jahrgaenge.errors %}<span class="feld__fehler">{{ fehler }}</span>{% endfor %}
+  </fieldset>
+
+  <div class="feld feld--haken">
+    <label>{{ formular.ritual }} {{ formular.ritual.label }}</label>
+  </div>
+  <div class="formular-zeile">
+    {% include "teile/feld.html" with feld=formular.zeitumfang %}
+    <div x-show="!ritual">{% include "teile/feld.html" with feld=formular.quartal %}</div>
+  </div>
+  <div class="ap-ritual" x-show="ritual">
+    {% include "teile/feld.html" with feld=formular.rhythmus %}
+    {% include "teile/feld.html" with feld=formular.waechst_mit %}
+  </div>
+
+  {% include "arbeitsplan/_kompetenzauswahl.html" %}
+
+  {% include "teile/feld.html" with feld=formular.zugaenge %}
+  {% include "teile/feld.html" with feld=formular.materialien %}
+  {% include "teile/feld.html" with feld=formular.leistung %}
+
+  <fieldset class="feld ap-haken">
+    <legend>{{ formular.kooperation_faecher.label }}</legend>
+    {% for haken in formular.kooperation_faecher %}<label>{{ haken.tag }} {{ haken.choice_label }}</label>{% endfor %}
+    {% for fehler in formular.kooperation_faecher.errors %}<span class="feld__fehler">{{ fehler }}</span>{% endfor %}
+  </fieldset>
+  {% include "teile/feld.html" with feld=formular.kooperation_text %}
+
+  {% include "teile/feld.html" with feld=formular.inhalt %}
+  <div class="feld schlagwort-feld{% if formular.schlagworte.errors %} feld--fehler{% endif %}"
+       data-vorschlaege="{% url 'seiten:schlagworte' %}">
+    <label for="{{ formular.schlagworte.id_for_label }}">{{ formular.schlagworte.label }}</label>
+    {{ formular.schlagworte }}
+    <small class="feld__hilfe">{{ formular.schlagworte.help_text }}</small>
+    {% for fehler in formular.schlagworte.errors %}<span class="feld__fehler">{{ fehler }}</span>{% endfor %}
+  </div>
+
+  <div class="knopfreihe">
+    <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Speichern</button>
+    <a class="knopf-zweit" href="{{ zurueck }}">Abbrechen</a>
+  </div>
+</form>
+
+{% if seite %}
+  {% include "seiten/_verwandt_hand.html" %}
+  {% include "seiten/_anhaenge.html" %}
+{% endif %}
+{% endblock %}
