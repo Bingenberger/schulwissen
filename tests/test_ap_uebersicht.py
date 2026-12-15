@@ -265,3 +265,40 @@ def test_rituale_verschieben(client_kollegin, kollegin, arbeitsplan_an):
     ]  # fmt: skip
     inhalt = client_kollegin.get(uebersicht_url).content.decode()
     assert inhalt.index(">Erzählkreis</a>") < inhalt.index(">Lesezeit</a>")
+
+
+def test_uebersicht_breit(client_kollegin, kollegin, arbeitsplan_an):
+    """Neugestaltung: volle Breite, alle Aktionen in einer Knopfreihe über dem Inhalt."""
+    _vorhaben(arbeitsplan_an, kollegin, "Gut ankommen!", [1, 2])
+    url = reverse("arbeitsplan:uebersicht", args=["deutsch"])
+    inhalt = client_kollegin.get(url).content.decode()
+    assert "raster--breit" in inhalt and "raster__rand" not in inhalt
+    reihe = re.search(
+        r'<div class="titelzeile">\s*<h1[^>]*>.*?</h1>\s*'
+        r'<div class="knopfreihe ap-plan__knoepfe">(.*?)</div>',
+        inhalt,
+        re.S,
+    )
+    assert reihe, "Titelzeile mit Knopfreihe fehlt"
+    knoepfe = reihe.group(1)
+    assert reverse("arbeitsplan:vorhaben_neu", args=["deutsch"]) in knoepfe
+    assert reverse("arbeitsplan:beschliessen", args=["deutsch"]) in knoepfe
+    assert reverse("arbeitsplan:drucken", args=["deutsch"]) in knoepfe
+    # Die Knopfreihe steht vor Filter und Vorhaben.
+    assert reihe.end() < inhalt.index('class="ap-werkzeuge"') < inhalt.index("Gut ankommen!")
+
+
+def test_liste_breit_mit_titelzeile(client_betreuung, betreuung):
+    from kern import zusatz
+
+    zusatz.schalten("arbeitsplaene", True)
+    plan_anlegen("deutsch", betreuung)
+    inhalt = client_betreuung.get(reverse("arbeitsplan:liste")).content.decode()
+    assert "raster--breit" in inhalt and "raster__rand" not in inhalt
+    reihe = re.search(
+        r'<div class="titelzeile">\s*<h1[^>]*>.*?</h1>\s*<div class="knopfreihe">(.*?)</div>',
+        inhalt,
+        re.S,
+    )
+    assert reihe and reverse("arbeitsplan:einrichten") in reihe.group(1)
+    assert reverse("arbeitsplan:uebersicht", args=["deutsch"]) in inhalt

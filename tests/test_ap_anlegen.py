@@ -1,3 +1,4 @@
+import re
 import threading
 
 import pytest
@@ -276,3 +277,31 @@ def test_eigener_bereich_arbeitsplaene_bleibt_normal(client_kollegin, kollegin):
     pruefen()
     antwort = client_kollegin.get(reverse("seiten:bereich", args=[plan.bereich.eltern_id]))
     assert antwort.status_code == 404
+
+
+def test_kapitel_breit_aktionen_oben(client_kollegin, arbeitsplan_an):
+    """Neugestaltung: Kapitel in voller Breite, Bearbeiten und Beschluss über dem Text."""
+    seite = _kapitelseite(arbeitsplan_an, "1")
+    url = reverse("arbeitsplan:kapitel", args=["deutsch", "1"])
+    inhalt = client_kollegin.get(url).content.decode()
+    assert "raster--breit" in inhalt and "raster__rand" not in inhalt
+    reihe = re.search(
+        r'<div class="titelzeile">\s*<h1[^>]*>.*?</h1>\s*<div class="knopfreihe">(.*?)</div>',
+        inhalt,
+        re.S,
+    )
+    assert reihe, "Titelzeile mit Knopfreihe fehlt"
+    assert reverse("arbeitsplan:kapitel_bearbeiten", args=["deutsch", "1"]) in reihe.group(1)
+    assert reverse("seiten:beschluss_eintragen", args=[seite.pk]) in reihe.group(1)
+    assert reihe.end() < inhalt.index("Dieses Kapitel hat noch keinen Text.")
+
+
+def test_kapitel_bearbeiten_mit_randspalte(client_kollegin, arbeitsplan_an):
+    """Text links; Speichern, Dateien und verwandte Seiten in der Randspalte."""
+    inhalt = client_kollegin.get(
+        reverse("arbeitsplan:kapitel_bearbeiten", args=["deutsch", "1"])
+    ).content.decode()
+    assert '<form id="kapitelformular"' in inhalt
+    rand = inhalt[inhalt.index('class="raster__rand"') :]
+    assert '<button class="knopf" type="submit" form="kapitelformular">' in rand
+    assert 'id="anhaenge"' in rand and 'id="verwandt-hand"' in rand

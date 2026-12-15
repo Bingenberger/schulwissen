@@ -241,3 +241,23 @@ def test_einzelbeschluss_ueber_knopf(client_kollegin, arbeitsplan_an, gremium, k
     text = uebersicht.content.decode()
     assert "Beschlossen · Lehrerkonferenz 10.12.2026" in text
     assert "window.print()" not in text  # gedruckt wird über die Druckansicht
+
+
+def test_druck_unveraendert(client_kollegin, arbeitsplan_an):
+    """Neugestaltung: Die Druckansicht bleibt ohne Kopfleiste und ohne Randspalte."""
+    text = client_kollegin.get(reverse("arbeitsplan:drucken", args=["deutsch"])).content.decode()
+    assert "kopf__nav" not in text
+    assert "raster__rand" not in text
+    assert 'class="rahmen inhalt ap-druck"' in text
+    assert 'class="ap-druck__werkzeuge"' in text
+
+
+def test_beschliessen_mit_randspalte(client_kollegin, arbeitsplan_an):
+    """Formularfelder links, Bestätigung rechts; der Knopf gehört über form= zum Formular."""
+    url = reverse("arbeitsplan:beschliessen", args=["deutsch"])
+    text = client_kollegin.get(url).content.decode()
+    assert '<form id="planbeschluss"' in text
+    rand = text[text.index('class="raster__rand"') :]
+    assert text.index('<form id="planbeschluss"') < text.index('class="raster__rand"')
+    assert re.search(r'<button class="knopf" type="submit" form="planbeschluss">', rand)
+    assert reverse("arbeitsplan:uebersicht", args=["deutsch"]) in rand  # Abbrechen

@@ -1,34 +1,41 @@
 {% extends "basis.html" %}
 {% load static %}
 {% block titel %}{{ seite.titel }} bearbeiten{% endblock %}
+{% block form %}rand{% endblock %}
 {% block kopf_extra %}
   <script src="{% static 'vendor/editor.js' %}" defer></script>
 {% endblock %}
 
 {% block inhalt %}
-<p class="zurueck"><a href="{{ zurueck }}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zum Kapitel</a></p>
-<h1>{{ seite.titel }}</h1>
-<p class="leise">Titel und Platz im {{ plan.bereich.name }} sind fest, den Text schreibst du selbst.</p>
-{% include "arbeitsplan/_hinweis.html" %}
-<form method="post" action="{{ request.path }}" class="karte seitenformular">
-  {% include "teile/formularfehler.html" with form=formular %}
-  {% csrf_token %}
-  {{ formular.basis_stand_id }}{{ formular.trotzdem }}
-  {% include "teile/feld.html" with feld=formular.inhalt %}
-  <div class="feld schlagwort-feld{% if formular.schlagworte.errors %} feld--fehler{% endif %}"
-       data-vorschlaege="{% url 'seiten:schlagworte' %}">
-    <label for="{{ formular.schlagworte.id_for_label }}">{{ formular.schlagworte.label }}</label>
-    {{ formular.schlagworte }}
-    <small class="feld__hilfe">{{ formular.schlagworte.help_text }}</small>
-    {% for fehler in formular.schlagworte.errors %}<span class="feld__fehler">{{ fehler }}</span>{% endfor %}
-  </div>
-  <div class="knopfreihe">
-    <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Speichern</button>
-    <a class="knopf-zweit" href="{{ zurueck }}">Abbrechen</a>
-  </div>
-</form>
+<div class="lesespalte">
+  <p class="zurueck"><a href="{{ zurueck }}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zum Kapitel</a></p>
+  <h1>{{ seite.titel }}</h1>
+  <p class="leise">Titel und Platz im {{ plan.bereich.name }} sind fest, den Text schreibst du selbst.</p>
+  {% include "arbeitsplan/_hinweis.html" %}
+  {# Speichern steht in der Randspalte und gehört über form="kapitelformular" dazu (geht ohne JavaScript). #}
+  <form id="kapitelformular" method="post" action="{{ request.path }}" class="karte seitenformular">
+    {% include "teile/formularfehler.html" with form=formular %}
+    {% csrf_token %}
+    {{ formular.basis_stand_id }}{{ formular.trotzdem }}
+    {% include "teile/feld.html" with feld=formular.inhalt %}
+    <div class="feld schlagwort-feld{% if formular.schlagworte.errors %} feld--fehler{% endif %}"
+         data-vorschlaege="{% url 'seiten:schlagworte' %}">
+      <label for="{{ formular.schlagworte.id_for_label }}">{{ formular.schlagworte.label }}</label>
+      {{ formular.schlagworte }}
+      <small class="feld__hilfe">{{ formular.schlagworte.help_text }}</small>
+      {% for fehler in formular.schlagworte.errors %}<span class="feld__fehler">{{ fehler }}</span>{% endfor %}
+    </div>
+  </form>
+</div>
+{% endblock %}
 
-{% include "seiten/_verwandt_hand.html" %}
+{% block rand %}
+<div class="knopfreihe">
+  <button class="knopf" type="submit" form="kapitelformular"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Speichern</button>
+  <a class="knopf-zweit" href="{{ zurueck }}">Abbrechen</a>
+</div>
 
 {% include "seiten/_anhaenge.html" %}
+
+{% include "seiten/_verwandt_hand.html" %}
 {% endblock %}

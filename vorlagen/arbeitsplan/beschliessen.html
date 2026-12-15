@@ -1,15 +1,22 @@
 {% extends "basis.html" %}
 {% block titel %}Arbeitsplan beschließen · {{ plan.bereich.name }}{% endblock %}
+{% block form %}rand{% endblock %}
 
 {% block inhalt %}
-<p class="zurueck"><a href="{% url 'arbeitsplan:uebersicht' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zurück zur Übersicht</a></p>
-<h1>Arbeitsplan beschließen</h1>
-<p class="leise">Für den {{ plan.bereich.name }}. Der Beschluss gilt für alle Kapitel und Unterrichtsvorhaben ({{ anzahl }} Seite{{ anzahl|pluralize:"n" }}) in ihrem Stand von jetzt. Jede Seite bekommt ihr Siegel; ändert sich später etwas, siehst du es auf der Übersicht.</p>
-<form method="post" class="karte seitenformular">{% csrf_token %}
-  {{ formular.as_p }}
-  <div class="knopfreihe">
-    <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Arbeitsplan beschließen</button>
-    <a class="knopf-zweit" href="{% url 'arbeitsplan:uebersicht' plan.fach %}">Abbrechen</a>
-  </div>
-</form>
+<div class="lesespalte">
+  <p class="zurueck"><a href="{% url 'arbeitsplan:uebersicht' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zurück zur Übersicht</a></p>
+  <h1>Arbeitsplan beschließen</h1>
+  <p class="leise">Für den {{ plan.bereich.name }}. Der Beschluss gilt für alle Kapitel und Unterrichtsvorhaben ({{ anzahl }} Seite{{ anzahl|pluralize:"n" }}) in ihrem Stand von jetzt. Jede Seite bekommt ihr Siegel; ändert sich später etwas, siehst du es auf der Übersicht.</p>
+  {# Der Knopf steht in der Randspalte und gehört über form="planbeschluss" dazu (geht ohne JavaScript). #}
+  <form id="planbeschluss" method="post" class="karte seitenformular">{% csrf_token %}
+    {{ formular.as_p }}
+  </form>
+</div>
+{% endblock %}
+
+{% block rand %}
+<div class="knopfreihe">
+  <button class="knopf" type="submit" form="planbeschluss"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Arbeitsplan beschließen</button>
+  <a class="knopf-zweit" href="{% url 'arbeitsplan:uebersicht' plan.fach %}">Abbrechen</a>
+</div>
 {% endblock %}

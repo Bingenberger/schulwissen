@@ -7,6 +7,7 @@
   <div class="titelzeile">
     <h1 class="seite__titel">{{ plan.bereich.name }}</h1>
     <div class="knopfreihe ap-plan__knoepfe">
+      <a class="knopf" href="{% url 'arbeitsplan:vorhaben_neu' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Vorhaben<span class="unsichtbar"> anlegen</span></a>
       <a class="knopf-zweit" href="{% url 'arbeitsplan:beschliessen' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Arbeitsplan beschließen</a>
       <a class="knopf-zweit" href="{% url 'arbeitsplan:drucken' plan.fach %}">Druckansicht<span class="unsichtbar"> des ganzen Arbeitsplans</span></a>
     </div>
@@ -25,7 +26,6 @@
           {% endfor %}
         </ul>
       </nav>
-      <a class="knopf" href="{% url 'arbeitsplan:vorhaben_neu' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Vorhaben<span class="unsichtbar"> anlegen</span></a>
     </div>
 
     {% if leer %}

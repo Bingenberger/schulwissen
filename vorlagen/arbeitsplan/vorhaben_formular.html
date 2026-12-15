@@ -7,10 +7,17 @@
 
 {% block inhalt %}
 <p class="zurueck"><a href="{{ zurueck }}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>{% if seite %}Zum Vorhaben{% else %}Zum {{ plan.bereich.name }}{% endif %}</a></p>
-<h1>{% if seite %}Vorhaben bearbeiten{% else %}Neues Unterrichtsvorhaben{% endif %}</h1>
+<div class="titelzeile">
+  <h1>{% if seite %}Vorhaben bearbeiten{% else %}Neues Unterrichtsvorhaben{% endif %}</h1>
+  {# Speichern oben gehört über form="vorhabenformular" zum Formular (geht ohne JavaScript); unten steht es noch einmal. #}
+  <div class="knopfreihe">
+    <button class="knopf" type="submit" form="vorhabenformular"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Speichern</button>
+    <a class="knopf-zweit" href="{{ zurueck }}">Abbrechen</a>
+  </div>
+</div>
 <p class="leise">Pflicht sind nur der Titel und mindestens ein Jahrgang. Alles andere darf leer bleiben.</p>
 
-<form method="post" action="{{ request.path }}" class="karte seitenformular ap-formular" x-data="steckbrief">
+<form id="vorhabenformular" method="post" action="{{ request.path }}" class="karte seitenformular ap-formular" x-data="steckbrief">
   {% include "teile/formularfehler.html" with form=formular %}
   {% csrf_token %}
   {{ formular.basis_stand_id }}{{ formular.trotzdem }}
@@ -63,7 +70,10 @@
 </form>
 
 {% if seite %}
-  {% include "seiten/_verwandt_hand.html" %}
-  {% include "seiten/_anhaenge.html" %}
+  {# Unter dem Formular: Dateien und verwandte Seiten, ab 64rem nebeneinander. #}
+  <div class="ap-formular__unten">
+    {% include "seiten/_anhaenge.html" %}
+    {% include "seiten/_verwandt_hand.html" %}
+  </div>
 {% endif %}
 {% endblock %}

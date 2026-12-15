@@ -305,3 +305,31 @@ def test_vorhaben_nur_fuer_sichtbare_seiten(
     url = reverse("arbeitsplan:vorhaben", args=[seite.pk])
     assert client_betreuung.get(url).status_code == 410
     assert client_kollegin.get(url).status_code == 404
+
+
+def test_vorhaben_formular_breit(client_kollegin, arbeitsplan_an):
+    """Neugestaltung: Formular mit Kompetenzauswahl in voller Breite, Speichern auch oben."""
+    inhalt = client_kollegin.get(NEU).content.decode()
+    assert "raster--breit" in inhalt and "raster__rand" not in inhalt
+    reihe = re.search(
+        r'<div class="titelzeile">\s*<h1[^>]*>.*?</h1>\s*<div class="knopfreihe">(.*?)</div>',
+        inhalt,
+        re.S,
+    )
+    assert reihe, "Titelzeile mit Knopfreihe fehlt"
+    assert '<button class="knopf" type="submit" form="vorhabenformular">' in reihe.group(1)
+    assert '<form id="vorhabenformular"' in inhalt
+    assert reihe.end() < inhalt.index('class="ap-auswahl"')
+
+
+def test_vorhaben_breit_aktionen_oben(client_kollegin, arbeitsplan_an):
+    seite = _anlegen(client_kollegin)
+    inhalt = client_kollegin.get(reverse("arbeitsplan:vorhaben", args=[seite.pk])).content.decode()
+    assert "raster--breit" in inhalt and "raster__rand" not in inhalt
+    reihe = re.search(
+        r'<div class="titelzeile">\s*<h1[^>]*>.*?</h1>\s*<div class="knopfreihe">(.*?)</div>',
+        inhalt,
+        re.S,
+    )
+    assert reihe and reverse("arbeitsplan:vorhaben_bearbeiten", args=[seite.pk]) in reihe.group(1)
+    assert reihe.end() < inhalt.index('class="karte ap-steckbrief"')

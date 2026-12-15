@@ -1211,6 +1211,15 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 
 /* --- Arbeitspläne --------------------------------------------------------- */
 
+/* Übersichten, Kapitel und das Vorhaben-Formular nutzen die volle Breite
+   (Aktionen in .titelzeile .knopfreihe darüber); Fließtext bleibt lesbar schmal. */
+.ap-planliste { max-width: var(--breite-lesen); }
+.ap-planliste .liste-ruhig__zeile { flex-wrap: nowrap; align-items: center; gap: .75rem; }
+.ap-kapiteltext :is(.text, .schlagworte, .anhaenge) { max-width: var(--breite-lesen); }
+.ap-formular__unten { display: grid; gap: 0 var(--spaltenabstand); margin-top: 1.5rem; }
+.ap-formular__unten > .anhaenge { margin-top: 0; }
+@media (min-width: 64rem) { .ap-formular__unten { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
 /* Kapitel eines Arbeitsplans als Pillen; mobil umbrechend. */
 .ap-kapitel ul, .ap-jahrgaenge ul { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: .25rem 0 1rem; padding: 0; }
 .ap-kapitel a, .ap-jahrgaenge a {
@@ -1241,8 +1250,18 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-hinweis p { margin: 0; }
 
 /* Steckbrief eines Unterrichtsvorhabens (wie der QUA-LiS-Kasten). */
-.ap-steckbrief { border-top: 6px solid var(--himmel-kante); }
+/* Flach: statt einer farbigen Kante trägt der Kopf eine Pastellfläche (nur am
+   Bildschirm; die Druckansicht .ap-druck behält ihr Aussehen, siehe unten). */
 .ap-steckbrief__kopf { font-size: 1.05rem; }
+@media screen {
+  main:not(.ap-druck) .ap-steckbrief__kopf, .karte.ap-rituale > h3 {
+    margin: -1.1rem -1.2rem 1rem;
+    padding: .7rem 1.2rem;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--himmel);
+  }
+  .karte.ap-rituale > h3 { background: var(--vanille); }
+}
 .ap-marken { display: flex; flex-wrap: wrap; gap: .4rem; }
 .ap-marke {
   display: inline-block;
@@ -1254,11 +1273,14 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-marke--ritual { background: var(--vanille); color: var(--text); }
 .ap-marke--kooperation { background: var(--mint); color: var(--gruen-text); }
 .ap-kompetenzen { margin-bottom: 1rem; }
+@media screen { main:not(.ap-druck) .ap-kompetenzen { max-width: var(--breite-lesen); } }
 .ap-kompetenzen__bereich { margin: 1rem 0 .2rem; }
 .ap-kompetenzen__vorsatz { margin: 0 0 .2rem; color: var(--leise); }
 .ap-kompetenzen__liste { margin: 0 0 .6rem; padding-left: 1.4rem; }
 .ap-texte { display: grid; gap: 0 1.5rem; }
 @media (min-width: 48rem) { .ap-texte { grid-template-columns: 1fr 1fr; } }
+/* Volle Breite: die drei Texte nebeneinander. */
+@media screen and (min-width: 64rem) { main:not(.ap-druck) .ap-texte { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); } }
 
 /* Formular eines Vorhabens: Haken in einer Reihe, Kompetenzauswahl. */
 .ap-haken { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
@@ -1270,7 +1292,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 @media (min-width: 40rem) { .ap-filter:not([hidden]) { grid-template-columns: 2fr 1fr; align-items: end; } }
 .ap-auswahl__bereich h3 { margin-top: 1rem; }
 .ap-auswahl__schwerpunkt h4 { margin: .8rem 0 .3rem; color: var(--leise); }
-.ap-wahl { padding: .5rem 0; border-top: 1px solid var(--sand); }
+.ap-wahl { padding: .5rem 0; border-top: 1px solid var(--linie); }
 .ap-wahl__text { margin: 0 0 .3rem; }
 .ap-wahl__knoepfe { display: flex; flex-wrap: wrap; gap: .4rem; }
 .ap-wahl__knoepfe label { position: relative; }
@@ -1280,7 +1302,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   min-width: 2.75rem;
   padding: .3rem .8rem;
   border-radius: var(--pille);
-  border: 2px solid var(--rand);
+  border: 1px solid var(--rand);
   background: var(--weiss);
   text-align: center;
   font-size: .9rem;
@@ -1296,12 +1318,11 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-jahrgaenge ul { margin: 0; }
 .ap-jahrgaenge a { min-width: 2.75rem; min-height: 2.75rem; display: inline-grid; place-items: center; font-size: .95rem; }
 .ap-jahrgaenge__titel { font-weight: 650; }
-.ap-rituale { border-top: 6px solid var(--vanille-kante); }
 .ap-rituale h3, .ap-gruppe h3 { margin: 0 0 .5rem; }
 .ap-rituale__liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .ap-gruppe { margin: 1.5rem 0; }
 .ap-gruppe__liste { margin: 0; padding-left: 1.6rem; }
-.ap-zeile { padding: .4rem 0; border-bottom: 1px solid var(--sand); }
+.ap-zeile { padding: .4rem 0; border-bottom: 1px solid var(--linie); }
 .ap-zeile::marker { font-weight: 650; }
 .ap-zeile__text .ap-marke { margin-left: .3rem; }
 .ap-zeile__knoepfe { display: flex; gap: .4rem; margin: .3rem 0 0; }
@@ -1324,7 +1345,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .75rem 1rem;
   border-radius: var(--radius);
   background: var(--vanille);
-  border: 1px solid var(--vanille-kante);
+  border: 1px solid var(--linie);
 }
 .ap-abdeckung > summary { cursor: pointer; font-weight: 650; }
 .ap-abdeckung__anzeigen { margin-left: .4rem; color: var(--koralle-text); text-decoration: underline; font-weight: 400; }
@@ -1332,13 +1353,12 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-aus-anderen { margin-top: 1.5rem; }
 
 /* Arbeitspläne: Siegel des Gesamtbeschlusses */
-.ap-plan__knoepfe { gap: .5rem; }
 .ap-siegel { margin: -.5rem 0 1rem; }
 .ap-seitdem {
   padding: .5rem 1rem;
   border-radius: var(--radius);
   background: var(--vanille);
-  border: 1px solid var(--vanille-kante);
+  border: 1px solid var(--linie);
 }
 .ap-seitdem > summary { cursor: pointer; font-weight: 650; }
 .ap-seitdem__titel { margin: .6rem 0 .1rem; font-weight: 650; }
@@ -1352,6 +1372,8 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-druck__vorhaben { margin-bottom: 1rem; }
 .ap-druck__vorhaben .ap-steckbrief { margin-bottom: 0; }
 .ap-druck__hinweise { padding: .6rem 1.2rem 0; }
+/* Die Druckansicht behält am Bildschirm die farbige Kante des Steckbriefs. */
+@media screen { .ap-druck .ap-steckbrief { border-top: 6px solid var(--himmel-kante); } }
 
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }

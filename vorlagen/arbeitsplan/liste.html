@@ -4,15 +4,19 @@
 {% block inhalt %}
 <div class="titelzeile">
   <h1>Arbeitspläne</h1>
-  {% if betreuung %}<a class="knopf-zweit" href="{% url 'arbeitsplan:einrichten' %}"><svg class="symbol" aria-hidden="true"><use href="#s-regler"></use></svg>Einrichten</a>{% endif %}
+  {% if betreuung %}
+  <div class="knopfreihe">
+    <a class="knopf-zweit" href="{% url 'arbeitsplan:einrichten' %}"><svg class="symbol" aria-hidden="true"><use href="#s-regler"></use></svg>Einrichten</a>
+  </div>
+  {% endif %}
 </div>
 {% if plaene %}
-  <ul class="kacheln">
+  <ul class="liste-ruhig ap-planliste">
     {% for plan in plaene %}
-      <li><a class="kachel kachel--{% cycle 'mint' 'himmel' 'vanille' 'pfirsich' %}" href="{% url 'arbeitsplan:uebersicht' plan.fach %}">
-        <svg class="symbol" aria-hidden="true"><use href="#s-buch"></use></svg>
-        {% if plan.fach_obj %}{{ plan.fach_obj.name }}{% else %}{{ plan.fach }}{% endif %}
-      </a></li>
+      <li class="liste-ruhig__zeile">
+        <span class="farbpunkt farbpunkt--{% cycle 'pfirsich' 'mint' 'himmel' 'vanille' %}" aria-hidden="true"></span>
+        <a href="{% url 'arbeitsplan:uebersicht' plan.fach %}">{% if plan.fach_obj %}{{ plan.fach_obj.name }}{% else %}{{ plan.fach }}{% endif %}</a>
+      </li>
     {% endfor %}
   </ul>
 {% else %}

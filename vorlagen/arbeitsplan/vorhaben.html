@@ -5,7 +5,19 @@
 {% block inhalt %}
 <article class="seite">
   {% include "arbeitsplan/_kopf.html" %}
-  <h1 class="seite__titel">{{ seite.titel }}</h1>
+  <div class="titelzeile">
+    <h1 class="seite__titel">{{ seite.titel }}</h1>
+    {% if darf_bearbeiten %}
+    <div class="knopfreihe">
+      <a class="knopf" href="{% url 'arbeitsplan:vorhaben_bearbeiten' seite.pk %}">
+        <svg class="symbol" aria-hidden="true"><use href="#s-stift"></use></svg>Bearbeiten
+      </a>
+      <a class="knopf-zweit" href="{% url 'seiten:beschluss_eintragen' seite.pk %}">
+        <svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschluss eintragen
+      </a>
+    </div>
+    {% endif %}
+  </div>
   {% include "seiten/_siegel.html" %}
   <p class="seite__meta">
     {% include "seiten/_geaendert.html" %} · <a href="{% url 'seiten:verlauf' seite.pk %}">Verlauf</a>
@@ -13,7 +25,7 @@
 
   {% include "arbeitsplan/_steckbrief.html" %}
 
-  <div class="karte">
+  <div class="karte ap-kapiteltext">
     <h2>Weitere Hinweise</h2>
     {% if seite.inhalt %}
       <div class="text">{{ seite.inhalt|bereinigt }}</div>
@@ -38,14 +50,6 @@
   {% endif %}
 
   {% if darf_bearbeiten %}
-    <div class="knopfreihe">
-      <a class="knopf" href="{% url 'arbeitsplan:vorhaben_bearbeiten' seite.pk %}">
-        <svg class="symbol" aria-hidden="true"><use href="#s-stift"></use></svg>Bearbeiten
-      </a>
-      <a class="knopf-zweit" href="{% url 'seiten:beschluss_eintragen' seite.pk %}">
-        <svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschluss eintragen
-      </a>
-    </div>
     <details class="aufklapp gefahr">
       <summary>Vorhaben löschen …</summary>
       <form method="post" action="{% url 'seiten:loeschen' seite.pk %}">{% csrf_token %}
