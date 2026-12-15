@@ -22,7 +22,7 @@
     {% url 'verwaltung:nextcloud' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Nextcloud</a></li>
     {% url 'verwaltung:anmeldung' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Anmeldung</a></li>
     {% url 'verwaltung:ordner' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Ordner</a></li>
-    {% url 'verwaltung:personen' as u %}<li><a href="{{ u }}"{% if request.path == u or request.resolver_match.url_name == "person_neu" %} aria-current="page"{% endif %}>Personen</a></li>
+    {% url 'verwaltung:personen' as u %}<li><a href="{{ u }}"{% if request.path == u or request.resolver_match.url_name == "person_neu" or request.resolver_match.url_name == "person_name" %} aria-current="page"{% endif %}>Personen</a></li>
     {% url 'verwaltung:bereiche' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Bereiche</a></li>
     {% url 'verwaltung:gremien' as u %}<li><a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Gremien</a></li>
     {% url 'verwaltung:vorlagen' as u %}<li><a href="{{ u }}"{% if request.path == u or request.resolver_match.url_name == "vorlage" %} aria-current="page"{% endif %}>Vorlagen</a></li>

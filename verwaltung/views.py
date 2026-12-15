@@ -32,6 +32,7 @@ from verwaltung.formulare import (
     AnmeldungFormular,
     BereichFormular,
     GremiumFormular,
+    NameFormular,
     NextcloudFormular,
     OrdnerFormular,
     PersonFormular,
@@ -357,6 +358,23 @@ def person_aktiv(request, pk):
     else:
         messages.success(request, f"{person} kann sich nicht mehr anmelden.")
     return redirect("verwaltung:personen")
+
+
+@nur_betreuung
+@never_cache
+def person_name(request, pk):
+    """Die Betreuung korrigiert den Anzeigenamen einer Person."""
+    person = get_object_or_404(Nutzer, pk=pk)
+    if request.method == "POST":
+        formular = NameFormular(request.POST)
+        if formular.is_valid():
+            person.anzeigename = formular.cleaned_data["anzeigename"]
+            person.save(update_fields=["anzeigename"])
+            messages.success(request, f"Der Name ist gespeichert: {person.anzeigename}.")
+            return redirect("verwaltung:personen")
+    else:
+        formular = NameFormular(initial={"anzeigename": person.anzeigename})
+    return render(request, "verwaltung/person_name.html", {"person": person, "formular": formular})
 
 
 @nur_betreuung

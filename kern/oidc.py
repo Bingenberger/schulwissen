@@ -291,11 +291,17 @@ def _verknuepfen(request, zugang, claims: dict, vorgang: dict) -> None:
         raise Abbruch(T_FREMDE_IDENTITAET)
 
 
+def _text(claims: dict, feld: str) -> str:
+    wert = claims.get(feld)
+    return wert.strip() if isinstance(wert, str) else ""
+
+
 def _anzeigename(claims: dict, email: str) -> str:
-    for feld in ("name", "preferred_username"):
-        wert = claims.get(feld)
-        if isinstance(wert, str) and wert.strip():
-            return wert.strip()[:120]
+    """Name, sonst Vor- und Nachname, sonst Benutzername, sonst der Teil der E-Mail vor dem @."""
+    vor_nach = " ".join(t for t in (_text(claims, "given_name"), _text(claims, "family_name")) if t)
+    for wert in (_text(claims, "name"), vor_nach, _text(claims, "preferred_username")):
+        if wert:
+            return wert[:120]
     return email.split("@")[0][:120]
 
 

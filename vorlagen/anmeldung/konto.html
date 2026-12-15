@@ -2,16 +2,20 @@
 {% block titel %}Mein Konto{% endblock %}
 
 {% block inhalt %}
-<div class="schmalspalte">
+<div class="lesespalte">
   <h1>Mein Konto</h1>
   <div class="karte">
     <dl class="angaben">
-      <dt>Name</dt><dd>{{ user.get_full_name }}</dd>
       <dt>E-Mail-Adresse</dt><dd>{{ user.email }}</dd>
       {% if user.kuerzel %}<dt>Kürzel</dt><dd>{{ user.kuerzel }}</dd>{% endif %}
       {% if nextcloud %}<dt>Nextcloud</dt><dd>{% if nextcloud_verbunden %}verbunden{% else %}noch nicht verbunden{% endif %}</dd>{% endif %}
       <dt>Rolle</dt><dd>{% if ist_betreuung %}Kollegium und Betreuung{% else %}Kollegium{% endif %}</dd>
     </dl>
+    <form class="konto-name" method="post" action="{% url 'kern:konto' %}">{% csrf_token %}
+      {% include "teile/formularfehler.html" with form=formular %}
+      {% include "teile/feld.html" with feld=formular.anzeigename %}
+      <button class="knopf" type="submit">Speichern</button>
+    </form>
     <div class="knopfreihe">
       <a class="knopf-zweit" href="{% url 'kern:passwort_aendern' %}">
         <svg class="symbol" aria-hidden="true"><use href="#s-schluessel"></use></svg>Passwort ändern

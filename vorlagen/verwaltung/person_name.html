@@ -1,0 +1,16 @@
+{% extends "verwaltung/basis.html" %}
+{% block verwaltung_titel %}Name ändern{% endblock %}
+
+{% block verwaltung_inhalt %}
+<p class="zurueck"><a href="{% url 'verwaltung:personen' %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Alle Personen</a></p>
+<h1>Name ändern</h1>
+<p class="leise">{{ person.email }}</p>
+<form class="karte verwaltung-formular" method="post" action="{% url 'verwaltung:person_name' person.pk %}">{% csrf_token %}
+  {% include "teile/formularfehler.html" with form=formular %}
+  {% include "teile/feld.html" with feld=formular.anzeigename %}
+  <div class="knopfreihe">
+    <button class="knopf" type="submit">Speichern</button>
+    <a class="knopf-zweit" href="{% url 'verwaltung:personen' %}">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}

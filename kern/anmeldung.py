@@ -11,10 +11,11 @@ from django.contrib import messages
 from django.contrib.auth import forms as auth_forms
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 
 from kern import konfig, oidc
+from verwaltung.formulare import NameFormular
 
 PASSWORT_REGELN = (
     "Mindestens 10 Zeichen, nicht nur Ziffern und nicht zu leicht zu erraten – "
@@ -138,6 +139,16 @@ class PasswortAendern(auth_views.PasswordChangeView):
 
 @login_required
 def konto(request):
+    if request.method == "POST":
+        formular = NameFormular(request.POST)
+        if formular.is_valid():
+            # Nur der eigene Name: pk, E-Mail & Co. aus der Anfrage zählen nicht.
+            request.user.anzeigename = formular.cleaned_data["anzeigename"]
+            request.user.save(update_fields=["anzeigename"])
+            messages.success(request, "Dein Name ist gespeichert.")
+            return redirect("kern:konto")
+    else:
+        formular = NameFormular(initial={"anzeigename": request.user.anzeigename})
     zugang = konfig.oidc()
     verbunden = bool(
         zugang and request.user.oidc_identitaeten.filter(issuer=zugang.issuer).exists()
@@ -145,5 +156,5 @@ def konto(request):
     return render(
         request,
         "anmeldung/konto.html",
-        {"nextcloud": zugang is not None, "nextcloud_verbunden": verbunden},
+        {"nextcloud": zugang is not None, "nextcloud_verbunden": verbunden, "formular": formular},
     )

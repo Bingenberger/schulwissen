@@ -211,6 +211,9 @@ Was du hier tun kannst:
 - **Zur Betreuung machen** – zum Beispiel für eine Vertretung. Es muss immer
   mindestens eine Person in der Betreuung bleiben.
 - **Zum Kollegium** – nimmt die Betreuung wieder weg.
+- **Name ändern** – korrigiert den Namen einer Person, zum Beispiel wenn die
+  Nextcloud nur den Benutzernamen geliefert hat. Jede Person kann ihren Namen
+  auch selbst ändern: **Mein Konto → Name**.
 - **Deaktivieren** und **Ja, deaktivieren** – die Person kann sich nicht mehr
   anmelden. Ihre Seiten bleiben. **Wieder aktivieren** nimmt das zurück.
 - **Person hinzufügen** – nur für Menschen ohne Nextcloud-Konto. Trag Name und

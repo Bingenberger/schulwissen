@@ -21,6 +21,7 @@ urlpatterns = [
     path("personen/neu", views.person_neu, name="person_neu"),
     path("personen/<int:pk>/rolle", views.person_rolle, name="person_rolle"),
     path("personen/<int:pk>/aktiv", views.person_aktiv, name="person_aktiv"),
+    path("personen/<int:pk>/name", views.person_name, name="person_name"),
     path("personen/<int:pk>/passwort", views.person_passwort, name="person_passwort"),
     path("bereiche", views.liste, B, name="bereiche"),
     path("gremien", views.liste, G, name="gremien"),

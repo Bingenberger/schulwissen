@@ -318,6 +318,17 @@ _NAME_FEHLER = {
 }
 
 
+class NameFormular(forms.Form):
+    """Der Anzeigename einer Person – für „Mein Konto“ und die Betreuung."""
+
+    anzeigename = forms.CharField(
+        label="Name",
+        max_length=120,
+        error_messages=_NAME_FEHLER,
+        widget=forms.TextInput(attrs={"autocomplete": "name"}),
+    )
+
+
 class BereichFormular(forms.ModelForm):
     class Meta:
         model = Bereich

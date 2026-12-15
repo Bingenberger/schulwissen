@@ -317,6 +317,9 @@ img { max-width: 100%; height: auto; }
 .knopfreihe > form { margin: 0; }
 .knopfreihe:last-child { margin-bottom: 0; }
 
+/* Mein Konto: Namensformular über den weiteren Knöpfen */
+.konto-name { margin: 1.25rem 0 1.5rem; }
+
 /* Ruhige Liste mit Trennlinien (z. B. „Zuletzt geändert“, Seiten im Bereich) */
 .liste-ruhig {
   list-style: none;
