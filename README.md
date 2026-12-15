@@ -21,6 +21,25 @@ Bildschirmfotos der Abnahme liegen in [docs/screenshots/](docs/screenshots/),
 die Beschreibung des Neuaufbaus in
 [docs/superpowers/specs/2026-12-14-neuaufbau-design.md](docs/superpowers/specs/2026-12-14-neuaufbau-design.md).
 
+Die aktuelle Oberfläche (Lesespalte mit Randspalte, Schrift Nunito; Beschreibung:
+[docs/superpowers/specs/2026-12-15-neugestaltung-oberflaeche-design.md](docs/superpowers/specs/2026-12-15-neugestaltung-oberflaeche-design.md))
+am großen Bildschirm und am Handy, mit Beispieldaten:
+
+| Seite | 1920 px | 390 px |
+|---|---|---|
+| Start | [Bild](docs/screenshots/neu-start-1920.png) | [Bild](docs/screenshots/neu-start-390.png) |
+| Bereich | [Bild](docs/screenshots/neu-bereich-1920.png) | [Bild](docs/screenshots/neu-bereich-390.png) |
+| Seite | [Bild](docs/screenshots/neu-seite-1920.png) | [Bild](docs/screenshots/neu-seite-390.png) |
+| Bearbeiten | [Bild](docs/screenshots/neu-bearbeiten-1920.png) | [Bild](docs/screenshots/neu-bearbeiten-390.png) |
+| Suche | [Bild](docs/screenshots/neu-suche-1920.png) | [Bild](docs/screenshots/neu-suche-390.png) |
+| Dateien | [Bild](docs/screenshots/neu-dateien-1920.png) | [Bild](docs/screenshots/neu-dateien-390.png) |
+| Arbeitsplan | [Bild](docs/screenshots/neu-arbeitsplan-1920.png) | [Bild](docs/screenshots/neu-arbeitsplan-390.png) |
+| Verwaltung | [Bild](docs/screenshots/neu-verwaltung-1920.png) | [Bild](docs/screenshots/neu-verwaltung-390.png) |
+
+Die Fotos und die Prüfung im Browser (Überlappung, waagerechtes Scrollen,
+Konsolenfehler, Bedienung ohne JavaScript, Druck) erzeugt
+[werkzeuge/abnahme/](werkzeuge/abnahme/LIESMICH.md).
+
 <!-- schulplattform:installation -->
 ## Installation
 
