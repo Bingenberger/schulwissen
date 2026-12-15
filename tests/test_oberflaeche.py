@@ -338,3 +338,18 @@ def test_meldungen_in_du_form():
                     if muster.search(zeile):
                         funde.append(f"{datei.relative_to(django_settings.BASIS)}:{nr}")
     assert funde == []
+
+
+def test_auswahllisten_bleiben_im_formular():
+    # Lange Seitentitel (etwa Unterrichtsvorhaben) im Feld „Protokoll“ dürfen das
+    # Beschlussformular auf dem Handy nicht seitlich verbreitern.
+    css = (django_settings.BASIS / "dateien" / "pausenhof.css").read_text()
+    assert re.search(r"(^|[\s,}])select\s*\{[^}]*max-width:\s*100%", css)
+
+
+@pytest.mark.parametrize("typ", ["number", "search", "url", "date"])
+def test_eingabefelder_jeder_art_sind_gestaltet(typ):
+    # Etwa „Zeitumfang (ca. Stunden)“ (Zahl) und die Kompetenzsuche im Vorhaben.
+    css = (django_settings.BASIS / "dateien" / "pausenhof.css").read_text()
+    regel = re.search(r"((?:\.feld [^{]+,\s*)*\.feld select)\s*\{", css)
+    assert regel and f'.feld input[type="{typ}"]' in regel.group(1)

@@ -411,6 +411,10 @@ img { max-width: 100%; height: auto; }
 .feld input[type="text"],
 .feld input[type="email"],
 .feld input[type="password"],
+.feld input[type="number"],
+.feld input[type="search"],
+.feld input[type="url"],
+.feld input[type="date"],
 .feld input:not([type]),
 .feld textarea,
 .feld select {
@@ -424,6 +428,8 @@ img { max-width: 100%; height: auto; }
   font: inherit;
 }
 .feld input:focus-visible { outline-offset: 1px; }
+/* Lange Seitentitel in Auswahllisten dürfen kein Formular seitlich verbreitern. */
+select { max-width: 100%; }
 .feld__hilfe { display: block; color: var(--leise); font-size: .9rem; margin-top: .3rem; }
 .feld__fehler { display: block; color: var(--koralle-text); font-weight: 700; font-size: .9rem; margin-top: .3rem; }
 .feld__fehler[hidden] { display: none; }
