@@ -3,7 +3,8 @@
 Das Schulwiki der GGS Niederkassel. Konzepte, Absprachen, Abläufe und
 Beschlüsse stehen als **Seiten** im Browser – mit Verlauf, Papierkorb und einem
 Siegel, wenn die Konferenz etwas beschlossen hat. **Eine Suche** findet Seiten,
-angehängte Dateien und Dateien aus freigegebenen Nextcloud-Ordnern. Das
+angehängte Dateien und Dateien aus freigegebenen Nextcloud-Ordnern, nach
+Art gruppiert und mit Vorschau im Fenster über der Seite. Das
 Kollegium meldet sich mit dem Nextcloud-Konto an.
 
 Es gibt genau zwei Rollen: das **Kollegium** (lesen, schreiben, neu anlegen)

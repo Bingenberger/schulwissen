@@ -315,16 +315,32 @@ Das brauchst du nicht einzurichten, aber gut zu wissen, wenn jemand fragt:
    **Datei aus der Nextcloud wählen** lässt sich auch eine Nextcloud-Datei
    verknüpfen – schon beim Anlegen (**Auswählen**, verknüpft wird mit **Seite
    anlegen**) oder später auf der Seite (**Anhängen**).
-3. **Suchen:** Oben ins Suchfeld tippen. Die Suche findet Seiten, den Text in
-   angehängten Dateien und Dateien aus den Nextcloud-Ordnern.
-4. **Beschluss eintragen:** Auf der Seite auf **Beschluss eintragen** klicken,
+3. **Suchen:** Oben ins Suchfeld tippen. Schon beim Tippen erscheinen
+   Vorschläge, nach Art sortiert: **Seiten**, „In angehängten Dateien“ und
+   **Nextcloud** (dazu kommen Gruppen wie „Arbeitspläne“, wenn es sie gibt).
+   **Alle Treffer zeigen** öffnet die ganze Suche. Dort stehen bis zu zehn
+   Treffer je Gruppe, mit **weitere anzeigen** siehst du den Rest. Auch der
+   Anfang eines Wortes genügt: „Kamishibai“ findet „Kamishibais“.
+   Ein Klick auf einen Nextcloud-Treffer öffnet die Vorschau (siehe nächster
+   Punkt).
+4. **Dateien ansehen:** Ein Klick auf eine angehängte Datei (oder einen
+   Nextcloud-Treffer in der Suche) öffnet sie in einem Fenster über der Seite.
+   PDFs und Bilder siehst du direkt, bei Word-Dateien und ähnlichen zeigt das
+   Fenster den Text. Schließen kannst du mit **Schließen**, mit der
+   Esc-Taste oder mit einem Klick neben das Fenster; du bist danach wieder
+   dort, wo du warst. Mit gedrückter Strg-Taste (am Mac Cmd) öffnet sich die
+   Datei wie gewohnt in einem neuen Tab. Im Fenster stehen auch **Herunterladen**
+   und bei Nextcloud-Dateien **In der Nextcloud öffnen**. Ist die Nextcloud
+   gerade nicht erreichbar oder die Datei zu groß, steht das im Fenster; der
+   Link in die Nextcloud bleibt.
+5. **Beschluss eintragen:** Auf der Seite auf **Beschluss eintragen** klicken,
    „Wer hat beschlossen?“ und „Wann?“ ausfüllen, **Beschluss eintragen**. Die
    Seite bekommt dann ein Siegel „Beschlossen“. Ändert jemand die Seite
    danach, steht daneben „seit dem Beschluss geändert“ mit einem Link auf den
    beschlossenen Stand.
-5. **Verlauf:** Auf der Seite auf **Verlauf** klicken, einen früheren Stand
+6. **Verlauf:** Auf der Seite auf **Verlauf** klicken, einen früheren Stand
    öffnen, **Diesen Stand wiederherstellen**. Dabei geht nichts verloren.
-6. **Löschen:** Auf **Bearbeiten**, ganz unten **Seite löschen …** aufklappen,
+7. **Löschen:** Auf **Bearbeiten**, ganz unten **Seite löschen …** aufklappen,
    **In den Papierkorb legen**.
 
 ## Wenn etwas nicht klappt
