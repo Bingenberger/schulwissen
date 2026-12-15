@@ -9,7 +9,6 @@
     <div class="knopfreihe ap-plan__knoepfe">
       <a class="knopf-zweit" href="{% url 'arbeitsplan:beschliessen' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Arbeitsplan beschließen</a>
       <a class="knopf-zweit" href="{% url 'arbeitsplan:drucken' plan.fach %}">Druckansicht<span class="unsichtbar"> des ganzen Arbeitsplans</span></a>
-      {% include "arbeitsplan/_drucken_knopf.html" %}
     </div>
   </div>
   {% include "arbeitsplan/_plansiegel.html" with mit_liste=True %}

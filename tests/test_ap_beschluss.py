@@ -207,3 +207,31 @@ def test_druckansicht_ohne_zusatz_404(client_kollegin, arbeitsplan_an):
     assert client_kollegin.get(reverse("arbeitsplan:drucken", args=["deutsch"])).status_code == 404
     url = reverse("arbeitsplan:beschliessen", args=["deutsch"])
     assert client_kollegin.get(url).status_code == 404
+
+
+def test_einzelbeschluss_ueber_knopf(client_kollegin, arbeitsplan_an, gremium, kollegin):
+    v1 = _vorhaben(arbeitsplan_an, kollegin, "Eins", [1])
+    gb = beschliessen(arbeitsplan_an, kollegin, gremium=gremium, datum=DATUM)
+    kap1 = _kapitelseite(arbeitsplan_an, "1")
+    schulkonferenz = gremium.__class__.objects.get(name="Schulkonferenz")
+
+    for seite, adresse in [
+        (v1, reverse("arbeitsplan:vorhaben", args=[v1.pk])),
+        (kap1, reverse("arbeitsplan:kapitel", args=["deutsch", "1"])),
+    ]:
+        eintragen = reverse("seiten:beschluss_eintragen", args=[seite.pk])
+        assert f'href="{eintragen}"' in client_kollegin.get(adresse).content.decode()
+        antwort = client_kollegin.post(
+            eintragen, {"gremium": schulkonferenz.pk, "datum": "2026-12-14"}, follow=True
+        )
+        assert antwort.status_code == 200
+        assert antwort.redirect_chain[-1][0] == adresse
+        assert "Beschlossen · Schulkonferenz 14.12.2026" in antwort.content.decode()
+
+    assert Beschluss.objects.filter(gremium=schulkonferenz).count() == 2
+    s = siegel(arbeitsplan_an)
+    assert s.beschluss == gb and s.anzahl == 0
+    uebersicht = client_kollegin.get(reverse("arbeitsplan:uebersicht", args=["deutsch"]))
+    text = uebersicht.content.decode()
+    assert "Beschlossen · Lehrerkonferenz 10.12.2026" in text
+    assert "window.print()" not in text  # gedruckt wird über die Druckansicht
