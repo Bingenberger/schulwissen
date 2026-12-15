@@ -2,10 +2,10 @@
 {% block titel %}{% if begriff %}Suche: {{ begriff }}{% else %}Suche{% endif %}{% endblock %}
 
 {% block inhalt %}
-<h1>{% if begriff %}Suche nach „{{ begriff }}“{% else %}Suche{% endif %}{% if nur %} in Dateien{% endif %}</h1>
+<h1>{% if begriff %}Suche nach „{{ begriff }}“{% if gruppe %} – {{ gruppe.titel }}{% endif %}{% else %}Suche{% endif %}</h1>
 
 <form class="suchfeld suchseite__feld" action="{% url 'suche:ergebnisse' %}" method="get" role="search">
-  {% if nur %}<input type="hidden" name="nur" value="{{ nur }}">{% endif %}
+  {% if gruppe %}<input type="hidden" name="gruppe" value="{{ gruppe.schluessel }}">{% endif %}
   <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
   <label class="unsichtbar" for="seiten-suche">Suchbegriff</label>
   <input id="seiten-suche" type="search" name="q" value="{{ begriff }}" placeholder="Wonach suchst du?">
@@ -13,21 +13,27 @@
 </form>
 
 {% if begriff %}
-  {% if treffer %}
-    <p class="leise">{{ treffer|length }} Treffer</p>
-    <ul class="liste treffer">
-      {% for t in treffer %}
-        <li><a class="liste__punkt" href="{{ t.url }}"{% if t.art == "datei" %} rel="noopener" target="_blank"{% endif %}>
-          <span class="liste__titel">
-            <svg class="symbol" aria-hidden="true"><use href="#s-{% if t.art == 'datei' %}wolke{% elif t.art == 'anhang' %}datei{% else %}buch{% endif %}"></use></svg>
-            {{ t.titel }}
-            {% if t.siegel %}<span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen</span>{% endif %}
-          </span>
-          {% if t.auszug_html %}<span class="treffer__auszug">{{ t.auszug_html }}</span>{% endif %}
-          <span class="liste__neben">{% if t.art == "datei" %}Nextcloud · {{ t.bereich }}{% elif t.bereich %}{{ t.bereich }}{% endif %}</span>
-        </a></li>
-      {% endfor %}
-    </ul>
+  {% if gruppen %}
+    <p class="leise">{{ anzahl }} Treffer{% if gruppe %} · <a href="{% url 'suche:ergebnisse' %}?q={{ begriff|urlencode }}">Alle Gruppen zeigen</a>{% endif %}</p>
+    {% for g in gruppen %}
+    <section class="treffer-gruppe" aria-labelledby="gruppe-{{ g.schluessel }}">
+      <h2 class="treffer-gruppe__titel" id="gruppe-{{ g.schluessel }}">{{ g.titel }} ({{ g.anzahl }})</h2>
+      <ul class="liste treffer">
+        {% for t in g.treffer %}
+          <li><a class="liste__punkt" href="{{ t.url }}"{% if t.art == "datei" %} rel="noopener" target="_blank"{% endif %}>
+            <span class="liste__titel">
+              <svg class="symbol" aria-hidden="true"><use href="#s-{% if t.art == 'datei' %}wolke{% elif t.art == 'anhang' %}datei{% else %}buch{% endif %}"></use></svg>
+              {{ t.titel }}
+              {% if t.siegel %}<span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen</span>{% endif %}
+            </span>
+            {% if t.auszug_html %}<span class="treffer__auszug">{{ t.auszug_html }}</span>{% endif %}
+            <span class="liste__neben">{% if t.art == "datei" %}Nextcloud · {{ t.bereich }}{% elif t.bereich %}{{ t.bereich }}{% endif %}</span>
+          </a></li>
+        {% endfor %}
+      </ul>
+      {% if g.mehr %}<p class="treffer-gruppe__mehr"><a href="{% url 'suche:ergebnisse' %}?q={{ begriff|urlencode }}&amp;gruppe={{ g.schluessel }}">weitere anzeigen</a></p>{% endif %}
+    </section>
+    {% endfor %}
   {% else %}
     <div class="leer">
       <div class="leer__symbol"><svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg></div>

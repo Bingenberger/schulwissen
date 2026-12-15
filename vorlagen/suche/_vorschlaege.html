@@ -1,10 +1,13 @@
-{% if treffer %}
+{% if gruppen %}
   <ul class="vorschlaege__liste">
-    {% for t in treffer %}
+    {% for g in gruppen %}
+      <li class="vorschlaege__gruppe" role="presentation">{{ g.titel }}</li>
+      {% for t in g.treffer %}
       <li><a class="vorschlaege__punkt" href="{{ t.url }}"{% if t.art == "datei" %} rel="noopener" target="_blank"{% endif %}>
-        <svg class="symbol" aria-hidden="true"><use href="#s-{% if t.art == 'datei' %}wolke{% else %}buch{% endif %}"></use></svg>
+        <svg class="symbol" aria-hidden="true"><use href="#s-{% if t.art == 'datei' %}wolke{% elif t.art == 'anhang' %}datei{% else %}buch{% endif %}"></use></svg>
         <span>{{ t.titel }}{% if t.bereich %}<small>{% if t.art == "datei" %}Nextcloud · {% endif %}{{ t.bereich }}</small>{% endif %}</span>
       </a></li>
+      {% endfor %}
     {% endfor %}
     <li><a class="vorschlaege__punkt vorschlaege__alle" href="{% url 'suche:ergebnisse' %}?q={{ anfang|urlencode }}">Alle Treffer zeigen</a></li>
   </ul>

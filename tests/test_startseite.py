@@ -169,7 +169,7 @@ def test_ergebnisse_reicht_nur_durch(client_kollegin, kollegin, suchordner, nc_z
     _datei(suchordner, "Kollegium/Ausflug.pdf")
     antwort = client_kollegin.get(reverse("suche:ergebnisse"), {"q": "Ausflug", "nur": "dateien"})
     html = _text(antwort)
-    assert 'name="nur" value="dateien"' in html
+    assert 'name="gruppe" value="nextcloud"' in html
     assert "Ausflug.pdf" in html
     assert "/seiten/" not in html.split("<main", 1)[1]
 

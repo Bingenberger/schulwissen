@@ -750,6 +750,17 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 }
 .vorschlaege__punkt:hover, .vorschlaege__punkt:focus-visible { background: var(--grund); }
 .vorschlaege__punkt small { display: block; color: var(--leise); font-size: .8rem; }
+.vorschlaege__gruppe {
+  padding: .5rem .6rem .15rem;
+  color: var(--leise);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.treffer-gruppe { margin: 0 0 1.5rem; }
+.treffer-gruppe__titel { margin: 0 0 .5rem; font-size: 1.15rem; }
+.treffer-gruppe__mehr { margin: .5rem 0 0; font-weight: 700; }
 .vorschlaege__alle { color: var(--koralle-text); font-weight: 700; }
 
 /* --- Verwaltung ----------------------------------------------------------- */

@@ -245,3 +245,75 @@ def test_kamishibais_findet_kamishibai(kollegin):
     (t,) = suche.suchen(kollegin, "Kamishibai")
     assert t.titel == "Bilderbühne" and t.art == "seite"
     assert "<mark>" in t.auszug_html
+
+
+# --- Darstellung --------------------------------------------------------------
+
+
+def _viele(kollegin, suchordner, n=12):
+    for i in range(n):
+        dienste.anlegen(kollegin, f"Zirkusseite {i:02d}", "<p>Zirkusprojekt</p>")
+    _datei(suchordner, "Kollegium/Zirkus.txt", "Zirkusprojekt Ablauf")
+
+
+def _ansehen_links(html: str) -> int:
+    return html.count('class="liste__punkt"')
+
+
+def test_ergebnisseite_zeigt_gruppen(client_kollegin, kollegin, suchordner, nc_zugang):
+    from django.urls import reverse
+
+    _viele(kollegin, suchordner)
+    html = client_kollegin.get(reverse("suche:ergebnisse"), {"q": "Zirkusprojekt"}).content.decode()
+    assert "Seiten (12)" in html and "Nextcloud (1)" in html
+    assert html.index("Seiten (12)") < html.index("Nextcloud (1)")
+    seiten_teil = html.split("Nextcloud (1)")[0]
+    assert _ansehen_links(seiten_teil) == 10
+    assert "gruppe=seiten" in html
+    assert "weitere anzeigen" in html
+    assert "13 Treffer" in html
+
+
+def test_weitere_anzeigen_zeigt_ganze_gruppe(client_kollegin, kollegin, suchordner, nc_zugang):
+    from django.urls import reverse
+
+    _viele(kollegin, suchordner)
+    html = client_kollegin.get(
+        reverse("suche:ergebnisse"), {"q": "Zirkusprojekt", "gruppe": "seiten"}
+    ).content.decode()
+    assert _ansehen_links(html) == 12
+    assert "Nextcloud (" not in html
+    assert "Alle Gruppen zeigen" in html
+
+
+def test_unbekannte_gruppe_zeigt_alle(client_kollegin, kollegin, suchordner, nc_zugang):
+    from django.urls import reverse
+
+    _viele(kollegin, suchordner)
+    html = client_kollegin.get(
+        reverse("suche:ergebnisse"), {"q": "Zirkusprojekt", "gruppe": "quatsch"}
+    ).content.decode()
+    assert "Seiten (12)" in html and "Nextcloud (1)" in html
+    assert "Alle Gruppen zeigen" not in html
+
+
+def test_nur_dateien_ist_gruppe_nextcloud(client_kollegin, kollegin, suchordner, nc_zugang):
+    from django.urls import reverse
+
+    _viele(kollegin, suchordner)
+    html = client_kollegin.get(
+        reverse("suche:ergebnisse"), {"q": "Zirkusprojekt", "nur": "dateien"}
+    ).content.decode()
+    assert _ansehen_links(html) == 1
+    assert "Seiten (" not in html
+
+
+def test_vorschlaege_haben_ueberschriften(client_kollegin, kollegin, suchordner, nc_zugang):
+    from django.urls import reverse
+
+    _viele(kollegin, suchordner)
+    html = client_kollegin.get(reverse("suche:vorschlaege"), {"q": "Zirkus"}).content.decode()
+    assert html.count('<li class="vorschlaege__gruppe"') == 2
+    assert "Seiten" in html and "Nextcloud" in html
+    assert html.count('class="vorschlaege__punkt"') == 5  # 4 Seiten + 1 Datei
+    assert html.rstrip().rfind("Alle Treffer zeigen") > html.rfind("Zirkus.txt")

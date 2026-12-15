@@ -9,10 +9,16 @@ from . import dienste
 @login_required
 def ergebnisse(request):
     begriff = " ".join((request.GET.get("q") or "").split())[: dienste.MAX_ZEICHEN]
-    nur = "dateien" if request.GET.get("nur") == "dateien" else None
-    kontext = {"begriff": begriff, "treffer": [], "beispiele": [], "nur": nur}
+    gruppe = request.GET.get("gruppe") or ""
+    if request.GET.get("nur") == "dateien":
+        gruppe = "nextcloud"
+    kontext = {"begriff": begriff, "gruppen": [], "beispiele": [], "gruppe": None, "anzahl": 0}
     if begriff:
-        kontext["treffer"] = dienste.suchen(request.user, begriff, nur=nur)
+        gruppen = dienste.suchen_gruppiert(request.user, begriff, gruppe=gruppe or None)
+        kontext["gruppen"] = gruppen
+        kontext["anzahl"] = sum(g.anzahl for g in gruppen)
+        if gruppe and len(gruppen) == 1 and gruppen[0].schluessel == gruppe:
+            kontext["gruppe"] = gruppen[0]
     else:
         kontext["beispiele"] = dienste.beispielbegriffe(request.user)
     return render(request, "suche/ergebnisse.html", kontext)
@@ -24,5 +30,5 @@ def vorschlaege(request):
     return render(
         request,
         "suche/_vorschlaege.html",
-        {"anfang": anfang.strip(), "treffer": dienste.vorschlaege(request.user, anfang)},
+        {"anfang": anfang.strip(), "gruppen": dienste.vorschlaege_gruppiert(request.user, anfang)},
     )
