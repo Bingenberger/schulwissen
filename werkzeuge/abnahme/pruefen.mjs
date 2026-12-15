@@ -96,6 +96,52 @@ function ueberlappungen() {
   return treffer;
 }
 
+// Knopfartige Elemente, die sich berühren oder weniger als 4 px Abstand haben (die
+// Beschwerde der Schule: „Knöpfe kleben aneinander“). Knopfartig sind button, Absende-Felder,
+// .knopf/.knopf-zweit sowie summary und a mit sichtbarem Rahmen (☰, Lupe, Personenmenü).
+// Paare, die sich in beiden Richtungen > 2 px schneiden, meldet schon ueberlappungen().
+function knopfabstaende() {
+  const MINDEST = 4;
+  const sichtbar = (el) =>
+    el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
+    el.getBoundingClientRect().width > 2 && el.getBoundingClientRect().height > 2;
+  const knopfartig = (el) => {
+    if (el.matches('button, input[type="submit"], input[type="button"], .knopf, .knopf-zweit')) return true;
+    if (!el.matches("summary, a")) return false;
+    const stil = getComputedStyle(el);
+    const farbe = stil.borderTopColor.match(/[\d.]+/g) || [];
+    return parseFloat(stil.borderTopWidth) > 0 && stil.borderTopStyle !== "none" && (farbe.length < 4 || +farbe[3] > 0);
+  };
+  const name = (el) => {
+    const klasse = typeof el.className === "string" && el.className.trim()
+      ? "." + el.className.trim().split(/\s+/).join(".") : "";
+    const text = (el.innerText || el.value || el.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    return `${el.tagName.toLowerCase()}${klasse} „${text}“`;
+  };
+  const els = [...document.querySelectorAll("button, input, a, summary, .knopf, .knopf-zweit")]
+    .filter((el) => el.type !== "hidden" && knopfartig(el) && sichtbar(el));
+  const kaesten = els.map((el) => el.getBoundingClientRect());
+  const treffer = [];
+  for (let i = 0; i < els.length; i++) {
+    for (let j = i + 1; j < els.length; j++) {
+      const a = els[i], b = els[j];
+      if (a.contains(b) || b.contains(a)) continue;
+      const ra = kaesten[i], rb = kaesten[j];
+      const waagerecht = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left); // > 0: überdecken sich in x
+      const senkrecht = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top); // > 0: überdecken sich in y
+      if (waagerecht > 2 && senkrecht > 2) continue; // echte Überlappung, meldet ueberlappungen()
+      // Abstand auf der anderen Achse: negativ heißt, sie schneiden sich (≤ 2 px).
+      let abstand = null;
+      if (waagerecht > 0) abstand = -senkrecht; // übereinander
+      else if (senkrecht > 0) abstand = -waagerecht; // nebeneinander
+      if (abstand !== null && abstand < MINDEST) {
+        treffer.push(`${name(a)} und ${name(b)} nur ${abstand.toFixed(1)} px auseinander`);
+      }
+    }
+  }
+  return treffer;
+}
+
 // Text, der in Randspalte, Listen, Titeln oder Kopf über seinen Kasten hinausläuft:
 // Jedes Textstück wird mit dem Inhaltsbereich seines nächsten Block-Elternteils verglichen.
 // (Absichtlich überstehende Hover-Flächen wie in der Bereichsliste zählen so nicht.)
@@ -213,6 +259,7 @@ async function seitePruefen(kontext, breite, name, adresse) {
   }));
   if (scrollWidth > innerWidth) melden(wo, `waagerechtes Scrollen (${scrollWidth} > ${innerWidth} px)`);
   for (const t of await seite.evaluate(ueberlappungen)) melden(wo, `Überlappung: ${t}`);
+  for (const t of await seite.evaluate(knopfabstaende)) melden(wo, `Knöpfe ohne Lücke: ${t}`);
   for (const t of await seite.evaluate(ueberlaeufe)) melden(wo, `Text läuft über: ${t}`);
   for (const k of await seite.evaluate(randkontraste)) {
     if (k.verhaeltnis < 4.5) melden(wo, `Kontrast „${k.text}“ nur ${k.verhaeltnis.toFixed(2)}:1`);

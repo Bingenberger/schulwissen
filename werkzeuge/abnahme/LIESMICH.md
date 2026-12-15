@@ -3,6 +3,13 @@
 Zwei Werkzeuge für die Abnahme der Oberfläche auf dem Entwicklungsrechner. Sie
 laufen **nie** gegen den Echtbetrieb, sondern gegen eine eigene, leere Datenbank.
 
+`daten.py` überschreibt Schulname und Nextcloud-Zugang, schaltet die Arbeitspläne
+ein und legt ein Betreuungskonto mit bekanntem Passwort an. Darum bricht es
+(über `schutz.py`) vor jedem Schreiben ab,
+
+- wenn `SW_DEBUG` nicht `true` ist, und
+- wenn der Name der Datenbank nicht „abnahme“ enthält (etwa `sw_neu_abnahme`).
+
 - `daten.py` legt Beispieldaten an: das Testkonto `abnahme@example.org`
   (Betreuung), je Bereich zwei Seiten, Unterbereiche, eine Seite mit langem
   Kompositum-Titel, drei Schlagworten, zwei Anhängen und einer Nextcloud-Datei,
@@ -15,6 +22,10 @@ laufen **nie** gegen den Echtbetrieb, sondern gegen eine eigene, leere Datenbank
   - keine Überlappung zwischen Bedienelementen (`a, button, summary, input,
     select, textarea`, sichtbar, nicht ineinander, Schnitt > 2 px; verglichen
     werden die einzelnen Zeilenstücke, umbrechender Linktext ist also kein Fehler),
+  - keine Knöpfe ohne Lücke: knopfartige Elemente (`button`, Absende-Felder,
+    `.knopf`, `.knopf-zweit`, `summary` und `a` mit sichtbarem Rahmen), die
+    sich in einer Richtung überdecken und in der anderen weniger als 4 px
+    auseinander liegen (auch sich berührende oder um ≤ 2 px überlappende),
   - kein waagerechtes Scrollen, kein Text, der in Kopf, Randspalte, Listen oder
     Überschriften über seinen Kasten läuft,
   - keine Konsolenfehler, Status 200,

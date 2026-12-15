@@ -1,6 +1,7 @@
 """Beispieldaten für die Abnahme im Browser (nur Beispielnamen, keine echten Personen).
 
-Aufruf (gegen eine eigene, leere Datenbank, nie gegen den Echtbetrieb):
+Aufruf (gegen eine eigene, leere Datenbank, nie gegen den Echtbetrieb; ``schutz.py``
+bricht ab ohne SW_DEBUG=true oder wenn der Datenbankname nicht „abnahme“ enthält):
 
     SW_ABNAHME_PASSWORT=… python manage.py shell < werkzeuge/abnahme/daten.py
 
@@ -10,9 +11,10 @@ Mehrfach ausführbar: Was schon da ist, wird gefunden und nicht doppelt angelegt
 import datetime
 import os
 
+from django.conf import settings
 from django.contrib.postgres.search import SearchVector
 from django.core.files.base import ContentFile
-from django.db import transaction
+from django.db import connection, transaction
 
 from arbeitsplan import dienste as ap_dienste
 from arbeitsplan import lehrplan
@@ -23,6 +25,9 @@ from kern.models import Einstellungen, Nutzer
 from nextcloud.models import NextcloudDatei, Suchordner
 from seiten import anhaenge, beschluesse, dienste
 from seiten.models import Anhang, Bereich, Beschluss, Gremium, Seite
+from werkzeuge.abnahme import schutz
+
+schutz.pruefen(settings, connection)  # vor jedem Schreiben: nie gegen den Echtbetrieb
 
 PASSWORT = os.environ.get("SW_ABNAHME_PASSWORT", "")
 if len(PASSWORT) < 10:
