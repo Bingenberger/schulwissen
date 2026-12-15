@@ -9,7 +9,7 @@ from seiten.models import Bereich
 
 from . import lehrplan
 from .gliederung import KAPITEL, KAPITEL_4_START
-from .models import Arbeitsplan, Planseite
+from .models import Arbeitsplan, Planseite, oberbereich_ids
 
 OBERBEREICH = "Arbeitspläne"
 # Schlüssel der Datenbanksperre beim Anlegen; gleichzeitige Klicks warten aufeinander.
@@ -30,7 +30,8 @@ def plan_anlegen(fach_schluessel: str, nutzer) -> tuple[Arbeitsplan, list[str]]:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [SPERRE_ANLEGEN])
         plan = Arbeitsplan.objects.select_related("bereich").filter(fach=fach.schluessel).first()
         if plan is None:
-            ober = Bereich.objects.filter(name=OBERBEREICH, eltern__isnull=True).first()
+            # Nie einen Bereich nach dem Namen übernehmen: Ohne Plan entsteht ein neuer.
+            ober = Bereich.objects.filter(pk__in=oberbereich_ids()).first()
             if ober is None:
                 ober = Bereich.objects.create(name=OBERBEREICH)
             bereich = Bereich.objects.create(name=f"Arbeitsplan {fach.name}", eltern=ober)

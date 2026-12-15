@@ -11,12 +11,8 @@
     {% include "seiten/_geaendert.html" %} · <a href="{% url 'seiten:verlauf' seite.pk %}">Verlauf</a>
   </p>
 
-  {% if hinweis %}
-    <details class="ap-hinweis"{% if not seite.inhalt %} open{% endif %}>
-      <summary>Was gehört in dieses Kapitel?</summary>
-      <p>{{ hinweis }}</p>
-    </details>
-  {% endif %}
+  {# Offen, solange das Kapitel noch leer ist. #}
+  {% include "arbeitsplan/_hinweis.html" with offen=seite.inhalt|yesno:",1" %}
 
   <div class="karte">
     {% if seite.inhalt %}

@@ -1,0 +1,7 @@
+{# QUA-LiS-Hinweis eines Kapitels, grau und einklappbar. Erwartet: hinweis, optional offen. #}
+{% if hinweis %}
+  <details class="ap-hinweis"{% if offen %} open{% endif %}>
+    <summary>Was gehört in dieses Kapitel?</summary>
+    <p>{{ hinweis }}</p>
+  </details>
+{% endif %}

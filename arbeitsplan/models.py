@@ -26,6 +26,19 @@ class Arbeitsplan(models.Model):
         return lehrplan.fach(self.fach)
 
 
+def oberbereich_ids():
+    """Der gemeinsame Oberbereich „Arbeitspläne“ (als Werte-Abfrage der pk).
+
+    Er ist der Elternbereich der Plan-Bereiche – erkannt an den eigenen Einträgen, nie am
+    Namen: Ein von Hand angelegter Bereich gleichen Namens bleibt ein normaler Bereich.
+    """
+    return (
+        Arbeitsplan.objects.filter(bereich__eltern__isnull=False)
+        .values_list("bereich__eltern", flat=True)
+        .distinct()
+    )
+
+
 class Planseite(models.Model):
     ART = [("kapitel", "Kapitel"), ("vorhaben", "Unterrichtsvorhaben")]
 

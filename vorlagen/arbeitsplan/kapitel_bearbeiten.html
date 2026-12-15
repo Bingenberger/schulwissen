@@ -8,13 +8,8 @@
 {% block inhalt %}
 <p class="zurueck"><a href="{{ zurueck }}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zum Kapitel</a></p>
 <h1>{{ seite.titel }}</h1>
-<p class="leise">Titel und Platz im {{ plan.bereich.name }} sind fest, den Text schreibt ihr selbst.</p>
-{% if hinweis %}
-  <details class="ap-hinweis">
-    <summary>Was gehört in dieses Kapitel?</summary>
-    <p>{{ hinweis }}</p>
-  </details>
-{% endif %}
+<p class="leise">Titel und Platz im {{ plan.bereich.name }} sind fest, den Text schreibst du selbst.</p>
+{% include "arbeitsplan/_hinweis.html" %}
 <form method="post" action="{{ request.path }}" class="karte seitenformular">
   {% include "teile/formularfehler.html" with form=formular %}
   {% csrf_token %}

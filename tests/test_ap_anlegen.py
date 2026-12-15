@@ -154,6 +154,7 @@ def test_kapitel_ansehen_bearbeiten(client_kollegin, arbeitsplan_an):
     inhalt = client_kollegin.get(kapitel_url).content.decode()
     assert seite.titel in inhalt
     assert KAPITEL[1].hinweis[:40] in inhalt
+    assert '<details class="ap-hinweis" open>' in inhalt  # leeres Kapitel: Hinweis offen
     assert "Arbeitsplan Deutsch" in inhalt
     assert reverse("seiten:verlauf", args=[seite.pk]) in inhalt
     assert bearbeiten_url in inhalt
@@ -178,7 +179,9 @@ def test_kapitel_ansehen_bearbeiten(client_kollegin, arbeitsplan_an):
     assert seite.bereich_id == plan.bereich_id
     assert seite.schlagworte == ["Didaktik"]
     assert seite.staende.count() == 2
-    assert "Wir arbeiten offen." in client_kollegin.get(kapitel_url).content.decode()
+    inhalt = client_kollegin.get(kapitel_url).content.decode()
+    assert "Wir arbeiten offen." in inhalt
+    assert '<details class="ap-hinweis">' in inhalt  # mit Text: Hinweis zugeklappt
 
     assert client_kollegin.post(reverse("seiten:loeschen", args=[seite.pk])).status_code == 403
     seite.refresh_from_db()
@@ -239,3 +242,37 @@ def test_liste_leer_und_gefuellt(client_kollegin, kollegin):
     assert "Noch kein Arbeitsplan" not in inhalt
     assert "Deutsch" in inhalt
     assert reverse("arbeitsplan:uebersicht", args=["deutsch"]) in inhalt
+
+
+def test_eigener_bereich_arbeitsplaene_bleibt_normal(client_kollegin, kollegin):
+    """Ein von Hand angelegter Bereich „Arbeitspläne“ wird nie übernommen oder versteckt."""
+    eigen = Bereich.objects.create(name="Arbeitspläne")
+    seite = seiten_dienste.anlegen(kollegin, "Alte Pläne", "<p>x</p>", bereich=eigen)
+    bereich_url = reverse("seiten:bereich", args=[eigen.pk])
+
+    def pruefen():
+        bereiche = client_kollegin.get(reverse("seiten:bereiche")).content.decode()
+        assert bereich_url in bereiche
+        antwort = client_kollegin.get(bereich_url)
+        assert antwort.status_code == 200
+        assert "Alte Pläne" in antwort.content.decode()
+        formular = client_kollegin.get(reverse("seiten:bearbeiten", args=[seite.pk]))
+        assert f'<option value="{eigen.pk}" selected>Arbeitspläne</option>' in (
+            formular.content.decode()
+        )
+
+    pruefen()
+    zusatz.schalten("arbeitsplaene", True)
+    plan, _ = plan_anlegen("deutsch", kollegin)
+    assert plan.bereich.eltern_id != eigen.pk
+    assert Bereich.objects.filter(name="Arbeitspläne").count() == 2
+    pruefen()
+    antwort = client_kollegin.get(reverse("seiten:bereich", args=[plan.bereich.eltern_id]))
+    assert antwort.status_code == 302 and antwort.url == reverse("arbeitsplan:liste")
+    # Ein zweiter Plan nutzt den Oberbereich des ersten, nicht den eigenen.
+    mathe, _ = plan_anlegen("mathematik", kollegin)
+    assert mathe.bereich.eltern_id == plan.bereich.eltern_id
+    zusatz.schalten("arbeitsplaene", False)
+    pruefen()
+    antwort = client_kollegin.get(reverse("seiten:bereich", args=[plan.bereich.eltern_id]))
+    assert antwort.status_code == 404

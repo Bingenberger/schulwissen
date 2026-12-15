@@ -17,11 +17,9 @@ class ArbeitsplanErweiterung(Seitenerweiterung):
         return Q(planseite__isnull=False)
 
     def bereiche(self) -> Q:
-        from .models import Arbeitsplan
+        from .models import Arbeitsplan, oberbereich_ids
 
-        return Q(name="Arbeitspläne", eltern__isnull=True) | Q(
-            pk__in=Arbeitsplan.objects.values("bereich")
-        )
+        return Q(pk__in=Arbeitsplan.objects.values("bereich")) | Q(pk__in=oberbereich_ids())
 
     def _kapitel(self, seite):
         from .models import Planseite
@@ -40,12 +38,12 @@ class ArbeitsplanErweiterung(Seitenerweiterung):
         return reverse(name, args=[planseite.plan.fach, planseite.kapitel])
 
     def bereich_umleitung(self, bereich) -> str | None:
-        from .models import Arbeitsplan
+        from .models import Arbeitsplan, oberbereich_ids
 
         plan = Arbeitsplan.objects.filter(bereich=bereich).first()
         if plan is not None:
             return reverse("arbeitsplan:uebersicht", args=[plan.fach])
-        if bereich.name == "Arbeitspläne" and bereich.eltern_id is None:
+        if bereich.pk in set(oberbereich_ids()):
             return reverse("arbeitsplan:liste")
         return None
 

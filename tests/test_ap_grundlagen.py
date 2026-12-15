@@ -71,7 +71,11 @@ def test_erweiterung_bereiche_ohne_oberbereich(db):
     assert not Bereich.objects.filter(e.bereiche()).exists()
     plan = _plan(db)
     assert list(Bereich.objects.filter(e.bereiche())) == [plan.bereich]
+    # Ein Bereich „Arbeitspläne“ zählt nur als Oberbereich, wenn er Eltern eines Plans ist.
     ober = Bereich.objects.create(name="Arbeitspläne")
+    assert list(Bereich.objects.filter(e.bereiche())) == [plan.bereich]
+    plan.bereich.eltern = ober
+    plan.bereich.save()
     assert set(Bereich.objects.filter(e.bereiche())) == {plan.bereich, ober}
 
 
