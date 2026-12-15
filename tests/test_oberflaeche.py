@@ -240,7 +240,7 @@ def test_pausenhof_css_hat_farben_und_bausteine():
         ".knopf",
         ".knopf-zweit",
         ".siegel",
-        ".kachel",
+        ".farbpunkt",
         "--pfirsich",
         "--mint",
         "--himmel",

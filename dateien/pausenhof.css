@@ -5,6 +5,36 @@
  * Farben). Kein dunkler Modus.
  */
 
+/* --- Schrift ------------------------------------------------------------- */
+
+/* Nunito (variabel, SIL Open Font License, siehe schrift/OFL.txt), selbst
+   ausgeliefert – kein Abruf von fremden Servern. Quelle:
+   @fontsource-variable/nunito 5.3.0. */
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url("schrift/nunito-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url("schrift/nunito-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url("schrift/nunito-latin-wght-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* --- Farben und Maße ------------------------------------------------------ */
 
 :root {
@@ -22,10 +52,11 @@
   --leise: #6f5f55;          /* Nebentext, ≥ 4,5:1 auf Grund, Weiß und allen Pastellen */
   --koralle-text: #9c3d1c;   /* Koralle als Schrift/Link, ≥ 4,5:1 auf Grund, Weiß, Pfirsich */
   --gruen-text: #2c6b48;     /* Siegel-Schrift auf Mint */
-  --sand: #f1dcc6;           /* Kante von Karten und Suchfeld */
+  --sand: #f1dcc6;           /* warme Fläche (z. B. Trenner) */
+  --linie: #eadccd;          /* feine Linien: Rahmen von Karten, Knöpfen, Listen, Randspalte */
   --rand: #9e8775;           /* Rahmen von Eingabefeldern, ≥ 3:1 auf Weiß und Grund */
 
-  /* Kanten: jeweils die dunklere Flächenfarbe */
+  /* Dunklere Flächenfarben: Akzente (aktive Einträge, Häkchen, Ränder) */
   --koralle-kante: #d96a3e;
   --pfirsich-kante: #f5c3ab;
   --mint-kante: #b3e0c6;
@@ -34,7 +65,13 @@
 
   --radius: 14px;
   --pille: 999px;
-  --schrift: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --schrift: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Raster (Spec: Entwurf A) */
+  --breite-gesamt: 77.5rem;  /* 1240 px */
+  --breite-lesen: 47.5rem;   /* 760 px */
+  --breite-rand: 18.75rem;   /* 300 px */
+  --spaltenabstand: 3rem;
 }
 
 /* --- Grundlagen ----------------------------------------------------------- */
@@ -50,10 +87,12 @@ body {
   color: var(--text);
   font-family: var(--schrift);
   font-size: 1rem;
+  font-weight: 400;
   line-height: 1.55;
 }
 
-h1, h2, h3 { line-height: 1.2; font-weight: 800; margin: 0 0 .5em; }
+h1, h2, h3 { line-height: 1.2; font-weight: 650; margin: 0 0 .5em; overflow-wrap: anywhere; }
+b, strong { font-weight: 650; }
 h1 { font-size: 1.6rem; }
 h2 { font-size: 1.25rem; }
 h3 { font-size: 1.05rem; }
@@ -96,7 +135,7 @@ img { max-width: 100%; height: auto; }
 
 .rahmen {
   width: 100%;
-  max-width: 62rem;
+  max-width: var(--breite-gesamt);
   margin: 0 auto;
   padding: 0 1rem;
 }
@@ -117,7 +156,7 @@ img { max-width: 100%; height: auto; }
   min-width: 0;
   color: var(--text);
   text-decoration: none;
-  font-weight: 800;
+  font-weight: 650;
   font-size: 1.05rem;
   line-height: 1.2;
 }
@@ -128,7 +167,6 @@ img { max-width: 100%; height: auto; }
   height: 2rem;
   border-radius: 9px;
   background: var(--koralle);
-  box-shadow: 0 3px 0 var(--koralle-kante);
   transform: rotate(-6deg);
   display: grid;
   place-items: center;
@@ -149,7 +187,104 @@ img { max-width: 100%; height: auto; }
   .kopf__person { margin-left: 0; }
 }
 
+@media (min-width: 64rem) {
+  .rahmen { padding: 0 2.5rem; }
+}
+
 .inhalt { padding-top: 1rem; padding-bottom: 3rem; }
+
+/* --- Raster: Lesespalte und Randspalte ------------------------------------ */
+
+/* basis.html: <div class="raster"> mit .raster__haupt und (bei Vorlagen mit
+   Randspalte) <aside class="raster__rand">. Im DOM steht der Rand nach dem
+   Inhalt; am Handy rutscht er darunter. .raster--breit: eine Spalte über die
+   ganze Breite (Tabellen, Übersichten, Suchergebnisse). */
+.raster {
+  max-width: var(--breite-gesamt);
+  margin: 0 auto;
+}
+.raster__haupt { min-width: 0; }
+.raster__rand {
+  min-width: 0;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--linie);
+  font-size: .95rem;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 64rem) {
+  .raster:not(.raster--breit) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--breite-rand);
+    gap: var(--spaltenabstand);
+    align-items: start;
+  }
+  .raster__rand {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    border-left: 1px solid var(--linie);
+    padding-left: 1.75rem;
+  }
+}
+.lesespalte { max-width: var(--breite-lesen); }
+
+/* Abschnitte der Randspalte mit kleiner Überschrift */
+.rand-abschnitt { margin: 0 0 1.75rem; }
+.rand-abschnitt:last-child { margin-bottom: 0; }
+.rand-abschnitt__titel {
+  margin: 0 0 .5rem;
+  color: var(--leise);
+  font-size: .78rem;
+  font-weight: 650;
+  letter-spacing: .06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+/* Knopfgruppen: umbrechend, immer mit Lücke */
+.knopfreihe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: 0 0 1rem;
+}
+.knopfreihe > form { margin: 0; }
+.knopfreihe:last-child { margin-bottom: 0; }
+
+/* Ruhige Liste mit Trennlinien (z. B. „Zuletzt geändert“, Seiten im Bereich) */
+.liste-ruhig {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border-top: 1px solid var(--linie);
+  overflow-wrap: anywhere;
+}
+.liste-ruhig__zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem 1rem;
+  padding: .65rem .25rem;
+  border-bottom: 1px solid var(--linie);
+}
+.liste-ruhig__zeile > a { font-weight: 650; }
+.liste-ruhig__neben { color: var(--leise); font-size: .88rem; }
+
+/* Kleine Farbpunkte der Bereiche (Reihenfolge wie {% cycle %}) */
+.farbpunkt {
+  display: inline-block;
+  flex: none;
+  width: .65rem;
+  height: .65rem;
+  border-radius: 3px;
+  background: var(--pfirsich-kante);
+}
+.farbpunkt--pfirsich { background: var(--pfirsich-kante); }
+.farbpunkt--mint { background: var(--mint-kante); }
+.farbpunkt--himmel { background: var(--himmel-kante); }
+.farbpunkt--vanille { background: var(--vanille-kante); }
 
 /* --- Personenmenü --------------------------------------------------------- */
 
@@ -164,9 +299,8 @@ img { max-width: 100%; height: auto; }
   padding: .25rem .6rem .25rem .25rem;
   border-radius: var(--pille);
   background: var(--weiss);
-  border: 2px solid var(--sand);
-  box-shadow: 0 3px 0 var(--sand);
-  font-weight: 700;
+  border: 1px solid var(--linie);
+  font-weight: 650;
 }
 .personenmenue__kuerzel {
   width: 2rem;
@@ -176,7 +310,7 @@ img { max-width: 100%; height: auto; }
   place-items: center;
   background: var(--pfirsich);
   color: var(--koralle-text);
-  font-weight: 800;
+  font-weight: 650;
   font-size: .85rem;
 }
 
@@ -191,10 +325,10 @@ img { max-width: 100%; height: auto; }
   list-style: none;
   background: var(--weiss);
   border-radius: var(--radius);
-  border: 2px solid var(--sand);
-  box-shadow: 0 4px 0 var(--sand);
+  border: 1px solid var(--linie);
+  box-shadow: 0 8px 24px rgb(59 47 42 / .12);
 }
-.personenmenue__kopf { padding: .5rem .75rem .6rem; border-bottom: 2px solid var(--grund); margin-bottom: .3rem; }
+.personenmenue__kopf { padding: .5rem .75rem .6rem; border-bottom: 1px solid var(--linie); margin-bottom: .3rem; }
 .personenmenue__kopf b { display: block; }
 .personenmenue__kopf small { color: var(--leise); word-break: break-all; }
 
@@ -225,13 +359,14 @@ img { max-width: 100%; height: auto; }
   background: var(--weiss);
   border-radius: var(--radius);
   padding: 1.1rem 1.2rem;
-  box-shadow: 0 4px 0 var(--sand);
+  border: 1px solid var(--linie);
   margin-bottom: 1rem;
 }
 .karte > :last-child { margin-bottom: 0; }
 
-/* Knöpfe: pillenförmig mit „Kante“. Auf Koralle steht immer dunkler Text –
-   weiße Schrift erreicht dort nur 2,3:1. */
+/* Knöpfe: flach, leicht abgerundet. Auf Koralle steht immer dunkler Text –
+   weiße Schrift erreicht dort nur 2,3:1. Mehrere Knöpfe stehen immer in einer
+   .knopfreihe, damit sie nie ohne Lücke aneinanderstoßen. */
 .knopf,
 .knopf-zweit {
   display: inline-flex;
@@ -239,30 +374,29 @@ img { max-width: 100%; height: auto; }
   justify-content: center;
   gap: .5rem;
   min-height: 2.75rem;
-  padding: .55rem 1.2rem;
-  border-radius: var(--pille);
+  padding: .5rem .9rem;
+  border-radius: 10px;
   font: inherit;
-  font-weight: 700;
+  font-weight: 650;
   line-height: 1.2;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
-  transition: transform .08s ease, box-shadow .08s ease;
+  transition: background-color .1s ease, border-color .1s ease;
 }
 .knopf {
   background: var(--koralle);
   color: var(--text);
-  border: 0;
-  box-shadow: 0 4px 0 var(--koralle-kante);
+  border: 1px solid var(--koralle);
 }
 .knopf-zweit {
   background: var(--weiss);
   color: var(--text);
-  border: 2px solid var(--sand);
-  box-shadow: 0 4px 0 var(--sand);
+  border: 1px solid var(--linie);
 }
-.knopf:hover, .knopf-zweit:hover { transform: translateY(-1px); }
-.knopf:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--koralle-kante); }
-.knopf-zweit:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--sand); }
+.knopf:hover { background: #ff7c48; border-color: #ff7c48; }
+.knopf-zweit:hover { background: var(--grund); border-color: var(--sand); }
+.knopf:active, .knopf-zweit:active { transform: translateY(1px); }
 .knopf--gross { width: 100%; min-height: 3.25rem; font-size: 1.1rem; }
 .knopf--breit { width: 100%; }
 
@@ -275,7 +409,7 @@ img { max-width: 100%; height: auto; }
   background: var(--mint);
   color: var(--gruen-text);
   font-size: .85rem;
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .schlagwort {
@@ -285,7 +419,7 @@ img { max-width: 100%; height: auto; }
   background: var(--vanille);
   color: var(--text);
   font-size: .85rem;
-  font-weight: 700;
+  font-weight: 650;
   text-decoration: none;
 }
 
@@ -309,19 +443,18 @@ img { max-width: 100%; height: auto; }
   padding: 1rem .75rem;
   border-radius: var(--radius);
   background: var(--pfirsich);
-  box-shadow: 0 4px 0 var(--pfirsich-kante);
   color: var(--text);
-  font-weight: 700;
+  font-weight: 650;
   text-align: center;
   text-decoration: none;
   transition: transform .08s ease;
 }
 .kachel .symbol { width: 1.75rem; height: 1.75rem; }
 .kachel:hover { transform: translateY(-2px); }
-.kachel--pfirsich { background: var(--pfirsich); box-shadow: 0 4px 0 var(--pfirsich-kante); }
-.kachel--mint { background: var(--mint); box-shadow: 0 4px 0 var(--mint-kante); }
-.kachel--himmel { background: var(--himmel); box-shadow: 0 4px 0 var(--himmel-kante); }
-.kachel--vanille { background: var(--vanille); box-shadow: 0 4px 0 var(--vanille-kante); }
+.kachel--pfirsich { background: var(--pfirsich); }
+.kachel--mint { background: var(--mint); }
+.kachel--himmel { background: var(--himmel); }
+.kachel--vanille { background: var(--vanille); }
 
 /* Suchfeld: pillenförmig, Lupe links. */
 .suchfeld {
@@ -331,9 +464,9 @@ img { max-width: 100%; height: auto; }
   margin: 0;
   padding: 0 .4rem 0 1rem;
   background: var(--weiss);
-  border: 2px solid var(--sand);
+  border: 1px solid var(--linie);
   border-radius: var(--pille);
-  box-shadow: 0 4px 0 var(--sand);
+  border: 1px solid var(--linie);
   color: var(--leise);
 }
 .suchfeld:focus-within { border-color: var(--rand); }
@@ -386,7 +519,7 @@ img { max-width: 100%; height: auto; }
 .leer {
   text-align: center;
   padding: 2rem 1.25rem;
-  border: 2px dashed var(--sand);
+  border: 1px dashed var(--linie);
   border-radius: var(--radius);
   color: var(--leise);
 }
@@ -407,7 +540,7 @@ img { max-width: 100%; height: auto; }
 /* --- Formulare ------------------------------------------------------------ */
 
 .feld { margin-bottom: 1rem; }
-.feld label, .feld__titel { display: block; font-weight: 700; margin-bottom: .3rem; }
+.feld label, .feld__titel { display: block; font-weight: 650; margin-bottom: .3rem; }
 .feld input[type="text"],
 .feld input[type="email"],
 .feld input[type="password"],
@@ -431,7 +564,7 @@ img { max-width: 100%; height: auto; }
 /* Lange Seitentitel in Auswahllisten dürfen kein Formular seitlich verbreitern. */
 select { max-width: 100%; }
 .feld__hilfe { display: block; color: var(--leise); font-size: .9rem; margin-top: .3rem; }
-.feld__fehler { display: block; color: var(--koralle-text); font-weight: 700; font-size: .9rem; margin-top: .3rem; }
+.feld__fehler { display: block; color: var(--koralle-text); font-weight: 650; font-size: .9rem; margin-top: .3rem; }
 .feld__fehler[hidden] { display: none; }
 .feld--fehler input { border-color: var(--koralle-text); }
 
@@ -452,7 +585,7 @@ select { max-width: 100%; }
 .aufklapp { margin-top: 1.25rem; }
 .aufklapp > summary {
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 650;
   padding: .4rem 0;
   color: var(--text);
 }
@@ -472,7 +605,7 @@ select { max-width: 100%; }
 
 .angaben { margin: 0 0 1rem; }
 .angaben dt { color: var(--leise); font-size: .9rem; }
-.angaben dd { margin: 0 0 .6rem; font-weight: 700; word-break: break-word; }
+.angaben dd { margin: 0 0 .6rem; font-weight: 650; word-break: break-word; }
 
 .knopfreihe { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
 
@@ -491,13 +624,13 @@ select { max-width: 100%; }
 .brotkrumen a:hover { color: var(--koralle-text); text-decoration: underline; }
 
 .zurueck { margin-bottom: .5rem; }
-.zurueck a { display: inline-flex; align-items: center; gap: .35rem; font-weight: 700; text-decoration: none; }
+.zurueck a { display: inline-flex; align-items: center; gap: .35rem; font-weight: 650; text-decoration: none; }
 
-.seite { max-width: 46rem; }
+.seite { min-width: 0; }
 .seite__titel { font-size: 1.75rem; margin-bottom: .4rem; overflow-wrap: anywhere; }
 .seite__datum { font-weight: 600; margin: 0 0 .25rem; }
 .seite__meta { color: var(--leise); font-size: .9rem; margin: .5rem 0 1rem; }
-.seite__intern { font-weight: 700; color: var(--koralle-text); }
+.seite__intern { font-weight: 650; color: var(--koralle-text); }
 
 /* Gespeicherter Seitentext (aus dem Editor) */
 .text { overflow-wrap: anywhere; }
@@ -509,7 +642,7 @@ select { max-width: 100%; }
 .text li > p { margin: 0 0 .2em; }
 .text blockquote { margin: 0 0 .9em; padding: .4rem 1rem; border-left: 4px solid var(--pfirsich-kante); background: var(--grund); border-radius: 0 10px 10px 0; }
 .text table { border-collapse: collapse; width: 100%; margin: 0 0 .9em; display: block; overflow-x: auto; }
-.text th, .text td { border: 2px solid var(--sand); padding: .35rem .6rem; text-align: left; vertical-align: top; }
+.text th, .text td { border: 1px solid var(--linie); padding: .35rem .6rem; text-align: left; vertical-align: top; }
 .text th { background: var(--grund); }
 .text p:empty { display: none; }
 
@@ -518,10 +651,12 @@ select { max-width: 100%; }
 
 .verwandt h2 { font-size: 1rem; margin-bottom: .4rem; }
 .verwandt ul { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; list-style: none; margin: 0; padding: 0; }
-.verwandt a { font-weight: 700; }
+.verwandt a { font-weight: 650; }
 
+/* Titel links, Knöpfe rechts; bei wenig Platz bricht die Knopfreihe um. */
 .titelzeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
-.titelzeile h1 { margin: 0; }
+.titelzeile h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.titelzeile > .knopfreihe { margin: 0; }
 
 ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .kachel small { font-weight: 600; color: var(--leise); }
@@ -537,12 +672,12 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .8rem 1.1rem;
   border-radius: var(--radius);
   background: var(--weiss);
-  box-shadow: 0 4px 0 var(--sand);
+  border: 1px solid var(--linie);
   color: var(--text);
   text-decoration: none;
 }
-.liste__punkt:hover { transform: translateY(-1px); }
-.liste__titel { display: block; font-weight: 700; }
+.liste__punkt:hover { border-color: var(--sand); background: #fffdfa; }
+.liste__titel { display: block; font-weight: 650; }
 .liste__neben { display: block; color: var(--leise); font-size: .9rem; }
 .marke-aktuell { display: inline-block; margin-left: .4rem; padding: 0 .55rem; border-radius: var(--pille); background: var(--mint); color: var(--gruen-text); font-size: .8rem; }
 
@@ -551,7 +686,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 @media (min-width: 50rem) { .vergleich { grid-template-columns: 1fr 1fr; } }
 .vergleich .karte { margin: 0; }
 .vergleich__titel { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--leise); margin: 0; }
-.vergleich--meins { box-shadow: 0 0 0 3px var(--pfirsich-kante), 0 4px 0 var(--pfirsich-kante); }
+.vergleich--meins { border-color: var(--pfirsich-kante); background: var(--grund); }
 
 /* Bearbeiten */
 .seitenformular { padding-bottom: 1.4rem; }
@@ -572,7 +707,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .1rem .2rem .1rem .75rem;
   border-radius: var(--pille);
   background: var(--himmel);
-  font-weight: 700;
+  font-weight: 650;
 }
 .verwandt-hand__liste a { color: var(--text); text-decoration: none; }
 .verwandt-hand__liste form { margin: 0; }
@@ -586,7 +721,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   background: none;
   color: var(--text);
   font: inherit;
-  font-weight: 800;
+  font-weight: 650;
   cursor: pointer;
 }
 .verwandt-hand__weg:hover { background: var(--himmel-kante); }
@@ -633,7 +768,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   background: none;
   color: var(--text);
   font: inherit;
-  font-weight: 800;
+  font-weight: 650;
   cursor: pointer;
 }
 .schlagwort__weg:hover { background: var(--vanille-kante); }
@@ -646,9 +781,9 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .3rem;
   list-style: none;
   background: var(--weiss);
-  border: 2px solid var(--sand);
+  border: 1px solid var(--linie);
   border-radius: var(--radius);
-  box-shadow: 0 4px 0 var(--sand);
+  box-shadow: 0 8px 24px rgb(59 47 42 / .12);
 }
 .schlagwort-eingabe__vorschlaege li { padding: .45rem .7rem; border-radius: 10px; cursor: pointer; }
 .schlagwort-eingabe__vorschlaege li:hover,
@@ -663,7 +798,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   align-items: center;
   gap: .3rem;
   padding: .4rem;
-  border-bottom: 2px solid var(--sand);
+  border-bottom: 1px solid var(--linie);
   background: var(--grund);
   border-radius: 10px 10px 0 0;
 }
@@ -671,7 +806,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   min-width: 2.5rem;
   min-height: 2.5rem;
   padding: .2rem .6rem;
-  border: 2px solid var(--sand);
+  border: 1px solid var(--linie);
   border-radius: 10px;
   background: var(--weiss);
   color: var(--text);
@@ -694,16 +829,16 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   max-width: min(22rem, 80vw);
   padding: .4rem;
   background: var(--weiss);
-  border: 2px solid var(--sand);
+  border: 1px solid var(--linie);
   border-radius: 12px;
-  box-shadow: 0 4px 0 var(--sand);
+  box-shadow: 0 8px 24px rgb(59 47 42 / .12);
 }
 .editor-flaeche .ProseMirror { min-height: 14rem; padding: .8rem 1rem; outline: none; overflow-wrap: anywhere; }
 .editor-flaeche .ProseMirror > :first-child { margin-top: 0; }
 .editor-flaeche h2 { font-size: 1.2rem; margin-top: 1.2em; }
 .editor-flaeche h3 { font-size: 1.05rem; margin-top: 1em; }
 .editor-flaeche table { border-collapse: collapse; width: 100%; }
-.editor-flaeche th, .editor-flaeche td { border: 2px solid var(--sand); padding: .35rem .6rem; vertical-align: top; }
+.editor-flaeche th, .editor-flaeche td { border: 1px solid var(--linie); padding: .35rem .6rem; vertical-align: top; }
 .editor-flaeche th { background: var(--grund); }
 .editor-flaeche .selectedCell { background: var(--pfirsich); }
 .editor-quelle { display: none; }
@@ -737,7 +872,8 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .3rem;
   background: var(--weiss);
   border-radius: var(--radius);
-  box-shadow: 0 4px 0 var(--sand), 0 0 0 2px var(--sand);
+  border: 1px solid var(--linie);
+  box-shadow: 0 8px 24px rgb(59 47 42 / .12);
 }
 .vorschlaege__punkt {
   display: flex;
@@ -754,18 +890,18 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .5rem .6rem .15rem;
   color: var(--leise);
   font-size: .75rem;
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
 .treffer-gruppe { margin: 0 0 1.5rem; }
 .treffer-gruppe__titel { margin: 0 0 .5rem; font-size: 1.15rem; }
-.treffer-gruppe__mehr { margin: .5rem 0 0; font-weight: 700; }
-.vorschlaege__alle { color: var(--koralle-text); font-weight: 700; }
+.treffer-gruppe__mehr { margin: .5rem 0 0; font-weight: 650; }
+.vorschlaege__alle { color: var(--koralle-text); font-weight: 650; }
 
 /* --- Verwaltung ----------------------------------------------------------- */
 
-.verwaltung { max-width: 46rem; }
+.verwaltung { min-width: 0; }
 .verwaltung-nav {
   display: flex;
   flex-wrap: wrap;
@@ -776,9 +912,9 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .35rem .9rem;
   border-radius: var(--pille);
   background: var(--weiss);
-  border: 2px solid var(--sand);
+  border: 1px solid var(--linie);
   color: var(--text);
-  font-weight: 700;
+  font-weight: 650;
   font-size: .9rem;
   text-decoration: none;
 }
@@ -786,13 +922,13 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 
 /* Checkliste „Einrichtung“ wie im Entwurf: nummerierte Karten mit Häkchen. */
 .checkliste { margin-bottom: 1.5rem; }
-.checkliste > summary { cursor: pointer; font-weight: 800; font-size: 1.1rem; padding: .4rem 0; }
+.checkliste > summary { cursor: pointer; font-weight: 650; font-size: 1.1rem; padding: .4rem 0; }
 .checkliste[open] > summary { list-style: none; padding: 0; }
 .checkliste[open] > summary::-webkit-details-marker { display: none; }
 .checkliste:not([open]) > summary {
   display: flex; align-items: center; gap: .5rem;
   padding: .75rem 1rem; border-radius: var(--radius);
-  background: var(--mint); color: var(--gruen-text); box-shadow: 0 4px 0 var(--mint-kante);
+  background: var(--mint); color: var(--gruen-text);
 }
 .checkliste__auf { margin-left: auto; font-size: .9rem; font-weight: 600; text-decoration: underline; }
 .checkliste__schritte { list-style: none; margin: .5rem 0 0; padding: 0; }
@@ -802,7 +938,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   align-items: flex-start;
   background: var(--weiss);
   border-radius: var(--radius);
-  box-shadow: 0 4px 0 var(--sand);
+  border: 1px solid var(--linie);
   padding: .9rem 1rem;
   margin-bottom: .75rem;
 }
@@ -811,7 +947,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   width: 2rem; height: 2rem;
   border-radius: 50%;
   display: grid; place-items: center;
-  font-weight: 800;
+  font-weight: 650;
   background: var(--pfirsich);
   color: var(--koralle-text);
 }
@@ -857,7 +993,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ordnerliste__entfernen > summary { cursor: pointer; padding: .5rem 0; }
 
 .ordnerbaum__liste { list-style: none; margin: 0; padding: 0; }
-.ordnerbaum__liste .ordnerbaum__liste { padding-left: 1.25rem; border-left: 2px solid var(--sand); margin-left: .5rem; }
+.ordnerbaum__liste .ordnerbaum__liste { padding-left: 1.25rem; border-left: 1px solid var(--linie); margin-left: .5rem; }
 /* Ordner links, „Auswählen“ rechts in der ersten Zeile – auch wenn der Ordner aufgeklappt ist. */
 .ordnerbaum__liste > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .75rem; padding: .15rem 0; }
 .ordnerbaum__ordner { min-width: 0; }
@@ -865,7 +1001,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ordnerbaum__ordner > summary { cursor: pointer; padding: .3rem 0; overflow-wrap: anywhere; }
 .ordnerbaum__ordner > summary .symbol { margin-right: .35rem; }
 .ordnerbaum__kinder { font-size: .9rem; }
-.ordnerbaum__wahl { font-weight: 700; font-size: .9rem; }
+.ordnerbaum__wahl { font-weight: 650; font-size: .9rem; }
 .ordnerbaum__weg { font-size: .9rem; }
 
 /* Pflege-Listen: Personen, Bereiche, Gremien, Vorlagen, Zusatzfunktionen, Papierkorb */
@@ -875,13 +1011,13 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .pflege__kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .75rem; }
 .pflege__kopf b { overflow-wrap: anywhere; }
 .pflege__kopf small { overflow-wrap: anywhere; }
-.pflege__bearbeiten { margin-left: auto; font-weight: 700; display: inline-flex; align-items: center; gap: .35rem; }
+.pflege__bearbeiten { margin-left: auto; font-weight: 650; display: inline-flex; align-items: center; gap: .35rem; }
 .pflege__knoepfe { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem .9rem; margin-top: .6rem; }
 .pflege__knoepfe form { margin: 0; display: flex; gap: .4rem; }
 .pflege__pfeil {
   display: inline-grid; place-items: center;
   width: 2.75rem; height: 2.75rem;
-  border: 2px solid var(--sand); border-radius: 50%;
+  border: 1px solid var(--linie); border-radius: 50%;
   background: var(--weiss); color: var(--text); cursor: pointer;
 }
 .pflege__pfeil:disabled { opacity: .4; cursor: default; }
@@ -894,13 +1030,13 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   flex: 1 1 12rem; min-width: 0; min-height: 2.75rem;
   padding: .5rem .9rem; border: 2px solid var(--rand); border-radius: 12px; font: inherit;
 }
-.pflege__unter { list-style: none; margin: .9rem 0 0; padding: 0 0 0 1rem; border-left: 3px solid var(--sand); }
+.pflege__unter { list-style: none; margin: .9rem 0 0; padding: 0 0 0 1rem; border-left: 1px solid var(--linie); }
 .pflege__unter .pflege__punkt { margin-bottom: .9rem; }
 .pflege__marken { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 0; }
 .marke-rolle {
   display: inline-flex; align-items: center; gap: .3rem;
   padding: .1rem .65rem; border-radius: var(--pille);
-  background: var(--grund); color: var(--leise); font-size: .85rem; font-weight: 700;
+  background: var(--grund); color: var(--leise); font-size: .85rem; font-weight: 650;
 }
 .marke-rolle .symbol { width: 1rem; height: 1rem; }
 .marke-rolle--betreuung { background: var(--pfirsich); color: var(--koralle-text); }
@@ -935,10 +1071,10 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .25rem .8rem;
   border-radius: var(--pille);
   background: var(--weiss);
-  border: 2px solid var(--sand);
+  border: 1px solid var(--linie);
   color: var(--text);
   font-size: .85rem;
-  font-weight: 700;
+  font-weight: 650;
   text-decoration: none;
 }
 .ap-kapitel a:hover, .ap-jahrgaenge a:hover { border-color: var(--pfirsich-kante); }
@@ -950,10 +1086,10 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .6rem 1rem;
   border-radius: var(--radius);
   background: var(--grund);
-  border: 2px solid var(--sand);
+  border: 1px solid var(--linie);
   color: var(--text);
 }
-.ap-hinweis > summary { cursor: pointer; font-weight: 700; color: var(--leise); }
+.ap-hinweis > summary { cursor: pointer; font-weight: 650; color: var(--leise); }
 .ap-hinweis[open] > summary { margin-bottom: .4rem; }
 .ap-hinweis p { margin: 0; }
 
@@ -966,7 +1102,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: 0 .6rem;
   border-radius: var(--pille);
   font-size: .85rem;
-  font-weight: 700;
+  font-weight: 650;
 }
 .ap-marke--ritual { background: var(--vanille); color: var(--text); }
 .ap-marke--kooperation { background: var(--mint); color: var(--gruen-text); }
@@ -979,10 +1115,10 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 
 /* Formular eines Vorhabens: Haken in einer Reihe, Kompetenzauswahl. */
 .ap-haken { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
-.ap-haken legend, .ap-auswahl legend { font-weight: 700; margin-bottom: .3rem; padding: 0; }
+.ap-haken legend, .ap-auswahl legend { font-weight: 650; margin-bottom: .3rem; padding: 0; }
 .ap-haken label { display: inline-flex; align-items: center; gap: .35rem; margin: 0 1rem .3rem 0; }
 .ap-haken input { width: 1.2rem; height: 1.2rem; accent-color: var(--koralle-kante); }
-.ap-auswahl { border: 2px solid var(--sand); border-radius: var(--radius); padding: .8rem 1rem; margin: 0 0 1rem; min-width: 0; }
+.ap-auswahl { border: 1px solid var(--linie); border-radius: var(--radius); padding: .8rem 1rem; margin: 0 0 1rem; min-width: 0; }
 .ap-filter:not([hidden]) { display: grid; gap: 0 1rem; }
 @media (min-width: 40rem) { .ap-filter:not([hidden]) { grid-template-columns: 2fr 1fr; align-items: end; } }
 .ap-auswahl__bereich h3 { margin-top: 1rem; }
@@ -1003,7 +1139,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   font-size: .9rem;
   cursor: pointer;
 }
-.ap-wahl__knoepfe input:checked + span { background: var(--pfirsich); border-color: var(--koralle-kante); font-weight: 700; }
+.ap-wahl__knoepfe input:checked + span { background: var(--pfirsich); border-color: var(--koralle-kante); font-weight: 650; }
 .ap-wahl__knoepfe input[value="b"]:checked + span { background: var(--himmel); border-color: var(--himmel-kante); }
 .ap-wahl__knoepfe input:focus-visible + span { outline: 3px solid var(--koralle-kante); outline-offset: 2px; }
 
@@ -1012,14 +1148,14 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-jahrgaenge { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .ap-jahrgaenge ul { margin: 0; }
 .ap-jahrgaenge a { min-width: 2.75rem; min-height: 2.75rem; display: inline-grid; place-items: center; font-size: .95rem; }
-.ap-jahrgaenge__titel { font-weight: 700; }
+.ap-jahrgaenge__titel { font-weight: 650; }
 .ap-rituale { border-top: 6px solid var(--vanille-kante); }
 .ap-rituale h3, .ap-gruppe h3 { margin: 0 0 .5rem; }
 .ap-rituale__liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .ap-gruppe { margin: 1.5rem 0; }
 .ap-gruppe__liste { margin: 0; padding-left: 1.6rem; }
 .ap-zeile { padding: .4rem 0; border-bottom: 1px solid var(--sand); }
-.ap-zeile::marker { font-weight: 700; }
+.ap-zeile::marker { font-weight: 650; }
 .ap-zeile__text .ap-marke { margin-left: .3rem; }
 .ap-zeile__knoepfe { display: flex; gap: .4rem; margin: .3rem 0 0; }
 @media (min-width: 40rem) {
@@ -1030,7 +1166,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-pfeil {
   display: inline-grid; place-items: center;
   width: 2.75rem; height: 2.75rem;
-  border: 2px solid var(--sand); border-radius: 50%;
+  border: 1px solid var(--linie); border-radius: 50%;
   background: var(--weiss); color: var(--text); cursor: pointer;
 }
 .ap-pfeil:hover:not(:disabled) { border-color: var(--pfirsich-kante); }
@@ -1041,9 +1177,9 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .75rem 1rem;
   border-radius: var(--radius);
   background: var(--vanille);
-  border: 2px solid var(--vanille-kante);
+  border: 1px solid var(--vanille-kante);
 }
-.ap-abdeckung > summary { cursor: pointer; font-weight: 700; }
+.ap-abdeckung > summary { cursor: pointer; font-weight: 650; }
 .ap-abdeckung__anzeigen { margin-left: .4rem; color: var(--koralle-text); text-decoration: underline; font-weight: 400; }
 .ap-abdeckung[open] .ap-abdeckung__anzeigen { display: none; }
 .ap-aus-anderen { margin-top: 1.5rem; }
@@ -1055,10 +1191,10 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   padding: .5rem 1rem;
   border-radius: var(--radius);
   background: var(--vanille);
-  border: 2px solid var(--vanille-kante);
+  border: 1px solid var(--vanille-kante);
 }
-.ap-seitdem > summary { cursor: pointer; font-weight: 700; }
-.ap-seitdem__titel { margin: .6rem 0 .1rem; font-weight: 700; }
+.ap-seitdem > summary { cursor: pointer; font-weight: 650; }
+.ap-seitdem__titel { margin: .6rem 0 .1rem; font-weight: 650; }
 .ap-seitdem ul { margin: 0; padding-left: 1.4rem; }
 
 /* Arbeitspläne: Druckansicht */
@@ -1075,6 +1211,10 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   .kopf, .brotkrumen, .ap-kapitel, .ap-werkzeuge, .ap-zeile__knoepfe, .ap-plan__knoepfe,
   .ap-druck__werkzeuge, .netzfehler, .hinweis[role="status"] { display: none !important; }
   .inhalt, .rahmen { max-width: none; margin: 0; padding: 0; }
+  /* Kopfleiste und Randspalte verschwinden, der Inhalt füllt die Breite. */
+  .kopf, .kopf__menue, .raster__rand { display: none !important; }
+  .raster { display: block; max-width: none; }
+  .lesespalte { max-width: none; }
   .karte { box-shadow: none; border: 1px solid #999; }
   .ap-steckbrief { border-top: 4px solid #999; }
   .siegel { border: 1px solid #999; }
@@ -1086,7 +1226,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 
 /* Vorschau eines Anhangs (Inhalt des Vorschaufensters) */
 .vorschau__titel { margin-top: 0; overflow-wrap: anywhere; }
-.vorschau__rahmen { display: block; width: 100%; height: 70vh; border: 2px solid var(--sand); border-radius: var(--radius); background: var(--weiss); }
+.vorschau__rahmen { display: block; width: 100%; height: 70vh; border: 1px solid var(--linie); border-radius: var(--radius); background: var(--weiss); }
 .vorschau__bild { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: var(--radius); }
 .vorschau__text {
   max-height: 60vh;
@@ -1094,7 +1234,7 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
   margin: 0;
   padding: .75rem 1rem;
   background: var(--weiss);
-  border: 2px solid var(--sand);
+  border: 1px solid var(--linie);
   border-radius: var(--radius);
   font: inherit;
   white-space: pre-wrap;
@@ -1131,9 +1271,9 @@ html:has(dialog.vorschau[open]) { overflow: hidden; }
     max-height: calc(100dvh - 3rem);
     margin: auto;
     padding: 1.25rem 1.5rem 1.5rem;
-    border: 2px solid var(--sand);
+    border: 1px solid var(--linie);
     border-radius: var(--radius);
-    box-shadow: 0 6px 0 var(--sand);
+    box-shadow: 0 8px 24px rgb(59 47 42 / .12);
   }
   dialog.vorschau:has(.vorschau__rahmen) { height: calc(100dvh - 3rem); }
   .vorschau__zu { top: 1.25rem; right: 1.5rem; }

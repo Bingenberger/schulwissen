@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static gestaltung %}<!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#fff8ef">
   <title>{% block titel %}{% endblock %} · {{ schule.schulname|default:"Schulwissen" }}</title>
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="preload" href="{% static 'schrift/nunito-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'pausenhof.css' %}">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   {# oberflaeche.js vor Alpine: Sie meldet Alpine-Komponenten bei „alpine:init“ an. #}
@@ -70,7 +71,18 @@
         <p>{{ meldung }}</p>
       </div>
     {% endfor %}
-    {% block inhalt %}{% endblock %}
+    {# Raster: Block „form“ ist „breit“ (eine Spalte) oder „rand“ (Inhalt plus Randspalte aus Block „rand“). #}
+    {% merke raster_form %}{% block form %}breit{% endblock %}{% endmerke %}
+    <div class="raster{% if raster_form != "rand" %} raster--breit{% endif %}">
+      <div class="raster__haupt">
+        {% block inhalt %}{% endblock %}
+      </div>
+      {% if raster_form == "rand" %}
+      <aside class="raster__rand" aria-label="Seitenleiste">
+        {% block rand %}{% endblock %}
+      </aside>
+      {% endif %}
+    </div>
   </main>
   {# Meldung, wenn eine HTMX-Anfrage scheitert (oberflaeche.js füllt sie). #}
   <div id="netzfehler" class="hinweis hinweis--fehler netzfehler" role="alert" data-max-mb="{{ anhang_max_mb }}" hidden>
