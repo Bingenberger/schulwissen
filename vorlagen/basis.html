@@ -20,9 +20,27 @@
 
   {% block kopf %}
   <header class="rahmen kopf">
+    {% if user.is_authenticated %}
+      {# Am Handy: Hauptbereiche im ☰-Menü (details, geht ohne JavaScript). #}
+      <details class="kopf__menue" x-data @click.outside="$el.open = false" @keydown.escape="$el.open = false">
+        <summary class="kopf__menueknopf"><span aria-hidden="true">☰</span><span class="unsichtbar">Menü</span></summary>
+        <ul class="kopf__menueliste">
+          {% for eintrag in hauptnavigation %}
+          <li><a class="kopf__link" href="{{ eintrag.url }}"{% if eintrag.aktiv %} aria-current="page"{% endif %}>{{ eintrag.titel }}</a></li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endif %}
+
     {% include "teile/marke.html" %}
 
     {% if user.is_authenticated %}
+      <nav class="kopf__nav" aria-label="Hauptbereiche">
+        {% for eintrag in hauptnavigation %}
+        <a class="kopf__link" href="{{ eintrag.url }}"{% if eintrag.aktiv %} aria-current="page"{% endif %}>{{ eintrag.titel }}</a>
+        {% endfor %}
+      </nav>
+
       {% block kopf_suche %}
       <form class="kopf__suche suchfeld suchfeld--klein" action="{% url 'suche:ergebnisse' %}" method="get" role="search">
         <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
@@ -33,17 +51,17 @@
         <div id="kopf-vorschlaege" class="vorschlaege" aria-live="polite"></div>
       </form>
       {% endblock %}
-
-      {% for titel, url_name in zusatz_navigation %}
-        <a class="kopf__zusatz" href="{% url url_name %}">{{ titel }}</a>
-      {% endfor %}
+      {# Am Handy statt des Suchfelds: Lupe zur Suchseite. #}
+      <a class="kopf__lupe" href="{% url 'suche:ergebnisse' %}" aria-label="Suchen">
+        <svg class="symbol" aria-hidden="true"><use href="#s-suche"></use></svg>
+      </a>
 
       <details class="kopf__person personenmenue" x-data
                @click.outside="$el.open = false" @keydown.escape="$el.open = false">
         <summary class="personenmenue__knopf" aria-label="Menü für {{ user.vorname }}">
           <span class="personenmenue__kuerzel" aria-hidden="true">{{ user.vorname|first|upper }}</span>
-          <span>{{ user.vorname }}</span>
-          <svg class="symbol" aria-hidden="true"><use href="#s-runter"></use></svg>
+          <span class="personenmenue__name">{{ user.vorname }}</span>
+          <svg class="symbol personenmenue__pfeil" aria-hidden="true"><use href="#s-runter"></use></svg>
         </summary>
         <ul class="personenmenue__liste">
           <li class="personenmenue__kopf"><b>{{ user.get_full_name }}</b><small>{{ user.email }}</small></li>
