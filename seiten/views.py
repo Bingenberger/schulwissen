@@ -132,6 +132,11 @@ def neu(request):
                     messages.error(
                         request, f"„{wahl['name']}“ konnte nicht verknüpft werden."
                     )
+                except Exception:  # noqa: BLE001 – die angelegte Seite darf nicht verloren gehen
+                    logger.exception("Nextcloud-Datei %s nicht verknüpft", wahl["pfad"][:200])
+                    messages.error(
+                        request, f"„{wahl['name']}“ konnte nicht verknüpft werden."
+                    )
             messages.success(request, "Die Seite ist angelegt.")
             return redirect("seiten:ansehen", pk=seite.pk)
         return render(
@@ -156,6 +161,9 @@ def neu(request):
     return render(request, "seiten/neu.html", {"formular": formular, "vorlage": vorlage})
 
 
+NC_HOECHSTENS = 50  # Nextcloud-Dateien je neuer Seite
+
+
 def _nc_auswahl(request) -> list[dict]:
     """Im Formular „Neue Seite“ gewählte Nextcloud-Dateien (``ordner_id|pfad``).
 
@@ -163,7 +171,7 @@ def _nc_auswahl(request) -> list[dict]:
     kaputt ist, und führt dann zu „nicht verknüpft“.
     """
     auswahl, gesehen = [], set()
-    for wert in request.POST.getlist("nextcloud"):
+    for wert in request.POST.getlist("nextcloud")[:NC_HOECHSTENS]:
         if wert in gesehen:
             continue
         gesehen.add(wert)

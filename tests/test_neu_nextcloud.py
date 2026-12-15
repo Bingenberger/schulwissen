@@ -36,7 +36,7 @@ def test_dialog_ohne_seite_waehlt_nur_aus(client_kollegin, nc_zugang, suchordner
     assert "Plan.pdf" in html and "Konzepte" in html
     assert "data-nc-waehlen" in html and 'data-pfad="Kollegium/Plan.pdf"' in html
     assert f'data-ordner="{suchordner.pk}"' in html
-    assert "anhang_verknuepfen" not in html and "/nextcloud/\"" not in html
+    assert "<form" not in html
     html = dialog(client_kollegin, suchordner.pk, pfad="Kollegium/Konzepte").content.decode()
     assert "Medien.docx" in html and "neu=1" in html
 
@@ -92,3 +92,19 @@ def test_auswahl_bleibt_bei_fehler_im_formular(client_kollegin, nc_zugang, sucho
     assert antwort.status_code == 200
     assert f'name="nextcloud" value="{suchordner.pk}|Kollegium/Plan.pdf"' in html
     assert "Plan.pdf" in html
+
+
+def test_auswahl_ist_begrenzt(client_kollegin, nc_zugang, suchordner, dateien):
+    from seiten.views import NC_HOECHSTENS
+
+    werte = [f"{suchordner.pk}|Kollegium/Plan.pdf"] + [
+        f"{suchordner.pk}|Kollegium/x{i}.pdf" for i in range(NC_HOECHSTENS + 10)
+    ]
+    client_kollegin.post(reverse("seiten:neu"), {"titel": "Viel", "inhalt": "", "nextcloud": werte})
+    seite = Seite.objects.get(titel="Viel")
+    assert seite.anhaenge.count() <= NC_HOECHSTENS
+
+
+def test_dialog_neu_braucht_anmeldung(client, nc_zugang, suchordner):
+    antwort = client.get(reverse("nextcloud:dialog", args=[0]), {"neu": "1"})
+    assert antwort.status_code == 302 and "anmelden" in antwort.url

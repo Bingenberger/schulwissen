@@ -36,7 +36,7 @@ def test_datum_wird_gespeichert_und_angezeigt(client_kollegin):
     seite = Seite.objects.get(titel="Konferenz")
     assert seite.datum == datetime.date(2026, 11, 3)
     html = client_kollegin.get(antwort.url).content.decode()
-    assert "3.11.2026" in html
+    assert "Dienstag, 3.11.2026" in html
 
 
 def test_datum_aendern_ohne_neuen_stand(client_kollegin, kollegin):
@@ -98,3 +98,39 @@ def test_vorlage_mit_datum_in_der_verwaltung(client_betreuung):
     assert antwort.status_code == 302
     ablauf.refresh_from_db()
     assert ablauf.mit_datum is True
+
+
+def test_konflikt_behaelt_datum(client_kollegin, kollegin, betreuung):
+    seite = dienste.anlegen(kollegin, "K", "<p>1</p>")
+    alt = seite.aktueller_stand_id
+    dienste.speichern(
+        seite, betreuung, titel="K", inhalt="<p>2</p>", schlagworte=[], bereich=None,
+        nur_betreuung=False, basis_stand_id=alt,
+    )  # fmt: skip
+    url = reverse("seiten:bearbeiten", args=[seite.pk])
+    daten = {"titel": "K", "inhalt": "<p>3</p>", "datum": "2026-05-04", "basis_stand_id": alt}
+    antwort = client_kollegin.post(url, daten)
+    assert antwort.status_code == 409
+    assert 'name="datum" value="2026-05-04"' in antwort.content.decode()
+    seite.refresh_from_db()
+    assert seite.datum is None
+    client_kollegin.post(
+        url, {**daten, "basis_stand_id": seite.aktueller_stand_id, "trotzdem": "1"}
+    )
+    seite.refresh_from_db()
+    assert seite.datum == datetime.date(2026, 5, 4)
+
+
+def test_arbeitsplan_seiten_behalten_datum(client_kollegin, arbeitsplan_an):
+    from arbeitsplan.models import Planseite
+
+    kapitel = Planseite.objects.filter(plan=arbeitsplan_an, art="kapitel").first().seite
+    Seite.objects.filter(pk=kapitel.pk).update(datum=datetime.date(2026, 2, 2))
+    url = reverse("arbeitsplan:kapitel_bearbeiten", args=["deutsch", "1"])
+    html = client_kollegin.get(url).content.decode()
+    assert 'name="datum"' not in html
+    client_kollegin.post(
+        url, {"inhalt": "<p>neu</p>", "basis_stand_id": kapitel.aktueller_stand_id}
+    )
+    kapitel.refresh_from_db()
+    assert "neu" in kapitel.inhalt and kapitel.datum == datetime.date(2026, 2, 2)

@@ -528,6 +528,21 @@
     li.remove();
   });
 
+  // Beim Blättern im Dialog schon Gewähltes als „Ausgewählt“ zeigen.
+  document.addEventListener("htmx:afterSwap", (e) => {
+    const liste = document.getElementById("nc-auswahl");
+    if (!liste || !e.target.querySelectorAll) return;
+    const gewaehlt = new Set(
+      Array.from(liste.querySelectorAll("input[name=nextcloud]")).map((i) => i.value)
+    );
+    e.target.querySelectorAll("[data-nc-waehlen]").forEach((k) => {
+      if (gewaehlt.has(k.dataset.ordner + "|" + k.dataset.pfad)) {
+        k.disabled = true;
+        k.textContent = "Ausgewählt";
+      }
+    });
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
     aufbauen(document);
     // Nach dem Austausch durch HTMX neu aufbauen und weiter tippen können.
