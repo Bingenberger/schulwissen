@@ -430,7 +430,10 @@ def _gremium_verboten(g: Gremium) -> str:
 LISTEN = {
     "bereiche": Liste(
         Bereich, BereichFormular, "verwaltung:bereiche",
-        lambda b: Bereich.objects.filter(eltern_id=b.eltern_id), _bereich_verboten,
+        # Nur die sichtbaren Geschwister: Bereiche der Erweiterungen (etwa „Arbeitspläne“)
+        # zeigt die Liste nicht, ein Tausch mit ihnen änderte scheinbar nichts.
+        lambda b: waehlbare_bereiche().select_related(None).filter(eltern_id=b.eltern_id),
+        _bereich_verboten,
     ),
     "gremien": Liste(
         Gremium, GremiumFormular, "verwaltung:gremien",

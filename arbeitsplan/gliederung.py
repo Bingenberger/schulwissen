@@ -16,7 +16,7 @@ KAPITEL: tuple[Kapitel, ...] = (
     Kapitel(
         "1",
         "Rahmenbedingungen der fachlichen Arbeit",
-        "Hier hältst Du fest, unter welchen Bedingungen an Eurer Schule im Fach unterrichtet "
+        "Hier hältst du fest, unter welchen Bedingungen an eurer Schule im Fach unterrichtet "
         "wird. Das können das Leitbild der Schule, das Umfeld und Konzepte wie "
         "individuelle Förderung, Medien oder Sprachbildung sein. Auch die Zusammenarbeit mit "
         "außerschulischen Partnern gehört hierher.",
@@ -25,14 +25,14 @@ KAPITEL: tuple[Kapitel, ...] = (
         "2.2",
         "Grundsätze der fachdidaktischen und fachmethodischen Arbeit",
         "Die Lehrerkonferenz trifft Absprachen dazu, wie im Fach didaktisch und methodisch "
-        "gearbeitet wird. Beschreibe die Grundsätze, die Ihr unter Berücksichtigung des "
+        "gearbeitet wird. Beschreibe die Grundsätze, die ihr unter Berücksichtigung des "
         "Schulprogramms für das Fach vereinbart habt.",
     ),
     Kapitel(
         "2.3",
         "Grundsätze zur Differenzierung und individuellen Förderung",
         "Hier stehen fachspezifische Grundsätze zu Differenzierung und individueller "
-        "Förderung. Sie bauen auf den überfachlichen Grundsätzen auf, die Eure Schule schon "
+        "Förderung. Sie bauen auf den überfachlichen Grundsätzen auf, die eure Schule schon "
         "festgelegt hat. Wichtig ist, dass die Vereinbarungen das fachliche Lernen im "
         "Fach wirklich unterstützen.",
     ),
@@ -58,15 +58,15 @@ KAPITEL: tuple[Kapitel, ...] = (
         "Hier steht eine Übersicht zu fächerverbindenden Projekten. Halte auch Absprachen "
         "fest, etwa zur Arbeitsteilung beim Aufbau übergreifender Kompetenzen, zu "
         "Methodentagen oder zur Projektwoche. Auch die Nutzung außerschulischer Lernorte "
-        "kannst Du hier beschreiben.",
+        "kannst du hier beschreiben.",
     ),
     Kapitel(
         "4",
         "Qualitätssicherung und Evaluation",
-        "Der Arbeitsplan ist kein starres Papier, sondern ein dynamisches Dokument, das Ihr "
-        "regelmäßig überprüft und bei Bedarf anpasst. Beschreibe, wie Ihr die "
+        "Der Arbeitsplan ist kein starres Papier, sondern ein dynamisches Dokument, das ihr "
+        "regelmäßig überprüft und bei Bedarf anpasst. Beschreibe, wie ihr die "
         "Unterrichtsqualität sichert, zum Beispiel durch Beobachtungen, Gespräche mit "
-        "Kindern, Vergleichsarbeiten oder kollegiale Hospitationen. Die Tabelle hilft Dir, "
+        "Kindern, Vergleichsarbeiten oder kollegiale Hospitationen. Die Tabelle hilft dir, "
         "Maßnahmen mit Zuständigkeit und Termin festzuhalten.",
     ),
 )

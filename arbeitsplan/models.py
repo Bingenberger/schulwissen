@@ -174,6 +174,9 @@ class Gesamtbeschluss(models.Model):
     )
     erstellt = models.DateTimeField(auto_now_add=True)
     beschluesse = models.ManyToManyField("seiten.Beschluss", related_name="gesamtbeschluesse")
+    # Beschlossene Seiten als {str(pk): Titel}: Endgültig gelöschte Seiten verlieren ihre
+    # Beschlüsse, sollen aber im Siegel als „endgültig gelöscht“ weiter auffallen.
+    seiten = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ["-datum", "-erstellt", "-id"]

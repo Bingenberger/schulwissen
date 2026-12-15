@@ -45,6 +45,10 @@ class Zeile:
     seite: Seite
     steckbrief: Steckbrief
     faecherverbindend: list[str]  # Kürzel der Kooperationsfächer
+    # Nur für Rituale: Stellung in der eigenen Gruppe (gleiche Jahrgänge) für ↑/↓.
+    in_gruppe: int = 1
+    erste: bool = True
+    letzte: bool = True
 
     @property
     def jahrgang(self) -> str:
@@ -93,10 +97,16 @@ def uebersicht(plan: Arbeitsplan, nutzer, jahrgang: int | None = None) -> Uebers
     zeilen = _zeilen(plan, nutzer)
     if jahrgang is not None:
         zeilen = [z for z in zeilen if jahrgang in (z.steckbrief.jahrgaenge or [])]
+    def jg(z: Zeile) -> tuple[int, ...]:
+        return tuple(sorted(z.steckbrief.jahrgaenge or []))
+
     rituale = sorted(
         (z for z in zeilen if z.steckbrief.ritual),
-        key=lambda z: gruppen_schluessel(z.steckbrief.jahrgaenge),
+        key=lambda z: (gruppen_schluessel(jg(z)), jg(z)),
     )  # stabil: innerhalb gleicher Jahrgänge bleibt die Reihenfolge
+    for z in rituale:
+        gruppe = [r for r in rituale if jg(r) == jg(z)]
+        z.in_gruppe, z.erste, z.letzte = len(gruppe), gruppe[0] is z, gruppe[-1] is z
     gruppen: dict[tuple[int, ...], list[Zeile]] = {}
     for z in zeilen:
         if not z.steckbrief.ritual:

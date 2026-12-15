@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 from django.db import IntegrityError, transaction
@@ -82,3 +83,14 @@ def test_erweiterung_bereiche_ohne_oberbereich(db):
 def test_gliederung():
     assert [k.schluessel for k in KAPITEL] == ["1", "2.2", "2.3", "2.4", "2.5", "3", "4"]
     assert "Wann bzw. bis wann?" in KAPITEL_4_START
+
+
+def test_kapitelhinweise_duzen_klein():
+    # Wie in der übrigen Oberfläche: „du“, „ihr“, „eure“ mitten im Satz klein.
+    gross = {"Du", "Dich", "Dir", "Dein", "Deine", "Ihr", "Euch", "Euer", "Eure", "Eurer"}
+    funde = []
+    for k in KAPITEL:
+        for satz in re.split(r"(?<=[.!?])\s+", k.hinweis):
+            woerter = re.findall(r"\w+", satz)
+            funde += [(k.schluessel, w) for w in woerter[1:] if w in gross]
+    assert funde == []

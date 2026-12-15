@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -234,3 +236,32 @@ def test_abdeckung_texte(client_kollegin, kollegin, arbeitsplan_an):
     _vorhaben(arbeitsplan_an, kollegin, "Rest", [1], schwerpunkt=alle[:1])
     inhalt = client_kollegin.get(url).content.decode()
     assert "Alle Kompetenzerwartungen sind abgedeckt." in inhalt
+
+
+def test_rituale_verschieben(client_kollegin, kollegin, arbeitsplan_an):
+    erstes = _vorhaben(arbeitsplan_an, kollegin, "Lesezeit", [1, 2], ritual=True)
+    zweites = _vorhaben(arbeitsplan_an, kollegin, "Erzählkreis", [1, 2], ritual=True)
+    allein = _vorhaben(arbeitsplan_an, kollegin, "Wochenplan", [3, 4], ritual=True)
+    uebersicht_url = reverse("arbeitsplan:uebersicht", args=["deutsch"])
+
+    inhalt = client_kollegin.get(uebersicht_url).content.decode()
+    leiste = inhalt[inhalt.index('class="karte ap-rituale"') : inhalt.index("</section>")]
+    # Pfeile je Ritualgruppe; am Rand gesperrt, ein einzelnes Ritual hat keine.
+    assert reverse("arbeitsplan:verschieben", args=[erstes.pk]) in leiste
+    assert reverse("arbeitsplan:verschieben", args=[zweites.pk]) in leiste
+    assert reverse("arbeitsplan:verschieben", args=[allein.pk]) not in leiste
+    assert "„Lesezeit“ nach oben" in leiste and "„Erzählkreis“ nach unten" in leiste
+    assert re.search(r'value="hoch" disabled>\s*<svg[^>]*>.*?„Lesezeit“ nach oben', leiste, re.S)
+    assert re.search(
+        r'value="runter" disabled>\s*<svg[^>]*>.*?„Erzählkreis“ nach unten', leiste, re.S
+    )
+
+    antwort = client_kollegin.post(
+        reverse("arbeitsplan:verschieben", args=[erstes.pk]), {"richtung": "runter"}
+    )
+    assert antwort.status_code == 302 and antwort.url == uebersicht_url
+    assert _titel(uebersicht(arbeitsplan_an, kollegin).rituale) == [
+        "Erzählkreis", "Lesezeit", "Wochenplan",
+    ]  # fmt: skip
+    inhalt = client_kollegin.get(uebersicht_url).content.decode()
+    assert inhalt.index(">Erzählkreis</a>") < inhalt.index(">Lesezeit</a>")

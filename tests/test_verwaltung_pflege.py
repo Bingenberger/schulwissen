@@ -361,6 +361,47 @@ def test_bereich_anlegen_umbenennen_sortieren(client_betreuung):
     assert "Abläufe & Pläne" in zeilen[1]
 
 
+def test_bereich_verschieben_ueberspringt_verborgene_bereiche(client_betreuung, kollegin):
+    # Der Oberbereich „Arbeitspläne“ ist in der Verwaltung nicht zu sehen; er darf
+    # beim Verschieben nicht als Nachbar zählen, sonst passiert scheinbar nichts.
+    from arbeitsplan.dienste import plan_anlegen
+    from arbeitsplan.models import oberbereich_ids
+    from seiten.formulare import waehlbare_bereiche
+
+    Bereich.objects.all().delete()
+    abl = Bereich.objects.create(name="Abläufe", reihenfolge=0)
+    Bereich.objects.create(name="Zeugnisse", reihenfolge=1)
+    zusatz.schalten("arbeitsplaene", True)
+    plan_anlegen("deutsch", kollegin)
+    # Auch ein Oberbereich mit kleiner Reihenfolge (ältere Daten) stört nicht.
+    Bereich.objects.filter(pk__in=oberbereich_ids()).update(reihenfolge=0)
+
+    sichtbar = lambda: list(  # noqa: E731
+        waehlbare_bereiche().filter(eltern=None).values_list("name", flat=True)
+    )
+    assert sichtbar() == ["Abläufe", "Zeugnisse"]
+    client_betreuung.post(
+        reverse("verwaltung:bereich_verschieben", args=[abl.pk]), {"richtung": "runter"}
+    )
+    assert sichtbar() == ["Zeugnisse", "Abläufe"]
+    client_betreuung.post(
+        reverse("verwaltung:bereich_verschieben", args=[abl.pk]), {"richtung": "hoch"}
+    )
+    assert sichtbar() == ["Abläufe", "Zeugnisse"]
+
+
+def test_oberbereich_arbeitsplaene_kommt_ans_ende(kollegin):
+    from arbeitsplan.dienste import plan_anlegen
+    from arbeitsplan.models import oberbereich_ids
+
+    Bereich.objects.all().delete()
+    Bereich.objects.create(name="Abläufe", reihenfolge=0)
+    Bereich.objects.create(name="Zeugnisse", reihenfolge=4)
+    zusatz.schalten("arbeitsplaene", True)
+    plan_anlegen("deutsch", kollegin)
+    assert Bereich.objects.get(pk__in=oberbereich_ids()).reihenfolge == 5
+
+
 def test_bereich_loeschen_seiten_bleiben(client_betreuung, kollegin):
     bereich = Bereich.objects.create(name="Pausenaufsicht")
     seite = dienste.anlegen(kollegin, "Aufsichtsplan", "<p>x</p>", bereich=bereich)

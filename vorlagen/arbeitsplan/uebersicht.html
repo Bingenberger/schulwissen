@@ -46,11 +46,16 @@
         <h3 id="rituale-titel">Rituale <span class="leise">(laufen das ganze Jahr)</span></h3>
         <ul class="ap-rituale__liste">
           {% for z in u.rituale %}
-            <li>
-              <span aria-hidden="true">↻ </span><a href="{% url 'arbeitsplan:vorhaben' z.seite.pk %}">{{ z.seite.titel }}</a>
-              <span class="leise"> · {{ z.jahrgang }}{% if z.steckbrief.rhythmus %} · {{ z.steckbrief.rhythmus }}{% endif %}</span>
-              {% if z.faecherverbindend %}<span class="ap-marke ap-marke--kooperation">fächerübergreifend ({{ z.faecherverbindend|join:", " }})</span>{% endif %}
-            </li>
+            <li><div class="ap-zeile__innen">
+              <span class="ap-zeile__text">
+                <span aria-hidden="true">↻ </span><a href="{% url 'arbeitsplan:vorhaben' z.seite.pk %}">{{ z.seite.titel }}</a>
+                <span class="leise"> · {{ z.jahrgang }}{% if z.steckbrief.rhythmus %} · {{ z.steckbrief.rhythmus }}{% endif %}</span>
+                {% if z.faecherverbindend %}<span class="ap-marke ap-marke--kooperation">fächerübergreifend ({{ z.faecherverbindend|join:", " }})</span>{% endif %}
+              </span>
+              {% if z.in_gruppe > 1 %}
+                {% include "arbeitsplan/_pfeile.html" with erste=z.erste letzte=z.letzte %}
+              {% endif %}
+            </div></li>
           {% endfor %}
         </ul>
       </section>
@@ -69,15 +74,7 @@
                 {% if z.faecherverbindend %}<span class="ap-marke ap-marke--kooperation">fächerübergreifend ({{ z.faecherverbindend|join:", " }})</span>{% endif %}
               </span>
               {% if zeilen|length > 1 %}
-                <form class="ap-zeile__knoepfe" method="post" action="{% url 'arbeitsplan:verschieben' z.seite.pk %}">{% csrf_token %}
-                  {% if jahrgang %}<input type="hidden" name="jahrgang" value="{{ jahrgang }}">{% endif %}
-                  <button class="ap-pfeil" type="submit" name="richtung" value="hoch"{% if forloop.first %} disabled{% endif %}>
-                    <svg class="symbol ap-pfeil--hoch" aria-hidden="true"><use href="#s-runter"></use></svg><span class="unsichtbar">„{{ z.seite.titel }}“ nach oben</span>
-                  </button>
-                  <button class="ap-pfeil" type="submit" name="richtung" value="runter"{% if forloop.last %} disabled{% endif %}>
-                    <svg class="symbol" aria-hidden="true"><use href="#s-runter"></use></svg><span class="unsichtbar">„{{ z.seite.titel }}“ nach unten</span>
-                  </button>
-                </form>
+                {% include "arbeitsplan/_pfeile.html" with erste=forloop.first letzte=forloop.last %}
               {% endif %}
             </div></li>
           {% endfor %}

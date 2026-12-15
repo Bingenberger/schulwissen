@@ -18,10 +18,14 @@ class PlanSiegel:
     geaendert: list[Seite] = field(default_factory=list)
     neu: list[Seite] = field(default_factory=list)
     geloescht: list[Seite] = field(default_factory=list)
+    endgueltig_geloescht: list[str] = field(default_factory=list)  # nur noch die Titel
 
     @property
     def anzahl(self) -> int:
-        return len(self.geaendert) + len(self.neu) + len(self.geloescht)
+        return (
+            len(self.geaendert) + len(self.neu) + len(self.geloescht)
+            + len(self.endgueltig_geloescht)
+        )  # fmt: skip
 
 
 def _planseiten(plan: Arbeitsplan):
@@ -46,9 +50,11 @@ def beschliessen(
             protokoll_link=protokoll_link,
             eingetragen_von=nutzer,
         )
-        seiten = _planseiten(plan).filter(
-            geloescht_am__isnull=True, aktueller_stand__isnull=False
+        seiten = list(
+            _planseiten(plan).filter(geloescht_am__isnull=True, aktueller_stand__isnull=False)
         )
+        gesamt.seiten = {str(seite.pk): seite.titel for seite in seiten}
+        gesamt.save(update_fields=["seiten"])
         gesamt.beschluesse.set(
             [
                 eintragen(
@@ -77,6 +83,14 @@ def siegel_fuer(gesamt: Gesamtbeschluss) -> PlanSiegel:
     s.neu = list(
         _planseiten(gesamt.plan_id).filter(geloescht_am__isnull=True).exclude(pk__in=beschlossen)
     )
+    gespeichert = gesamt.seiten or {}
+    noch_da = {
+        str(pk)
+        for pk in Seite.objects.filter(pk__in=[int(k) for k in gespeichert]).values_list(
+            "pk", flat=True
+        )
+    }
+    s.endgueltig_geloescht = [t for k, t in gespeichert.items() if k not in noch_da]
     return s
 
 

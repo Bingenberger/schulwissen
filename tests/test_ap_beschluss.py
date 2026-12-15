@@ -162,11 +162,17 @@ def test_endgueltig_geloeschtes_vorhaben_bricht_nichts(
     assert antwort.status_code == 302
     assert not Seite.objects.filter(pk=v1.pk).exists()
 
-    assert client_betreuung.get(
-        reverse("arbeitsplan:uebersicht", args=["deutsch"])
-    ).status_code == 200
+    antwort = client_betreuung.get(reverse("arbeitsplan:uebersicht", args=["deutsch"]))
+    assert antwort.status_code == 200
+    text = antwort.content.decode()
+    # Das beschlossene Vorhaben fehlt jetzt: Der Plan ist seitdem geändert.
+    assert "seitdem geändert: 1" in text
+    assert "Endgültig gelöscht" in text and "<li>Eins</li>" in text
+    s = siegel(arbeitsplan_an)
+    assert s.endgueltig_geloescht == ["Eins"] and s.anzahl == 1
     text = client_betreuung.get(reverse("seiten:beschluesse")).content.decode()
     assert "Arbeitsplan Deutsch" in text
+    assert "seit dem Beschluss geändert" in text
     assert Gesamtbeschluss.objects.get().beschluesse.count() == 7
 
 

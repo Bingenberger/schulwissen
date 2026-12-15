@@ -288,3 +288,20 @@ def test_vorhaben_in_papierkorb_und_zurueck(client_kollegin, client_betreuung, a
     assert antwort.redirect_chain[-1][0] == reverse("arbeitsplan:vorhaben", args=[seite.pk])
     seite.refresh_from_db()
     assert seite.geloescht_am is None
+
+
+def test_vorhaben_nur_fuer_sichtbare_seiten(
+    client_kollegin, client_betreuung, kollegin, arbeitsplan_an
+):
+    # Wie Kapitel und Kern: was „Nur Betreuung“ ist, gibt es für das Kollegium nicht.
+    seite = vorhaben_anlegen(arbeitsplan_an, kollegin, {"titel": "Intern", "jahrgaenge": [3]})
+    Seite.objects.filter(pk=seite.pk).update(nur_betreuung=True)
+    for name in ("arbeitsplan:vorhaben", "arbeitsplan:vorhaben_bearbeiten"):
+        url = reverse(name, args=[seite.pk])
+        assert client_kollegin.get(url).status_code == 404, name
+        assert client_betreuung.get(url).status_code == 200, name
+    # Im Papierkorb: für die Betreuung der Hinweis (410), fürs Kollegium weiter nichts.
+    Seite.objects.filter(pk=seite.pk).update(geloescht_am="2026-12-01T10:00:00Z")
+    url = reverse("arbeitsplan:vorhaben", args=[seite.pk])
+    assert client_betreuung.get(url).status_code == 410
+    assert client_kollegin.get(url).status_code == 404

@@ -330,15 +330,23 @@ def _konflikt(request, seite, formular, aktuell):
 # --- Unterrichtsvorhaben -----------------------------------------------------
 
 
-def _vorhaben(pk) -> tuple[Arbeitsplan, Seite, Steckbrief]:
+def _vorhaben(request, pk) -> tuple[Arbeitsplan, Seite, Steckbrief]:
+    """Plan, Seite und Steckbrief; die Seite kommt wie beim Kapitel aus ``sichtbare_seiten``.
+
+    Liegt sie im Papierkorb, kommt sie trotzdem zurück (der Aufrufer zeigt den Hinweis
+    mit 410) – aber nur, wenn sie sonst sichtbar wäre.
+    """
     planseite = get_object_or_404(
-        Planseite.objects.select_related(
-            "plan__bereich__eltern", "seite__aktueller_stand__autor", "seite__geloescht_von"
-        ),
-        seite_id=pk,
-        art="vorhaben",
+        Planseite.objects.select_related("plan__bereich__eltern"), seite_id=pk, art="vorhaben"
     )
-    seite = planseite.seite
+    mit = ("aktueller_stand__autor", "geloescht_von")
+    seite = sichtbare_seiten(request.user).select_related(*mit).filter(pk=pk).first()
+    if seite is None:
+        seite = get_object_or_404(
+            Seite.objects.select_related(*mit), pk=pk, geloescht_am__isnull=False
+        )
+        if seite.nur_betreuung and not ist_betreuung(request.user):
+            raise Http404
     steckbrief = Steckbrief.objects.filter(seite=seite).first() or Steckbrief(seite=seite)
     return planseite.plan, seite, steckbrief
 
@@ -387,7 +395,7 @@ def vorhaben_neu(request, fach):
 @login_required
 @zusatz_noetig("arbeitsplaene")
 def vorhaben(request, pk):
-    plan, seite, steckbrief = _vorhaben(pk)
+    plan, seite, steckbrief = _vorhaben(request, pk)
     if seite.geloescht_am:
         return _papierkorb_hinweis(request, seite)
     return render(
@@ -407,7 +415,7 @@ def vorhaben(request, pk):
 @login_required
 @zusatz_noetig("arbeitsplaene")
 def vorhaben_bearbeiten(request, pk):
-    plan, seite, steckbrief = _vorhaben(pk)
+    plan, seite, steckbrief = _vorhaben(request, pk)
     if seite.geloescht_am:
         return _papierkorb_hinweis(request, seite)
     if not darf_bearbeiten(request.user, seite):

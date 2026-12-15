@@ -37,7 +37,11 @@ def plan_anlegen(fach_schluessel: str, nutzer) -> tuple[Arbeitsplan, list[str]]:
             # Nie einen Bereich nach dem Namen übernehmen: Ohne Plan entsteht ein neuer.
             ober = Bereich.objects.filter(pk__in=oberbereich_ids()).first()
             if ober is None:
-                ober = Bereich.objects.create(name=OBERBEREICH)
+                # Hinter alle vorhandenen Oberbereiche, nicht mitten hinein.
+                letzte = Bereich.objects.filter(eltern=None).aggregate(m=Max("reihenfolge"))["m"]
+                ober = Bereich.objects.create(
+                    name=OBERBEREICH, reihenfolge=0 if letzte is None else letzte + 1
+                )
             bereich = Bereich.objects.create(name=f"Arbeitsplan {fach.name}", eltern=ober)
             plan = Arbeitsplan.objects.create(fach=fach.schluessel, bereich=bereich)
         vorhanden = set(plan.planseiten.filter(art="kapitel").values_list("kapitel", flat=True))

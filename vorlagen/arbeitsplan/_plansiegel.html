@@ -21,6 +21,10 @@
           <p class="ap-seitdem__titel">Im Papierkorb</p>
           <ul>{% for s in siegel.geloescht %}<li>{{ s.titel }}</li>{% endfor %}</ul>
         {% endif %}
+        {% if siegel.endgueltig_geloescht %}
+          <p class="ap-seitdem__titel">Endgültig gelöscht</p>
+          <ul>{% for titel in siegel.endgueltig_geloescht %}<li>{{ titel }}</li>{% endfor %}</ul>
+        {% endif %}
       </details>
     {% endif %}
   </div>

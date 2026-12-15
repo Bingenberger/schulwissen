@@ -331,7 +331,10 @@ def test_meldungen_in_du_form():
         r"[Ss]päter noch einmal versuchen|Bitte höchstens"
     )
     funde = []
-    for ordner in ("kern", "seiten", "verwaltung", "nextcloud", "suche", "lehrplan", "vorlagen"):
+    for ordner in (
+        "kern", "seiten", "verwaltung", "nextcloud", "suche", "lehrplan", "arbeitsplan",
+        "vorlagen",
+    ):
         for datei in (django_settings.BASIS / ordner).rglob("*"):
             if datei.suffix in {".py", ".html"} and "migrations" not in datei.parts:
                 for nr, zeile in enumerate(datei.read_text().splitlines(), 1):
