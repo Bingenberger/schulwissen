@@ -8,9 +8,22 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from django.contrib.postgres.search import SearchQuery, SearchRank
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVectorField
 from django.db import connection
-from django.db.models import F
+from django.db.models import (
+    Case,
+    CharField,
+    Count,
+    Exists,
+    F,
+    Func,
+    OuterRef,
+    Q,
+    Value,
+    When,
+    Window,
+)
+from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils.html import escape
 from django.utils.safestring import SafeString, mark_safe
@@ -63,9 +76,8 @@ class Gruppe:
 
 GRUPPEN_TITEL = {"seiten": "Seiten", "anhaenge": "In angehängten Dateien", "nextcloud": "Nextcloud"}
 
-# Obergrenzen der gruppierten Suche (je Art) und der gruppierten Vorschläge (Seiten).
+# Obergrenze einer ganzen Gruppe („weitere anzeigen“).
 GRUPPIERT_GRENZE = 200
-VORSCHLAG_SEITEN_GRENZE = 40
 
 Quelle = Callable[..., list[Treffer]]
 QUELLEN: list[Quelle] = []
@@ -92,12 +104,16 @@ def _gruppen_titel() -> dict[str, str]:
     return titel
 
 
-def gruppieren(treffer: list[Treffer], je_gruppe: int | None) -> list[Gruppe]:
+def gruppieren(
+    treffer: list[Treffer], je_gruppe: int | None, *, anzahlen: dict[str, int] | None = None
+) -> list[Gruppe]:
     """Treffer nach Gruppen in fester Reihenfolge; leere Gruppen entfallen.
 
     Treffer ohne oder mit unbekannter Gruppe zählen zu „Seiten“. ``je_gruppe`` kürzt
-    jede Gruppe für sich (``None``: ungekürzt); ``anzahl`` zählt immer alle.
+    jede Gruppe für sich (``None``: ungekürzt); ``anzahl`` zählt immer alle – auch
+    solche, die schon die Datenbank weggelassen hat (``anzahlen`` je Gruppe).
     """
+    anzahlen = anzahlen or {}
     titel = _gruppen_titel()
     eimer: dict[str, list[Treffer]] = {k: [] for k in titel}
     for t in treffer:
@@ -107,13 +123,14 @@ def gruppieren(treffer: list[Treffer], je_gruppe: int | None) -> list[Gruppe]:
         if not liste:
             continue
         gezeigt = liste if je_gruppe is None else liste[:je_gruppe]
+        anzahl = max(len(liste), anzahlen.get(schluessel, 0))
         gruppen.append(
             Gruppe(
                 schluessel=schluessel,
                 titel=titel[schluessel],
                 treffer=gezeigt,
-                anzahl=len(liste),
-                mehr=len(liste) > len(gezeigt),
+                anzahl=anzahl,
+                mehr=anzahl > len(gezeigt),
             )
         )
     return gruppen
@@ -133,10 +150,18 @@ class _Anfrage:
 
 
 def _praefix_voll(begriff: str) -> str:
-    """Wortanfänge für die volle Suche; mit ``-`` ausgeschlossene Wörter bleiben ausgeschlossen."""
-    woerter = begriff.split()
+    """Wortanfänge (``wort:*``); mit ``-`` ausgeschlossene Wörter bleiben ausgeschlossen.
+
+    Ein „or“ zwischen zwei Wörtern ist ein Operator der Suche und kein Wortanfang.
+    """
+    woerter = (begriff or "")[:MAX_ZEICHEN].split()
+    letzte = len(woerter) - 1
     positiv = praefix_abfrage(
-        " ".join(w for w in woerter if not w.startswith("-") and w.casefold() != "or")
+        " ".join(
+            w
+            for i, w in enumerate(woerter)
+            if not w.startswith("-") and not (0 < i < letzte and w.casefold() == "or")
+        )
     )
     if not positiv:
         return ""
@@ -155,10 +180,18 @@ def _volle_anfrage(begriff: str) -> _Anfrage:
 
 
 def _rangfolge(qs, anfrage: _Anfrage, *danach: str):
+    """Gefiltert, mit Rängen versehen und sortiert; dazu die Sortierung als Ausdrücke."""
     rang = {f"rang{i}": SearchRank(F("suchvektor"), q) for i, q in enumerate(anfrage.raenge)}
-    return qs.filter(suchvektor=anfrage.abfrage).annotate(**rang).order_by(
-        *(f"-{name}" for name in rang), *danach
-    )
+    ordnung = [*(F(name).desc() for name in rang), *(F(name).asc() for name in danach)]
+    return qs.filter(suchvektor=anfrage.abfrage).annotate(**rang).order_by(*ordnung), ordnung
+
+
+def _mit_anzahl(qs, ordnung, partition, je_gruppe: int):
+    """Höchstens ``je_gruppe`` je Partition; ``gesamt`` zählt die ganze Partition."""
+    return qs.annotate(
+        nr=Window(RowNumber(), partition_by=partition, order_by=ordnung),
+        gesamt=Window(Count("pk"), partition_by=partition),
+    ).filter(nr__lte=je_gruppe)
 
 
 # --- Auszüge -----------------------------------------------------------------
@@ -205,93 +238,111 @@ def _auszuege(begriff: str, texte: list[str], pruefen: list[str] | None = None, 
 # --- Seiten, Dateien ---------------------------------------------------------
 
 
-def _seitengruppen(ids: list[int]) -> dict[int, str]:
-    """Gruppe je Seite: die erste eingeschaltete Erweiterung mit Suchgruppe, sonst „seiten“."""
-    gruppe = dict.fromkeys(ids, "seiten")
-    offen = set(ids)
-    for e in _erweiterungsgruppen():
-        if not offen:
-            break
-        eigene = Seite.objects.filter(pk__in=offen).filter(e.seiten())
-        for pk in eigene.values_list("pk", flat=True):
-            gruppe[pk] = e.schluessel
-            offen.discard(pk)
-    return gruppe
+# Eigener Text einer Seite: Titel, Schlagworte (A) und Inhalt samt Text der
+# Seitenerweiterungen (B). Gewicht C ist Anhangstext (und Zusatztext der Erweiterungen).
+_EIGENER_TEXT = Func(
+    F("suchvektor"),
+    function="ts_filter",
+    template="%(function)s(%(expressions)s, '{a,b}')",
+    output_field=SearchVectorField(),
+)
 
 
-def _seiten(nutzer, anfrage: _Anfrage, grenze: int) -> list[Treffer]:
-    begriff = anfrage.begriff or ""
-    seiten = list(
-        _rangfolge(sichtbare_seiten(nutzer), anfrage, "titel", "pk").select_related("bereich")[
-            :grenze
-        ]
+def _seiten_abfrage(nutzer, anfrage: _Anfrage):
+    """Sichtbare Treffer-Seiten mit ``treffergruppe``; dazu die Sortierung.
+
+    „anhaenge“: nur ein hochgeladener Anhang passt, nicht der eigene Text. Sonst die erste
+    eingeschaltete Erweiterung mit Suchgruppe, zu der die Seite gehört, sonst „seiten“.
+    """
+    qs, ordnung = _rangfolge(sichtbare_seiten(nutzer), anfrage, "titel", "pk")
+    anhang_passt = Exists(
+        Anhang.objects.filter(seite_id=OuterRef("pk"), art="upload", suchvektor=anfrage.abfrage)
     )
+    faelle = [When(~Q(eigener_text=anfrage.abfrage) & Q(anhang_passt), then=Value("anhaenge"))]
+    faelle += [
+        When(pk__in=Seite.objects.filter(e.seiten()).values("pk"), then=Value(e.schluessel))
+        for e in _erweiterungsgruppen()
+    ]
+    qs = qs.annotate(eigener_text=_EIGENER_TEXT).annotate(
+        treffergruppe=Case(*faelle, default=Value("seiten"), output_field=CharField())
+    )
+    return qs.select_related("bereich"), ordnung
+
+
+def _seiten_treffer(seiten: list[Seite], anfrage: _Anfrage) -> list[Treffer]:
+    """Treffer für die schon ausgewählten Seiten; Auszüge nur für diese."""
     if not seiten:
         return []
     ids = [s.pk for s in seiten]
-    texte = [nur_text(s.inhalt) for s in seiten]
-    eigen = [" ".join([s.titel, *s.schlagworte, t]) for s, t in zip(seiten, texte, strict=True)]
-    auszuege = _auszuege(begriff, texte, eigen, anfrage.praefix)
-
-    nur_anhang = [s.pk for s, (_, passt) in zip(seiten, auszuege, strict=True) if not passt]
-    anhaenge: dict[int, Anhang] = {}
-    for a in Anhang.objects.filter(
-        seite_id__in=nur_anhang, art="upload", suchvektor=anfrage.abfrage
-    ).order_by("erstellt", "id"):
-        anhaenge.setdefault(a.seite_id, a)
-    liste = list(anhaenge.values())
-    anhang_auszuege = dict(
-        zip(
-            [a.seite_id for a in liste],
-            _auszuege(begriff, [a.suchtext for a in liste], praefix=anfrage.praefix),
-            strict=True,
-        )
-    )
+    nur_anhang = {s.pk for s in seiten if s.treffergruppe == "anhaenge"}
+    auszuege = dict.fromkeys(ids, mark_safe(""))
+    if anfrage.begriff is not None:
+        eigen = [s for s in seiten if s.pk not in nur_anhang]
+        texte = [nur_text(s.inhalt) for s in eigen]
+        fertig = _auszuege(anfrage.begriff, texte, praefix=anfrage.praefix)
+        auszuege.update({s.pk: a for s, (a, _) in zip(eigen, fertig, strict=True)})
+        anhaenge: dict[int, Anhang] = {}
+        for a in Anhang.objects.filter(
+            seite_id__in=nur_anhang, art="upload", suchvektor=anfrage.abfrage
+        ).order_by("erstellt", "id"):
+            anhaenge.setdefault(a.seite_id, a)
+        liste = list(anhaenge.values())
+        fertig = _auszuege(anfrage.begriff, [a.suchtext for a in liste], praefix=anfrage.praefix)
+        for a, (auszug, _) in zip(liste, fertig, strict=True):
+            auszuege[a.seite_id] = mark_safe(f"Im Anhang „{escape(a.name)}“: {auszug}")
     mit_siegel = set(Beschluss.objects.filter(seite_id__in=ids).values_list("seite_id", flat=True))
-    gruppen = _seitengruppen([pk for pk in ids if pk not in anhaenge])
-
-    treffer = []
-    for seite, (auszug, _) in zip(seiten, auszuege, strict=True):
-        art = "seite"
-        gruppe = gruppen.get(seite.pk, "seiten")
-        if seite.pk in anhaenge:
-            art, gruppe = "anhang", "anhaenge"
-            name = escape(anhaenge[seite.pk].name)
-            auszug = mark_safe(f"Im Anhang „{name}“: {anhang_auszuege[seite.pk][0]}")
-        treffer.append(
-            Treffer(
-                art=art,
-                titel=seite.titel,
-                auszug_html=auszug,
-                url=reverse("seiten:ansehen", args=[seite.pk]),
-                bereich=seite.bereich.name if seite.bereich else "",
-                siegel=seite.pk in mit_siegel,
-                gruppe=gruppe,
-            )
+    return [
+        Treffer(
+            art="anhang" if seite.treffergruppe == "anhaenge" else "seite",
+            titel=seite.titel,
+            auszug_html=auszuege[seite.pk],
+            url=reverse("seiten:ansehen", args=[seite.pk]),
+            bereich=seite.bereich.name if seite.bereich else "",
+            siegel=seite.pk in mit_siegel,
+            gruppe=seite.treffergruppe,
         )
-    return treffer
+        for seite in seiten
+    ]
 
 
-def _dateien(anfrage: _Anfrage, grenze: int) -> list[Treffer]:
+def _seiten(nutzer, anfrage: _Anfrage, grenze: int) -> list[Treffer]:
+    """Die besten ``grenze`` Seiten über alle Gruppen (flache Liste)."""
+    qs, _ = _seiten_abfrage(nutzer, anfrage)
+    return _seiten_treffer(list(qs[:grenze]), anfrage)
+
+
+def _seiten_gruppiert(
+    nutzer, anfrage: _Anfrage, je_gruppe: int, gruppe: str | None = None
+) -> tuple[list[Treffer], dict[str, int]]:
+    """Höchstens ``je_gruppe`` Seiten je Gruppe (keine Gruppe verdrängt eine andere).
+
+    Liefert die Treffer und die Gesamtzahl je Gruppe.
+    """
+    qs, ordnung = _seiten_abfrage(nutzer, anfrage)
+    if gruppe is not None:
+        qs = qs.filter(treffergruppe=gruppe)
+    seiten = list(_mit_anzahl(qs, ordnung, [F("treffergruppe")], je_gruppe))
+    anzahlen = {s.treffergruppe: s.gesamt for s in seiten}
+    return _seiten_treffer(seiten, anfrage), anzahlen
+
+
+def _dateien_mit_anzahl(anfrage: _Anfrage, grenze: int) -> tuple[list[Treffer], int]:
     if grenze <= 0:
-        return []
-    dateien = list(
-        _rangfolge(NextcloudDatei.objects.all(), anfrage, "name", "pk").select_related("ordner")[
-            :grenze
-        ]
-    )
+        return [], 0
+    qs, ordnung = _rangfolge(NextcloudDatei.objects.all(), anfrage, "name", "pk")
+    dateien = list(_mit_anzahl(qs.select_related("ordner"), ordnung, [], grenze))
     if not dateien:
-        return []
+        return [], 0
     try:
         links = client.weblinks(d.pfad for d in dateien)
     except client.NextcloudFehler:
-        return []  # ohne Nextcloud-Zugang lassen sich die Dateien nicht öffnen
+        return [], 0  # ohne Nextcloud-Zugang lassen sich die Dateien nicht öffnen
     if anfrage.begriff is None:
         auszuege = [mark_safe("")] * len(dateien)
     else:
         texte = [d.suchtext for d in dateien]
         auszuege = [a for a, _ in _auszuege(anfrage.begriff, texte, praefix=anfrage.praefix)]
-    return [
+    treffer = [
         Treffer(
             art="datei",
             titel=d.name,
@@ -303,6 +354,11 @@ def _dateien(anfrage: _Anfrage, grenze: int) -> list[Treffer]:
         )
         for d, link, auszug in zip(dateien, links, auszuege, strict=True)
     ]
+    return treffer, dateien[0].gesamt
+
+
+def _dateien(anfrage: _Anfrage, grenze: int) -> list[Treffer]:
+    return _dateien_mit_anzahl(anfrage, grenze)[0]
 
 
 def _aus_quellen(nutzer, begriff: str, grenze: int) -> list[Treffer]:
@@ -353,24 +409,28 @@ def suchen_gruppiert(
 ) -> list[Gruppe]:
     """Volltextsuche nach Gruppen; jede Gruppe wird für sich gekürzt.
 
-    Mit ``gruppe`` (einem bekannten Schlüssel) nur diese Gruppe, ungekürzt; ein
-    unbekannter Schlüssel wirkt wie keiner.
+    Mit ``gruppe`` (einem bekannten Schlüssel) nur diese Gruppe, ungekürzt (bis
+    ``GRUPPIERT_GRENZE``); ein unbekannter Schlüssel wirkt wie keiner. Auszüge
+    entstehen nur für die gelieferten Treffer.
     """
     begriff = _bereinigt(begriff)
     if not begriff or not _aktiv(nutzer):
         return []
     if gruppe not in _gruppen_titel():
         gruppe = None
+    grenze = GRUPPIERT_GRENZE if gruppe is not None or je_gruppe is None else je_gruppe
     anfrage = _volle_anfrage(begriff)
     treffer: list[Treffer] = []
+    anzahlen: dict[str, int] = {}
     if gruppe != "nextcloud":
-        treffer += _seiten(nutzer, anfrage, GRUPPIERT_GRENZE)
+        treffer, anzahlen = _seiten_gruppiert(nutzer, anfrage, grenze, gruppe)
+    if gruppe not in ("nextcloud", "anhaenge"):
         treffer += _aus_quellen(nutzer, begriff, GRUPPIERT_GRENZE)
     if gruppe in (None, "nextcloud"):
-        treffer += _dateien(anfrage, GRUPPIERT_GRENZE)
-    if gruppe is None:
-        return gruppieren(treffer, je_gruppe)
-    return [g for g in gruppieren(treffer, None) if g.schluessel == gruppe]
+        dateien, anzahlen["nextcloud"] = _dateien_mit_anzahl(anfrage, grenze)
+        treffer += dateien
+    gruppen = gruppieren(treffer, je_gruppe if gruppe is None else None, anzahlen=anzahlen)
+    return [g for g in gruppen if gruppe is None or g.schluessel == gruppe]
 
 
 def praefix_abfrage(anfang: str) -> str:
@@ -384,31 +444,11 @@ def praefix_abfrage(anfang: str) -> str:
 
 
 def _vorschlag_anfrage(anfang: str) -> _Anfrage | None:
-    roh = praefix_abfrage(anfang)
+    roh = _praefix_voll(anfang)
     if not roh:
         return None
     abfrage = SearchQuery(roh, search_type="raw", config="german")
     return _Anfrage(abfrage, (abfrage,), None)
-
-
-def _vorschlag_seiten(nutzer, anfrage: _Anfrage, grenze: int) -> list[Treffer]:
-    seiten = list(
-        _rangfolge(sichtbare_seiten(nutzer), anfrage, "titel", "pk").select_related("bereich")[
-            :grenze
-        ]
-    )
-    gruppen = _seitengruppen([s.pk for s in seiten])
-    return [
-        Treffer(
-            art="seite",
-            titel=s.titel,
-            auszug_html="",
-            url=reverse("seiten:ansehen", args=[s.pk]),
-            bereich=s.bereich.name if s.bereich else "",
-            gruppe=gruppen[s.pk],
-        )
-        for s in seiten
-    ]
 
 
 def vorschlaege(nutzer, anfang: str, grenze: int = 8) -> list[Treffer]:
@@ -416,19 +456,19 @@ def vorschlaege(nutzer, anfang: str, grenze: int = 8) -> list[Treffer]:
     anfrage = _vorschlag_anfrage(anfang)
     if anfrage is None or not _aktiv(nutzer):
         return []
-    treffer = _vorschlag_seiten(nutzer, anfrage, grenze)
+    treffer = _seiten(nutzer, anfrage, grenze)
     treffer += _dateien(anfrage, grenze - len(treffer))
     return treffer
 
 
 def vorschlaege_gruppiert(nutzer, anfang: str, je_gruppe: int = 4) -> list[Gruppe]:
-    """Vorschläge nach Gruppen, höchstens ``je_gruppe`` je Gruppe."""
+    """Vorschläge nach denselben Gruppen wie die Suche, höchstens ``je_gruppe`` je Gruppe."""
     anfrage = _vorschlag_anfrage(anfang)
     if anfrage is None or not _aktiv(nutzer):
         return []
-    treffer = _vorschlag_seiten(nutzer, anfrage, VORSCHLAG_SEITEN_GRENZE)
-    treffer += _dateien(anfrage, je_gruppe)
-    return gruppieren(treffer, je_gruppe)
+    treffer, anzahlen = _seiten_gruppiert(nutzer, anfrage, je_gruppe)
+    dateien, anzahlen["nextcloud"] = _dateien_mit_anzahl(anfrage, je_gruppe)
+    return gruppieren(treffer + dateien, je_gruppe, anzahlen=anzahlen)
 
 
 def beispielbegriffe(nutzer, anzahl: int = 6) -> list[str]:

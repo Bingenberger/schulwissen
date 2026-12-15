@@ -171,3 +171,77 @@ def test_vorschlaege_gruppiert(kollegin, suchordner, nc_zugang):
     assert [len(g.treffer) for g in gruppen] == [4, 4]
     assert all(t.gruppe == "nextcloud" and t.datei_id for t in gruppen[1].treffer)
     assert suche.vorschlaege_gruppiert(kollegin, "!!") == []
+
+
+# --- Nachbesserung nach Durchsicht ---------------------------------------------
+
+
+def test_vorschlaege_erkennen_anhangstreffer(kollegin):
+    seite = dienste.anlegen(kollegin, "Elternbrief", "<p>Nur kurz.</p>")
+    anhaenge.hochladen(seite, kollegin, _txt("liste.txt", "Zirkuszelt aufbauen"))
+    dienste.anlegen(kollegin, "Zirkus", "<p>Manege</p>")
+    gruppen = suche.vorschlaege_gruppiert(kollegin, "Zirkus")
+    assert [(g.schluessel, [t.titel for t in g.treffer]) for g in gruppen] == [
+        ("seiten", ["Zirkus"]),
+        ("anhaenge", ["Elternbrief"]),
+    ]
+    volle = suche.suchen_gruppiert(kollegin, "Zirkus")
+    assert [g.schluessel for g in volle] == [g.schluessel for g in gruppen]
+
+
+def test_viele_seiten_verdraengen_keinen_arbeitsplan(kollegin, arbeitsplan_an, monkeypatch):
+    vorhaben_anlegen(
+        arbeitsplan_an,
+        kollegin,
+        {"titel": "Bewegung", "jahrgaenge": [1], "zugaenge": "<p>Wir spielen Zirkus.</p>"},
+    )
+    for i in range(41):
+        dienste.anlegen(kollegin, f"Zirkus {i:02}", "<p>Zirkus Zirkus Zirkus</p>")
+    vorschlaege = {g.schluessel: g for g in suche.vorschlaege_gruppiert(kollegin, "Zirkus")}
+    assert [t.titel for t in vorschlaege["arbeitsplan"].treffer] == ["Bewegung"]
+    assert len(vorschlaege["seiten"].treffer) == 4 and vorschlaege["seiten"].anzahl == 41
+    monkeypatch.setattr(suche, "GRUPPIERT_GRENZE", 5)
+    gruppen = {g.schluessel: g for g in suche.suchen_gruppiert(kollegin, "Zirkus", je_gruppe=None)}
+    assert gruppen["arbeitsplan"].anzahl == 1
+    assert len(gruppen["seiten"].treffer) == 5 and gruppen["seiten"].anzahl == 41
+    gruppen = {g.schluessel: g for g in suche.suchen_gruppiert(kollegin, "Zirkus")}
+    assert [t.titel for t in gruppen["seiten"].treffer] == [f"Zirkus {i:02}" for i in range(10)]
+    assert [t.titel for t in gruppen["arbeitsplan"].treffer] == ["Bewegung"]
+
+
+def test_auszuege_nur_fuer_gezeigte_treffer(kollegin, suchordner, nc_zugang, monkeypatch):
+    for i in range(25):
+        dienste.anlegen(kollegin, f"Zirkus {i:02}", "<p>Zirkus in der Turnhalle</p>")
+    for i in range(15):
+        _datei(suchordner, f"Kollegium/Zirkus{i:02}.txt", "Zirkus Ablauf")
+    echt = suche._auszuege
+    texte = []
+
+    def zaehlen(begriff, liste, *args, **kwargs):
+        texte.extend(liste)
+        return echt(begriff, liste, *args, **kwargs)
+
+    monkeypatch.setattr(suche, "_auszuege", zaehlen)
+    gruppen = suche.suchen_gruppiert(kollegin, "Zirkus")
+    assert [(g.schluessel, len(g.treffer), g.anzahl) for g in gruppen] == [
+        ("seiten", 10, 25),
+        ("nextcloud", 10, 15),
+    ]
+    assert len(texte) == 20
+    assert all("<mark>Zirkus</mark>" in t.auszug_html for g in gruppen for t in g.treffer)
+
+
+def test_vorschlaege_behalten_ausschluss(kollegin):
+    dienste.anlegen(kollegin, "Märchen", "<p>Mit Hexe</p>")
+    dienste.anlegen(kollegin, "Märchenstunde", "<p>Ohne</p>")
+    assert [t.titel for t in suche.vorschlaege(kollegin, "Märch -Hexe")] == ["Märchenstunde"]
+    (g,) = suche.vorschlaege_gruppiert(kollegin, "Märch -Hexe")
+    assert [t.titel for t in g.treffer] == ["Märchenstunde"]
+    assert [t.titel for t in suche.vorschlaege(kollegin, "Or")] == []  # „or“ allein ist ein Wort
+
+
+def test_kamishibais_findet_kamishibai(kollegin):
+    dienste.anlegen(kollegin, "Bilderbühne", "<p>Unsere Kamishibais stehen im Regal.</p>")
+    (t,) = suche.suchen(kollegin, "Kamishibai")
+    assert t.titel == "Bilderbühne" and t.art == "seite"
+    assert "<mark>" in t.auszug_html
