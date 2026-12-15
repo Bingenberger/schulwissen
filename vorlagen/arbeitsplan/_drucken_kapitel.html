@@ -1,0 +1,10 @@
+{# Ein Kapitel in der Druckansicht. Erwartet: seite, ebene (2 oder 3). #}
+{% load seiten_html %}
+<section class="ap-druck__abschnitt">
+  {% if ebene == 3 %}<h3 class="ap-druck__kapitel">{{ seite.titel }}</h3>{% else %}<h2 class="ap-druck__kapitel">{{ seite.titel }}</h2>{% endif %}
+  {% if seite.inhalt %}
+    <div class="text">{{ seite.inhalt|bereinigt }}</div>
+  {% else %}
+    <p class="leise">Dieses Kapitel hat noch keinen Text.</p>
+  {% endif %}
+</section>

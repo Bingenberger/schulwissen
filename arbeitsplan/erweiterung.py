@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from kern import zusatz
 from seiten.bereinigen import nur_text
-from seiten.erweiterung import Seitenerweiterung
+from seiten.erweiterung import BeschlussZeile, Seitenerweiterung
 
 
 class ArbeitsplanErweiterung(Seitenerweiterung):
@@ -98,3 +98,29 @@ class ArbeitsplanErweiterung(Seitenerweiterung):
 
     def loeschbar(self, seite) -> bool:
         return self._kapitel(seite) is None
+
+    def verdeckte_beschluesse(self) -> Q:
+        from .models import Gesamtbeschluss
+
+        return Q(pk__in=Gesamtbeschluss.beschluesse.through.objects.values("beschluss_id"))
+
+    def beschluss_zeilen(self, nutzer, gremium) -> list[BeschlussZeile]:
+        """Je Arbeitsplan eine Zeile: der neueste Gesamtbeschluss (im gewählten Gremium)."""
+        from .beschluss import siegel_fuer
+        from .models import Gesamtbeschluss
+
+        gesamt = Gesamtbeschluss.objects.select_related("plan", "gremium")
+        if gremium is not None:
+            gesamt = gesamt.filter(gremium=gremium)
+        neueste = gesamt.order_by("plan_id", "-datum", "-erstellt", "-id").distinct("plan_id")
+        return [
+            BeschlussZeile(
+                titel=str(g.plan),  # „Arbeitsplan Deutsch“
+                url=reverse("arbeitsplan:uebersicht", args=[g.plan.fach]),
+                gremium=g.gremium.name,
+                datum=g.datum,
+                erstellt=g.erstellt,
+                geaendert=siegel_fuer(g).anzahl > 0,
+            )
+            for g in neueste
+        ]

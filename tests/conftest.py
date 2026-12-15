@@ -410,3 +410,11 @@ def arbeitsplan_an(db, kollegin):
     zusatz.schalten("arbeitsplaene", True)
     plan, _ = plan_anlegen("deutsch", kollegin)
     return plan
+
+
+@pytest.fixture
+def gremium(db):
+    """Das Gremium „Lehrerkonferenz“ (von der Migration der Seiten angelegt)."""
+    from seiten.models import Gremium
+
+    return Gremium.objects.get_or_create(name="Lehrerkonferenz")[0]

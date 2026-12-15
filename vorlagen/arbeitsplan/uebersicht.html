@@ -6,8 +6,13 @@
   {% include "arbeitsplan/_kopf.html" %}
   <div class="titelzeile">
     <h1 class="seite__titel">{{ plan.bereich.name }}</h1>
-    {# Platz für das Siegel des letzten Gesamtbeschlusses (Task 6). #}
+    <div class="knopfreihe ap-plan__knoepfe">
+      <a class="knopf-zweit" href="{% url 'arbeitsplan:beschliessen' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Arbeitsplan beschließen</a>
+      <a class="knopf-zweit" href="{% url 'arbeitsplan:drucken' plan.fach %}">Druckansicht<span class="unsichtbar"> des ganzen Arbeitsplans</span></a>
+      {% include "arbeitsplan/_drucken_knopf.html" %}
+    </div>
   </div>
+  {% include "arbeitsplan/_plansiegel.html" with mit_liste=True %}
 
   <section aria-labelledby="vorhaben-titel">
     <h2 id="vorhaben-titel" class="unsichtbar">2.1 Unterrichtsvorhaben</h2>

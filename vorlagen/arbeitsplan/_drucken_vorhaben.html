@@ -1,0 +1,11 @@
+{# Ein Unterrichtsvorhaben als Kasten. Erwartet: k (seite und Steckbrief-Kontext). #}
+{% load seiten_html %}
+<div class="ap-druck__vorhaben">
+  {% include "arbeitsplan/_steckbrief.html" with steckbrief=k.steckbrief titel=k.titel jahrgang=k.jahrgang quartal=k.quartal gruppen=k.gruppen kooperation=k.kooperation kooperation_kuerzel=k.kooperation_kuerzel %}
+  {% if k.seite.inhalt %}
+    <div class="ap-druck__hinweise">
+      <p><strong>Weitere Hinweise</strong></p>
+      <div class="text">{{ k.seite.inhalt|bereinigt }}</div>
+    </div>
+  {% endif %}
+</div>

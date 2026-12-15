@@ -1,4 +1,4 @@
-"""Arbeitspläne: Liste, Einrichten, Übersicht, Kapitelseiten und Unterrichtsvorhaben."""
+"""Arbeitspläne: Liste, Einrichten, Übersicht, Kapitelseiten, Vorhaben, Beschluss und Druck."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_POST
 
@@ -18,10 +19,13 @@ from kern.zusatz import zusatz_noetig
 from seiten import beschluesse as beschluss_dienst
 from seiten import dienste as seiten_dienste
 from seiten.bereinigen import html_bereinigen
+from seiten.formulare import BeschlussFormular
 from seiten.models import Seite
 from seiten.rechte import darf_bearbeiten, sichtbare_seiten
 
 from . import dienste, lehrplan
+from .beschluss import beschliessen as plan_beschliessen
+from .beschluss import siegel
 from .dienste import plan_anlegen, steckbrief_setzen, vorhaben_anlegen, vorhaben_speichern
 from .formulare import KapitelFormular, SteckbriefFormular
 from .gliederung import KAPITEL
@@ -129,6 +133,65 @@ def uebersicht(request, fach):
             "jahrgang": jahrgang,
             "jahrgaenge": (1, 2, 3, 4),
             "leer": not (daten.rituale or daten.gruppen),
+            "siegel": siegel(plan),
+        },
+    )
+
+
+@login_required
+@zusatz_noetig("arbeitsplaene")
+def beschliessen(request, fach):
+    """Den ganzen Arbeitsplan beschließen – darf das ganze Kollegium wie bei Seiten."""
+    plan = _plan(fach)
+    sichtbar = sichtbare_seiten(request.user)
+    if request.method == "POST":
+        formular = BeschlussFormular(request.POST, sichtbar=sichtbar)
+        if formular.is_valid():
+            d = formular.cleaned_data
+            plan_beschliessen(
+                plan,
+                request.user,
+                gremium=d["gremium"],
+                datum=d["datum"],
+                protokoll_seite=d["protokoll_seite"],
+                protokoll_link=d["protokoll_link"],
+            )
+            messages.success(request, "Der Arbeitsplan ist beschlossen.")
+            return redirect("arbeitsplan:uebersicht", fach=plan.fach)
+    else:
+        formular = BeschlussFormular(initial={"datum": timezone.localdate()}, sichtbar=sichtbar)
+    anzahl = plan.planseiten.filter(
+        seite__geloescht_am__isnull=True, seite__aktueller_stand__isnull=False
+    ).count()
+    return render(
+        request,
+        "arbeitsplan/beschliessen.html",
+        {**_kopf(plan), "formular": formular, "anzahl": anzahl},
+    )
+
+
+@login_required
+@zusatz_noetig("arbeitsplaene")
+def drucken(request, fach):
+    """Der ganze Plan auf einer Seite in QUA-LiS-Reihenfolge, zum Drucken oder als PDF."""
+    plan = _plan(fach)
+    kapitel = _kapitelseiten(plan)
+    daten = uebersicht_daten(plan, request.user)
+
+    def kasten(z):
+        return {"seite": z.seite, **_steckbrief_kontext(z.steckbrief, plan, z.seite.titel)}
+
+    return render(
+        request,
+        "arbeitsplan/drucken.html",
+        {
+            "plan": plan,
+            "vorne": [p.seite for p in kapitel if p.kapitel == "1"],
+            "zwei": [p.seite for p in kapitel if p.kapitel.startswith("2.")],
+            "hinten": [p.seite for p in kapitel if p.kapitel in ("3", "4")],
+            "rituale": [kasten(z) for z in daten.rituale],
+            "gruppen": [(ueber, [kasten(z) for z in zeilen]) for ueber, zeilen in daten.gruppen],
+            "siegel": siegel(plan),
         },
     )
 

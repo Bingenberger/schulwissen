@@ -1,0 +1,49 @@
+{% extends "basis.html" %}
+{% load seiten_html %}
+{% block titel %}{{ plan.bereich.name }} · Druckansicht{% endblock %}
+{# Ohne Kopf und Navigation: nur der Plan. #}
+{% block kopf %}{% endblock %}
+{% block hauptklasse %}rahmen inhalt ap-druck{% endblock %}
+
+{% block inhalt %}
+<div class="ap-druck__werkzeuge">
+  <a href="{% url 'arbeitsplan:uebersicht' plan.fach %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zurück zur Übersicht</a>
+  {% include "arbeitsplan/_drucken_knopf.html" %}
+</div>
+
+<article class="ap-druck__plan">
+  <h1>{{ plan.bereich.name }}</h1>
+  {% include "arbeitsplan/_plansiegel.html" with mit_liste=False %}
+
+  {% for seite in vorne %}
+    {% include "arbeitsplan/_drucken_kapitel.html" with ebene=2 %}
+  {% endfor %}
+
+  <section class="ap-druck__abschnitt">
+    <h2 class="ap-druck__kapitel">2 Entscheidungen zum Unterricht</h2>
+
+    <section class="ap-druck__abschnitt">
+      <h3 class="ap-druck__kapitel">2.1 Unterrichtsvorhaben</h3>
+      {% if not rituale and not gruppen %}
+        <p class="leise">Noch keine Unterrichtsvorhaben.</p>
+      {% endif %}
+      {% if rituale %}
+        <h4>Rituale <span class="leise">(laufen das ganze Jahr)</span></h4>
+        {% for k in rituale %}{% include "arbeitsplan/_drucken_vorhaben.html" %}{% endfor %}
+      {% endif %}
+      {% for ueberschrift, kaesten in gruppen %}
+        <h4>{{ ueberschrift }}</h4>
+        {% for k in kaesten %}{% include "arbeitsplan/_drucken_vorhaben.html" %}{% endfor %}
+      {% endfor %}
+    </section>
+
+    {% for seite in zwei %}
+      {% include "arbeitsplan/_drucken_kapitel.html" with ebene=3 %}
+    {% endfor %}
+  </section>
+
+  {% for seite in hinten %}
+    {% include "arbeitsplan/_drucken_kapitel.html" with ebene=2 %}
+  {% endfor %}
+</article>
+{% endblock %}

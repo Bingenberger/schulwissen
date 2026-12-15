@@ -1,0 +1,27 @@
+{# Siegel des letzten Gesamtbeschlusses. Erwartet: siegel (PlanSiegel oder None), mit_liste. #}
+{% if siegel %}
+  <div class="ap-siegel">
+    <p class="siegelzeile">
+      <span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen · {{ siegel.beschluss.gremium.name }} {{ siegel.beschluss.datum|date:"j.n.Y" }}</span>
+      {% if siegel.beschluss.protokoll_seite %}<a href="{% url 'seiten:ansehen' siegel.beschluss.protokoll_seite.pk %}">Protokoll</a>{% elif siegel.beschluss.protokoll_link %}<a href="{{ siegel.beschluss.protokoll_link }}" rel="noopener">Protokoll</a>{% endif %}
+      {% if siegel.anzahl and not mit_liste %}<span class="siegel siegel--geaendert">· seitdem geändert: {{ siegel.anzahl }}</span>{% endif %}
+    </p>
+    {% if siegel.anzahl and mit_liste %}
+      <details class="ap-seitdem">
+        <summary>seitdem geändert: {{ siegel.anzahl }}</summary>
+        {% if siegel.geaendert %}
+          <p class="ap-seitdem__titel">Geändert</p>
+          <ul>{% for s in siegel.geaendert %}<li><a href="{% url 'seiten:ansehen' s.pk %}">{{ s.titel }}</a></li>{% endfor %}</ul>
+        {% endif %}
+        {% if siegel.neu %}
+          <p class="ap-seitdem__titel">Neu</p>
+          <ul>{% for s in siegel.neu %}<li><a href="{% url 'seiten:ansehen' s.pk %}">{{ s.titel }}</a></li>{% endfor %}</ul>
+        {% endif %}
+        {% if siegel.geloescht %}
+          <p class="ap-seitdem__titel">Im Papierkorb</p>
+          <ul>{% for s in siegel.geloescht %}<li>{{ s.titel }}</li>{% endfor %}</ul>
+        {% endif %}
+      </details>
+    {% endif %}
+  </div>
+{% endif %}

@@ -1029,3 +1029,39 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .ap-abdeckung__anzeigen { margin-left: .4rem; color: var(--koralle-text); text-decoration: underline; font-weight: 400; }
 .ap-abdeckung[open] .ap-abdeckung__anzeigen { display: none; }
 .ap-aus-anderen { margin-top: 1.5rem; }
+
+/* Arbeitspläne: Siegel des Gesamtbeschlusses */
+.ap-plan__knoepfe { gap: .5rem; }
+.ap-siegel { margin: -.5rem 0 1rem; }
+.ap-seitdem {
+  padding: .5rem 1rem;
+  border-radius: var(--radius);
+  background: var(--vanille);
+  border: 2px solid var(--vanille-kante);
+}
+.ap-seitdem > summary { cursor: pointer; font-weight: 700; }
+.ap-seitdem__titel { margin: .6rem 0 .1rem; font-weight: 700; }
+.ap-seitdem ul { margin: 0; padding-left: 1.4rem; }
+
+/* Arbeitspläne: Druckansicht */
+.ap-druck__werkzeuge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.ap-druck__werkzeuge a { display: inline-flex; align-items: center; gap: .35rem; }
+.ap-druck__abschnitt { margin: 1.5rem 0; }
+.ap-druck h4 { margin: 1.25rem 0 .5rem; }
+.ap-druck__vorhaben { margin-bottom: 1rem; }
+.ap-druck__vorhaben .ap-steckbrief { margin-bottom: 0; }
+.ap-druck__hinweise { padding: .6rem 1.2rem 0; }
+
+@media print {
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .kopf, .brotkrumen, .ap-kapitel, .ap-werkzeuge, .ap-zeile__knoepfe, .ap-plan__knoepfe,
+  .ap-druck__werkzeuge, .netzfehler, .hinweis[role="status"] { display: none !important; }
+  .inhalt, .rahmen { max-width: none; margin: 0; padding: 0; }
+  .karte { box-shadow: none; border: 1px solid #999; }
+  .ap-steckbrief { border-top: 4px solid #999; }
+  .siegel { border: 1px solid #999; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  .karte, .ap-druck__vorhaben, .ap-rituale, .ap-gruppe li, .ap-seitdem { break-inside: avoid; }
+  .ap-seitdem:not([open]) { display: none; }
+}
