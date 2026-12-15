@@ -45,7 +45,7 @@ def test_leerzustand(client_kollegin):
     assert "Zuletzt geändert" not in html
 
 
-def test_kacheln_ohne_dateien(client_kollegin):
+def test_links_ohne_dateien(client_kollegin):
     html = _text(client_kollegin.get(reverse("kern:startseite")))
     for name in ("seiten:neu", "seiten:beschluesse", "seiten:bereiche"):
         assert reverse(name) in html
@@ -111,11 +111,13 @@ def test_keine_n_plus_1(client_kollegin, kollegin, django_assert_max_num_queries
     for i in range(8):
         seite = dienste.anlegen(kollegin, f"Seite {i}", "<p>x</p>")
         beschluesse.eintragen(seite, kollegin, gremium=gremium, datum=dt.date(2026, 11, 2))
-    with django_assert_max_num_queries(15):
+    # 19 Abfragen, gleich viele bei 1 wie bei 8 Seiten; die Randspalte (Bereiche mit
+    # Anzahl, neueste Beschlüsse) bringt vier feste Abfragen mit.
+    with django_assert_max_num_queries(20):
         assert client_kollegin.get(reverse("kern:startseite")).status_code == 200
 
 
-def test_dateikachel_nur_mit_ordnern(client_kollegin, suchordner):
+def test_dateilink_nur_mit_ordnern(client_kollegin, suchordner):
     html = _text(client_kollegin.get(reverse("kern:startseite")))
     assert reverse("nextcloud:uebersicht") in html
 
@@ -202,3 +204,55 @@ def test_uebersicht_ohne_nextcloud_zeigt_namen(client_kollegin, suchordner, sett
 def test_uebersicht_ohne_ordner(client_kollegin, db):
     html = _text(client_kollegin.get(reverse("nextcloud:uebersicht")))
     assert "noch keine Nextcloud-Ordner" in html
+
+
+# --- Neugestaltung: Liste links, Bereiche und Aktionen rechts --------------------
+
+
+def _rand(html: str) -> str:
+    return html.split('<aside class="raster__rand"', 1)[1]
+
+
+def test_start_rand_hat_neue_seite_bereiche_beschluesse(client_kollegin, bereich, beschluss):
+    rand = _rand(_text(client_kollegin.get(reverse("kern:startseite"))))
+    assert reverse("seiten:neu") in rand and bereich.name in rand and "farbpunkt--" in rand
+    assert beschluss.seite.titel in rand  # neueste Beschlüsse, höchstens 3
+    assert reverse("seiten:beschluesse") in rand  # „Alle Beschlüsse“
+
+
+def test_start_hoechstens_drei_beschluesse(client_kollegin, kollegin, gremium):
+    for i in range(5):
+        seite = dienste.anlegen(kollegin, f"Beschlussseite {i}", "<p>x</p>")
+        beschluesse.eintragen(seite, kollegin, gremium=gremium, datum=dt.date(2026, 11, 1 + i))
+    rand = _rand(_text(client_kollegin.get(reverse("kern:startseite"))))
+    assert rand.count("Beschlussseite") == 3
+    assert "Beschlussseite 4" in rand and "Beschlussseite 0" not in rand
+
+
+def test_start_ohne_kacheln(client_kollegin):
+    assert 'class="kachel' not in _text(client_kollegin.get(reverse("kern:startseite")))
+
+
+def test_zuletzt_geaendert_zeigt_bereich(client_kollegin, seite_in_bereich):
+    html = _text(client_kollegin.get(reverse("kern:startseite")))
+    liste = html.split("Zuletzt geändert", 1)[1].split('<aside class="raster__rand"', 1)[0]
+    assert seite_in_bereich.bereich.name in liste
+
+
+def test_neueste_beschluesse_respektieren_sichtbarkeit(client_kollegin, beschluss_nur_betreuung):
+    html = _text(client_kollegin.get(reverse("kern:startseite")))
+    assert beschluss_nur_betreuung.seite.titel not in html
+
+
+def test_zusatzfunktionen_im_rand(client_kollegin, test_zusatz):
+    from kern import zusatz
+
+    e = zusatz.Einstellungen.laden()
+    e.zusatzfunktionen = ["testfunktion"]
+    e.save()
+    rand = _rand(_text(client_kollegin.get(reverse("kern:startseite"))))
+    assert "Zusatzfunktionen" in rand and "Testkachel" in rand
+
+
+def test_zusatzfunktionen_fehlen_ohne_zusatz(client_kollegin):
+    assert "Zusatzfunktionen" not in _text(client_kollegin.get(reverse("kern:startseite")))

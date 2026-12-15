@@ -1,11 +1,12 @@
 {% extends "basis.html" %}
 {% block titel %}{{ bereich.name }}{% endblock %}
+{% block form %}rand{% endblock %}
 
 {% block inhalt %}
 {% include "seiten/_brotkrumen.html" %}
-<div class="titelzeile">
-  <h1>{{ bereich.name }}</h1>
-  <a class="knopf" href="{% url 'seiten:neu' %}?bereich={{ bereich.pk }}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Neue Seite</a>
+<h1>{{ bereich.name }}</h1>
+<div class="knopfreihe nur-schmal">
+  <a class="knopf" href="{% url 'seiten:neu' %}?bereich={{ bereich.pk }}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Neue Seite hier</a>
 </div>
 
 {% if unterbereiche %}
@@ -23,4 +24,14 @@
     <p>Leg die erste Seite in „{{ bereich.name }}“ an.</p>
   </div>
 {% endif %}
+{% endblock %}
+
+{% block rand %}
+<div class="knopfreihe nur-breit">
+  <a class="knopf" href="{% url 'seiten:neu' %}?bereich={{ bereich.pk }}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Neue Seite hier</a>
+</div>
+<section class="rand-abschnitt" aria-labelledby="rand-bereiche">
+  <h2 class="rand-abschnitt__titel" id="rand-bereiche">Andere Bereiche</h2>
+  {% include "seiten/_bereichsliste.html" with aktuell=bereich.pk %}
+</section>
 {% endblock %}

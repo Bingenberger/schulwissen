@@ -4,12 +4,14 @@ from django.shortcuts import render
 
 from kern.models import Einstellungen
 from kern.rechte import ist_betreuung
-from nextcloud.models import Suchordner
+from seiten import beschluesse
+from seiten.bereichsliste import bereiche_mit_anzahl
 from seiten.models import Beschluss
 from seiten.rechte import sichtbare_seiten
 from verwaltung import checkliste
 
 ZULETZT = 8
+NEUESTE_BESCHLUESSE = 3
 
 # Die Verwaltung nimmt nur diese Bildarten an (nie SVG).
 LOGO_ARTEN = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
@@ -19,7 +21,7 @@ LOGO_ARTEN = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 def startseite(request):
     seiten = list(
         sichtbare_seiten(request.user)
-        .select_related("aktueller_stand__autor")
+        .select_related("aktueller_stand__autor", "bereich")
         .order_by("-geaendert", "-pk")[:ZULETZT]
     )
     # Neuester Beschluss je Seite (Meta-Reihenfolge wie bei beschluesse.stand_fuer).
@@ -41,7 +43,8 @@ def startseite(request):
         "start.html",
         {
             "seiten": seiten,
-            "hat_ordner": Suchordner.objects.exists(),
+            "bereiche": bereiche_mit_anzahl(request.user),
+            "neueste_beschluesse": beschluesse.zeilen_fuer(request.user)[:NEUESTE_BESCHLUESSE],
             "einrichtung_offen": einrichtung_offen,
         },
     )

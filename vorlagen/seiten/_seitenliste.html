@@ -1,9 +1,10 @@
-<ul class="liste">
+{# „mit_datum“: Seiten ohne Datum bekommen eine leere Datumsspalte, damit die Titel bündig stehen. #}
+<ul class="liste-ruhig seitenliste">
   {% for s in seiten %}
-    <li><a class="liste__punkt" href="{% url 'seiten:ansehen' s.pk %}">
-      <span class="liste__titel">{{ s.titel }}</span>
-      {% if s.datum %}<span class="liste__neben"><time datetime="{{ s.datum|date:'Y-m-d' }}">{{ s.datum|date:"j.n.Y" }}</time></span>{% endif %}
-      {% if s.schlagworte %}<span class="liste__neben">{{ s.schlagworte|join:" · " }}</span>{% endif %}
-    </a></li>
+    <li class="liste-ruhig__zeile">
+      {% if s.datum %}<time class="seitenliste__datum" datetime="{{ s.datum|date:'Y-m-d' }}">{{ s.datum|date:"j.n.Y" }}</time>{% elif mit_datum %}<span class="seitenliste__datum"></span>{% endif %}
+      <a href="{% url 'seiten:ansehen' s.pk %}">{{ s.titel }}</a>
+      {% if s.schlagworte %}<span class="liste-ruhig__neben">{{ s.schlagworte|join:" · " }}</span>{% endif %}
+    </li>
   {% endfor %}
 </ul>

@@ -333,6 +333,9 @@ img { max-width: 100%; height: auto; }
   border-bottom: 1px solid var(--linie);
 }
 .liste-ruhig__zeile > a { font-weight: 650; }
+.liste-ruhig a, .randliste a { color: var(--text); text-decoration: none; }
+.liste-ruhig a:hover, .liste-ruhig a:focus-visible,
+.randliste a:hover, .randliste a:focus-visible { color: var(--koralle-text); text-decoration: underline; }
 .liste-ruhig__neben { color: var(--leise); font-size: .88rem; }
 
 /* Kleine Farbpunkte der Bereiche (Reihenfolge wie {% cycle %}) */
@@ -348,6 +351,40 @@ img { max-width: 100%; height: auto; }
 .farbpunkt--mint { background: var(--mint-kante); }
 .farbpunkt--himmel { background: var(--himmel-kante); }
 .farbpunkt--vanille { background: var(--vanille-kante); }
+
+/* Hauptaktion: am Handy unter dem Titel, ab zwei Spalten in der Randspalte */
+@media (min-width: 64rem) {
+  .nur-schmal { display: none !important; }
+}
+@media (max-width: 63.999rem) {
+  .nur-breit { display: none !important; }
+}
+
+/* Bereiche in der Randspalte: Farbpunkt, Name, Seitenzahl */
+.bereichsliste, .randliste { list-style: none; margin: 0; padding: 0; }
+.bereichsliste__punkt {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .4rem .5rem;
+  margin: 0 -.5rem;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+.bereichsliste__punkt:hover { background: var(--pfirsich); }
+.bereichsliste__name { flex: 1; min-width: 0; }
+.bereichsliste__anzahl { color: var(--leise); font-size: .88rem; }
+.randliste > li { padding: .2rem 0; }
+.rand-abschnitt__mehr { display: inline-block; margin-top: .4rem; font-size: .9rem; }
+
+/* Bereichsübersicht und Seitenliste im Bereich (Datum vorn) */
+.bereichsuebersicht .liste-ruhig__zeile { flex-wrap: nowrap; align-items: baseline; }
+.bereichsuebersicht__name { flex: 1; min-width: 0; }
+.bereichsuebersicht__name > a { font-weight: 650; }
+.bereichsuebersicht__name > .liste-ruhig__neben { display: block; }
+.bereichsuebersicht__anzahl { white-space: nowrap; }
+.seitenliste__datum { min-width: 5.75rem; color: var(--leise); font-size: .88rem; font-variant-numeric: tabular-nums; }
 
 /* --- Personenmenü --------------------------------------------------------- */
 
@@ -1119,8 +1156,17 @@ ul.kacheln, .vorlagen, .unterbereiche { list-style: none; padding: 0; }
 .start__unter { color: var(--leise); margin: 0 0 1rem; }
 .suchfeld--gross { position: relative; padding-left: 1.25rem; }
 .suchfeld--gross input { min-height: 3.25rem; font-size: 1.1rem; }
-.start .kacheln { list-style: none; padding: 0; }
-.start__zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.start .suchfeld--gross { margin-bottom: 1.25rem; }
+.start .hinweis { margin-bottom: 1.5rem; }
+.start__abschnitt {
+  margin: 0 0 .5rem;
+  color: var(--leise);
+  font-size: .78rem;
+  letter-spacing: .06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.start__wann { margin-left: auto; white-space: nowrap; }
 .dateiordner { margin-bottom: 1.25rem; }
 .dateiordner .liste__punkt { display: flex; align-items: center; gap: .5rem; }
 @media (min-width: 40rem) {

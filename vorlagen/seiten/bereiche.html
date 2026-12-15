@@ -1,19 +1,23 @@
 {% extends "basis.html" %}
 {% block titel %}Bereiche{% endblock %}
+{% block form %}rand{% endblock %}
 
 {% block inhalt %}
-<div class="titelzeile">
-  <h1>Bereiche</h1>
+<h1>Bereiche</h1>
+<div class="knopfreihe nur-schmal">
   <a class="knopf" href="{% url 'seiten:neu' %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Neue Seite</a>
 </div>
 {% if bereiche %}
-  <ul class="kacheln bereichskacheln">
-    {% for k in bereiche %}
-      <li><a class="kachel kachel--{% cycle 'pfirsich' 'mint' 'himmel' 'vanille' %}" href="{% url 'seiten:bereich' k.bereich.pk %}">
-        <svg class="symbol" aria-hidden="true"><use href="#s-ordner"></use></svg>
-        {{ k.bereich.name }}
-        <small>{% if k.anzahl == 1 %}1 Seite{% else %}{{ k.anzahl }} Seiten{% endif %}</small>
-      </a></li>
+  <ul class="liste-ruhig bereichsuebersicht">
+    {% for e in bereiche %}
+      <li class="liste-ruhig__zeile">
+        <span class="farbpunkt farbpunkt--{{ e.farbe }}" aria-hidden="true"></span>
+        <span class="bereichsuebersicht__name">
+          <a href="{% url 'seiten:bereich' e.bereich.pk %}">{{ e.bereich.name }}</a>
+          {% if e.unter %}<span class="liste-ruhig__neben">{% for u in e.unter %}<a href="{% url 'seiten:bereich' u.pk %}">{{ u.name }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</span>{% endif %}
+        </span>
+        <span class="liste-ruhig__neben bereichsuebersicht__anzahl">{% if e.anzahl == 1 %}1 Seite{% else %}{{ e.anzahl }} Seiten{% endif %}</span>
+      </li>
     {% endfor %}
   </ul>
 {% else %}
@@ -24,4 +28,10 @@
   <h2>Seiten ohne Bereich</h2>
   {% include "seiten/_seitenliste.html" with seiten=ohne_bereich %}
 {% endif %}
+{% endblock %}
+
+{% block rand %}
+<div class="knopfreihe nur-breit">
+  <a class="knopf" href="{% url 'seiten:neu' %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Neue Seite</a>
+</div>
 {% endblock %}

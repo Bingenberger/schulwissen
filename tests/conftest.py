@@ -424,3 +424,68 @@ def gremium(db):
     from seiten.models import Gremium
 
     return Gremium.objects.get_or_create(name="Lehrerkonferenz")[0]
+
+
+# --- Startseite und Bereiche (Neugestaltung, Task 3) ---------------------------
+
+
+@pytest.fixture
+def bereich(db):
+    """Der Bereich „Konzepte“ (von der Migration der Seiten angelegt)."""
+    from seiten.models import Bereich
+
+    return Bereich.objects.get(name="Konzepte", eltern=None)
+
+
+@pytest.fixture
+def zweiter_bereich(db):
+    """Der Bereich „Abläufe“ (von der Migration der Seiten angelegt)."""
+    from seiten.models import Bereich
+
+    return Bereich.objects.get(name="Abläufe", eltern=None)
+
+
+@pytest.fixture
+def seite_in_bereich(kollegin, bereich):
+    from seiten.dienste import anlegen
+
+    return anlegen(kollegin, "Hausaufgabenkonzept", "<p>x</p>", bereich=bereich)
+
+
+@pytest.fixture
+def beschluss(kollegin, gremium):
+    import datetime
+
+    from seiten import beschluesse
+    from seiten.dienste import anlegen
+
+    seite = anlegen(kollegin, "Handyregel auf dem Hof", "<p>x</p>")
+    return beschluesse.eintragen(seite, kollegin, gremium=gremium, datum=datetime.date(2026, 12, 3))
+
+
+@pytest.fixture
+def beschluss_nur_betreuung(betreuung, gremium):
+    import datetime
+
+    from seiten import beschluesse
+    from seiten.dienste import anlegen
+
+    seite = anlegen(betreuung, "Interner Ganztagsbeschluss", "<p>x</p>", nur_betreuung=True)
+    return beschluesse.eintragen(
+        seite, betreuung, gremium=gremium, datum=datetime.date(2026, 12, 4)
+    )
+
+
+@pytest.fixture
+def protokoll_mit_datum(kollegin):
+    """Ein datiertes Protokoll im Bereich „Beschlüsse & Protokolle“."""
+    import datetime
+
+    from seiten.dienste import anlegen
+    from seiten.models import Bereich
+
+    bereich = Bereich.objects.get(name="Beschlüsse & Protokolle", eltern=None)
+    return anlegen(
+        kollegin, "Lehrerkonferenz 4", "<p>x</p>", bereich=bereich,
+        datum=datetime.date(2026, 12, 3),
+    )  # fmt: skip

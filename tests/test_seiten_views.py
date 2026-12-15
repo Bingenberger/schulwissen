@@ -589,3 +589,33 @@ def test_filter_bereinigt():
     html = Template("{% load seiten_html %}{{ x|bereinigt }}").render(Context({"x": BOESE}))
     assert html.startswith("<p>Text</p>")
     _ohne_boeses(html)
+
+
+# --- Neugestaltung: Bereiche und Bereich ---------------------------------------
+
+
+def _rand(html: str) -> str:
+    return html.split('<aside class="raster__rand"', 1)[1]
+
+
+def test_bereich_rand_neue_seite_hier_und_andere(client_kollegin, bereich, zweiter_bereich):
+    html = client_kollegin.get(reverse("seiten:bereich", args=[bereich.pk])).content.decode()
+    rand = _rand(html)
+    assert f"?bereich={bereich.pk}" in rand and zweiter_bereich.name in rand
+    assert bereich.name not in rand
+    assert "farbpunkt--" in rand
+
+
+def test_bereich_datum_vorn(client_kollegin, protokoll_mit_datum):
+    url = reverse("seiten:bereich", args=[protokoll_mit_datum.bereich_id])
+    html = client_kollegin.get(url).content.decode()
+    zeile = html.split(protokoll_mit_datum.titel, 1)[0].rsplit("<li", 1)[1]
+    assert "<time" in zeile and 'datetime="2026-12-03"' in zeile
+
+
+def test_bereiche_als_liste_mit_farbpunkt_und_anzahl(client_kollegin, seite_in_bereich):
+    html = client_kollegin.get(reverse("seiten:bereiche")).content.decode()
+    haupt = html.split('<aside class="raster__rand"', 1)[0]
+    assert 'class="kachel' not in html
+    assert "farbpunkt--pfirsich" in haupt and "1 Seite" in haupt
+    assert reverse("seiten:neu") in _rand(html)

@@ -181,3 +181,17 @@ def test_beschluss_schuetzt_stand_weiter(kollegin):
     b = beschluesse.eintragen(s, kollegin, gremium=_gremium(), datum=TAG)
     with pytest.raises(ProtectedError):
         b.stand.delete()
+
+
+def test_zeilen_fuer_absteigend_sichtbar_und_gefiltert(kollegin, betreuung):
+    alt = anlegen(kollegin, "Alt", "")
+    neu = anlegen(kollegin, "Neu", "")
+    intern = anlegen(betreuung, "Intern", "", nur_betreuung=True)
+    beschluesse.eintragen(alt, kollegin, gremium=_gremium(), datum=TAG)
+    schulkonferenz = _gremium("Schulkonferenz")
+    beschluesse.eintragen(neu, kollegin, gremium=schulkonferenz, datum=TAG.replace(day=20))
+    beschluesse.eintragen(intern, betreuung, gremium=_gremium(), datum=TAG.replace(day=25))
+    assert [z.titel for z in beschluesse.zeilen_fuer(kollegin)] == ["Neu", "Alt"]
+    assert [z.titel for z in beschluesse.zeilen_fuer(betreuung)] == ["Intern", "Neu", "Alt"]
+    gefiltert = beschluesse.zeilen_fuer(kollegin, _gremium("Schulkonferenz"))
+    assert [z.titel for z in gefiltert] == ["Neu"]

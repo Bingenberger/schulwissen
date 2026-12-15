@@ -1,0 +1,10 @@
+{# Bereiche mit Farbpunkt und Seitenzahl für die Randspalte. „aktuell“: pk des Bereichs, der fehlt (oder None). #}
+<ul class="bereichsliste">
+  {% for e in bereiche %}{% if e.bereich.pk != aktuell %}
+    <li><a class="bereichsliste__punkt" href="{% url 'seiten:bereich' e.bereich.pk %}">
+      <span class="farbpunkt farbpunkt--{{ e.farbe }}" aria-hidden="true"></span>
+      <span class="bereichsliste__name">{{ e.bereich.name }}</span>
+      <span class="bereichsliste__anzahl">{{ e.anzahl }}<span class="unsichtbar">{% if e.anzahl == 1 %} Seite{% else %} Seiten{% endif %}</span></span>
+    </a></li>
+  {% endif %}{% endfor %}
+</ul>
