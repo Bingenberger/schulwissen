@@ -244,6 +244,50 @@ Unter **Zusatzfunktionen** schaltest du Extras mit **Einschalten** und
 Kollegium. Gibt es noch keine, steht dort „Zurzeit gibt es keine
 Zusatzfunktionen.“
 
+### Arbeitspläne einschalten
+
+Mit den **Arbeitsplänen** schreibt jede Fachkonferenz ihren schuleigenen
+Arbeitsplan in Schulwissen – gegliedert wie bei QUA-LiS, mit
+Unterrichtsvorhaben, Ritualen und den Kompetenzerwartungen aus dem Lehrplan.
+
+1. Klicke in der Verwaltung auf **Zusatzfunktionen**.
+2. Klicke bei „Arbeitspläne“ auf **Einschalten**. Oben im Kopf steht jetzt für
+   alle der Link **Arbeitspläne**, und auf der Startseite gibt es eine Kachel.
+3. Klicke bei „Arbeitspläne“ auf **Einrichten**. Du siehst alle Fächer der
+   Grundschule.
+4. Klicke beim Fach, das ihr braucht, auf **Arbeitsplan anlegen**, zum
+   Beispiel bei Deutsch. Schulwissen legt den Arbeitsplan mit allen Kapiteln
+   an: 1 Rahmenbedingungen, 2.1 Unterrichtsvorhaben bis 2.5 Lehr- und
+   Lernmittel, 3 fächerverbindende Projekte und 4 Qualitätssicherung und
+   Evaluation. Mehr musst du nicht einrichten.
+
+Danach steht beim Fach „angelegt“, und der Knopf heißt **Arbeitsplan
+prüfen**. Fehlt einem Arbeitsplan einmal ein Kapitel, ergänzt ein Klick
+darauf nur das, was fehlt. Ist alles da, steht „Alles vollständig.“, und es
+ändert sich nichts. Einen angelegten Arbeitsplan kann man nicht löschen.
+
+Das Schreiben übernimmt die Fachkonferenz:
+
+- **Kapitel** wie „Rahmenbedingungen“ sind normale Seiten mit **Bearbeiten**,
+  Verlauf und Beschluss.
+- Unter **2.1 Unterrichtsvorhaben** legt man mit **Vorhaben** ein neues
+  Unterrichtsvorhaben an. Pflicht sind nur der Titel und mindestens ein
+  Jahrgang. Bei „Kompetenzerwartungen“ wählt man je Kompetenz „Schwerpunkt“
+  oder „berührt“. Ein Haken bei „Ritual: wird immer wieder aufgegriffen“
+  macht daraus ein Ritual mit Rhythmus, zum Beispiel „wöchentlich“.
+- Die Übersicht zeigt die Vorhaben nach Jahrgängen, mit Pfeilen für die
+  Reihenfolge und einem Hinweis, welche Kompetenzerwartungen noch in keinem
+  Vorhaben Schwerpunkt sind.
+- **Arbeitsplan beschließen** trägt einen Beschluss für den ganzen Plan ein.
+  Ändert sich danach etwas, steht auf der Übersicht „seitdem geändert“.
+- Die **Druckansicht** zeigt den ganzen Plan auf einer Seite, zum Drucken oder
+  zum Speichern als PDF.
+
+**Ausschalten:** Klickst du bei „Arbeitspläne“ auf **Ausschalten**, sieht
+niemand mehr die Arbeitspläne – nicht im Kopf, nicht in der Suche, nicht auf
+der Startseite und nicht bei den Beschlüssen. Es geht aber nichts verloren.
+Schaltest du sie wieder ein, ist alles wieder da, wie es war.
+
 ## Papierkorb
 
 Wird eine Seite gelöscht, landet sie im **Papierkorb**.

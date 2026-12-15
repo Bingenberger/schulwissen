@@ -11,6 +11,11 @@ und die **Betreuung** (zusätzlich die Verwaltung). Die Betreuung richtet alles
 im Browser ein, geführt durch eine Checkliste. Wie das geht, steht in
 **[BETREUUNG.md](BETREUUNG.md)** – in Alltagssprache, ohne Terminal.
 
+Als Zusatzfunktion gibt es **Arbeitspläne**: Jede Fachkonferenz schreibt,
+beschließt und druckt ihren Arbeitsplan nach QUA-LiS-Gliederung, mit
+Unterrichtsvorhaben, Ritualen und den Kompetenzerwartungen des Lehrplans
+(Beschreibung: [docs/superpowers/specs/2026-12-15-arbeitsplan-design.md](docs/superpowers/specs/2026-12-15-arbeitsplan-design.md)).
+
 Bildschirmfotos der Abnahme liegen in [docs/screenshots/](docs/screenshots/),
 die Beschreibung des Neuaufbaus in
 [docs/superpowers/specs/2026-12-14-neuaufbau-design.md](docs/superpowers/specs/2026-12-14-neuaufbau-design.md).
