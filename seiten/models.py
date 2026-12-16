@@ -62,6 +62,11 @@ class Seite(models.Model):
     nur_betreuung = models.BooleanField("Nur für die Betreuung", default=False)
     # Optional, etwa das Datum einer Sitzung; wie der Bereich nicht Teil des Verlaufs.
     datum = models.DateField("Datum", null=True, blank=True)
+    # Kapitel und Unterkapitel eines Konzepts: die Seite, zu der dieses Kapitel gehört.
+    oberseite = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="kapitel"
+    )
+    kapitelstelle = models.PositiveIntegerField(default=0)
     aktueller_stand = models.ForeignKey(
         "Stand", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )

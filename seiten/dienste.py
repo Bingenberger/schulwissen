@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import Q, Value
 from django.utils import timezone
 
+from . import kapitel
 from .bereinigen import html_bereinigen, nur_text
 from .erweiterung import alle as erweiterungen
 from .models import Anhang, Beschluss, Seite, Stand, Verweis
@@ -134,10 +135,14 @@ def speichern(
         or zusatzdaten(seite) != vorher
     )
     seite.titel, seite.inhalt, seite.schlagworte = titel, inhalt, schlagworte
+    if seite.oberseite_id is not None:  # Kapitel: Bereich und Betreuung gehören der Hauptseite
+        haupt = kapitel.hauptseite(seite)
+        bereich, nur_betreuung = haupt.bereich, haupt.nur_betreuung
     seite.bereich, seite.nur_betreuung = bereich, nur_betreuung
     if datum is not UNVERAENDERT:
         seite.datum = datum  # wie der Bereich: kein neuer Stand
     seite.save()
+    kapitel.nachfahren(seite).update(bereich=bereich, nur_betreuung=nur_betreuung)
     if geaendert or seite.aktueller_stand_id is None:
         stand = _neuer_stand(seite, autor)
         suchvektor_aktualisieren(seite)
@@ -164,22 +169,43 @@ def wiederherstellen(seite, stand, autor) -> Stand:
     return neu
 
 
+@transaction.atomic
 def in_papierkorb(seite, nutzer) -> None:
-    Seite.objects.filter(pk=seite.pk).update(geloescht_am=timezone.now(), geloescht_von=nutzer)
-    seite.geloescht_am, seite.geloescht_von = timezone.now(), nutzer
+    """Seite samt ihren noch nicht gelöschten Kapiteln, mit demselben Zeitstempel."""
+    jetzt = timezone.now()
+    Seite.objects.filter(pk=seite.pk).update(geloescht_am=jetzt, geloescht_von=nutzer)
+    kapitel.nachfahren(seite).filter(geloescht_am__isnull=True).update(
+        geloescht_am=jetzt, geloescht_von=nutzer
+    )
+    seite.geloescht_am, seite.geloescht_von = jetzt, nutzer
 
 
+@transaction.atomic
 def aus_papierkorb(seite) -> None:
+    """Seite zurückholen, dazu die Kapitel, die mit ihr zusammen gelöscht wurden."""
+    oberseite = seite.oberseite
+    while oberseite is not None:
+        if oberseite.geloescht_am is not None:
+            raise kapitel.KapitelGesperrt(f"Hole zuerst „{oberseite.titel}“ aus dem Papierkorb.")
+        oberseite = oberseite.oberseite
+    stempel = Seite.objects.values_list("geloescht_am", flat=True).get(pk=seite.pk)
+    if stempel is not None:
+        kapitel.nachfahren(seite).filter(geloescht_am=stempel).update(
+            geloescht_am=None, geloescht_von=None
+        )
     Seite.objects.filter(pk=seite.pk).update(geloescht_am=None, geloescht_von=None)
     seite.geloescht_am, seite.geloescht_von = None, None
 
 
 @transaction.atomic
 def endgueltig_loeschen(seite) -> None:
-    # Beschlüsse schützen ihren Stand (PROTECT); mit der Seite gehen sie zuerst.
-    Beschluss.objects.filter(Q(seite=seite) | Q(stand__seite=seite)).delete()
-    Seite.objects.filter(pk=seite.pk).update(aktueller_stand=None)
-    seite.delete()
+    # Kapitel zuerst, die tiefsten voran (``oberseite`` schützt vor dem Löschen).
+    unter = list(kapitel.nachfahren(seite))
+    for s in sorted(unter, key=kapitel.ebene, reverse=True) + [seite]:
+        # Beschlüsse schützen ihren Stand (PROTECT); mit der Seite gehen sie zuerst.
+        Beschluss.objects.filter(Q(seite=s) | Q(stand__seite=s)).delete()
+        Seite.objects.filter(pk=s.pk).update(aktueller_stand=None)
+        s.delete()
 
 
 @transaction.atomic
