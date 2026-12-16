@@ -165,3 +165,13 @@ def test_geloeschtes_kapitel_nicht_in_gliederung(konzept, kollegin):
 def test_endgueltig_loeschen_mit_kapiteln(konzept):
     dienste.endgueltig_loeschen(konzept[0])
     assert not Seite.objects.filter(pk__in=[s.pk for s in konzept]).exists()
+
+
+def test_anlegen_nimmt_betreuung_aus_gesperrter_hauptseite(konzept, kollegin):
+    h, a, *_ = konzept
+    veraltet = Seite.objects.get(pk=a.pk)
+    haupt_alt = veraltet.oberseite  # im Speicher geladen
+    assert haupt_alt.nur_betreuung is False
+    Seite.objects.filter(pk=h.pk).update(nur_betreuung=True)
+    neu = kapitel.anlegen(veraltet, kollegin, "Neu")
+    assert neu.nur_betreuung is True

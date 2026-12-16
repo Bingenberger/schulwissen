@@ -77,12 +77,21 @@ class SeitenFormular(forms.Form):
     basis_stand_id = forms.IntegerField(required=False, widget=forms.HiddenInput)
     trotzdem = forms.BooleanField(required=False, widget=forms.HiddenInput)
 
-    def __init__(self, *args, betreuung: bool = False, kapitel: bool = False, **kwargs):
+    def __init__(
+        self,
+        *args,
+        betreuung: bool = False,
+        kapitel: bool = False,
+        ohne_datum: bool = False,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         if kapitel:  # Bereich und Betreuung gehören der Hauptseite, Kapitel haben kein Datum
             for name in ("bereich", "datum", "nur_betreuung"):
                 del self.fields[name]
             return
+        if ohne_datum:
+            del self.fields["datum"]
         reihe = _bereiche_sortiert()
         feld = self.fields["bereich"]
         feld.queryset = waehlbare_bereiche()

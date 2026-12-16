@@ -70,7 +70,19 @@ def _brotkrumen(bereich) -> list[Bereich]:
 
 def _formular(request, daten=None, seite=None, **kw) -> SeitenFormular:
     ist_kapitel = seite is not None and seite.oberseite_id is not None
-    return SeitenFormular(daten, betreuung=ist_betreuung(request.user), kapitel=ist_kapitel, **kw)
+    # Hauptseiten mit Kapiteln bekommen kein Datum (wie ``kann_kapitel_bekommen`` verlangt).
+    mit_kapiteln = (
+        seite is not None
+        and not ist_kapitel
+        and Seite.objects.filter(oberseite=seite, geloescht_am__isnull=True).exists()
+    )
+    return SeitenFormular(
+        daten,
+        betreuung=ist_betreuung(request.user),
+        kapitel=ist_kapitel,
+        ohne_datum=mit_kapiteln,
+        **kw,
+    )
 
 
 def _oberseiten(seite) -> list[Seite]:
@@ -518,7 +530,8 @@ def kapitel_verschieben(request, pk):
     # Zurück zur Seite, auf der ↑/↓ gedrückt wurde – nur innerhalb desselben Konzepts.
     ziel = haupt.pk
     zurueck = _zahl(request.POST.get("zurueck"))
-    if zurueck is not None and kapitel.nachfahren(haupt).filter(pk=zurueck).exists():
+    sichtbar = kapitel.nachfahren(haupt).filter(geloescht_am__isnull=True)
+    if zurueck is not None and sichtbar.filter(pk=zurueck).exists():
         ziel = zurueck
     return redirect("seiten:ansehen", pk=ziel)
 
@@ -553,7 +566,9 @@ def bereiche(request):
         "seiten/bereiche.html",
         {
             "bereiche": bereiche_mit_anzahl(request.user),
-            "ohne_bereich": sichtbare_seiten(request.user).filter(bereich=None),
+            "ohne_bereich": sichtbare_seiten(request.user).filter(
+                bereich=None, oberseite__isnull=True
+            ),
         },
     )
 

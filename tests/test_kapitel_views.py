@@ -7,6 +7,7 @@ import re
 import pytest
 from django.contrib.messages import get_messages
 from django.urls import reverse
+from django.utils import timezone
 
 from seiten import dienste, kapitel
 from seiten.models import Seite
@@ -323,8 +324,9 @@ def test_kapitel_bearbeiten_ohne_bereich_feld(client_kollegin, konzept, zweiter_
     assert a.datum is None
 
 
-def test_normale_seite_behaelt_bereich_feld(client_kollegin, konzept):
-    html = _get(client_kollegin, "seiten:bearbeiten", konzept[0]).content.decode()
+def test_normale_seite_behaelt_bereich_feld(client_kollegin, kollegin):
+    ohne_kapitel = dienste.anlegen(kollegin, "Ohne Kapitel", "<p>x</p>")
+    html = _get(client_kollegin, "seiten:bearbeiten", ohne_kapitel).content.decode()
     assert 'name="bereich"' in html and 'name="datum"' in html
 
 
@@ -366,3 +368,34 @@ def test_aus_papierkorb_gesperrt_auf_der_seite(client_betreuung, kollegin, konze
     assert "Hole zuerst „H“ aus dem Papierkorb." in _meldungen(antwort)
     a.refresh_from_db()
     assert a.geloescht_am is not None
+
+
+# --- Schlussrunde ----------------------------------------------------------------
+
+
+def test_verschieben_geloeschtes_zurueck_geht_zur_hauptseite(client_kollegin, konzept):
+    h, a, b, a1, a2 = konzept
+    Seite.objects.filter(pk=a1.pk).update(geloescht_am=timezone.now())
+    url = reverse("seiten:kapitel_verschieben", args=[a2.pk])
+    antwort = client_kollegin.post(url, {"richtung": "hoch", "zurueck": a1.pk})
+    assert antwort.url == reverse("seiten:ansehen", args=[h.pk])
+
+
+def test_bereichsuebersicht_zeigt_kapitel_nicht_unter_ohne_bereich(client_kollegin, kollegin):
+    h = dienste.anlegen(kollegin, "Hauptseite Ohne", "<p>x</p>")
+    kapitel.anlegen(h, kollegin, "Kapitel Ohne")
+    html = client_kollegin.get(reverse("seiten:bereiche")).content.decode()
+    assert "Hauptseite Ohne" in html
+    assert "Kapitel Ohne" not in html
+
+
+def test_hauptseite_mit_kapitel_hat_kein_datumsfeld(client_kollegin, konzept):
+    h = konzept[0]
+    url = reverse("seiten:bearbeiten", args=[h.pk])
+    assert 'name="datum"' not in client_kollegin.get(url).content.decode()
+    daten = {"titel": "H", "inhalt": "<p>x</p>", "datum": "2026-01-02"}
+    daten["basis_stand_id"] = h.aktueller_stand_id
+    antwort = client_kollegin.post(url, daten)
+    assert antwort.status_code == 302
+    h.refresh_from_db()
+    assert h.datum is None

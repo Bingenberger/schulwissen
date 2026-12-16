@@ -59,9 +59,9 @@ def anlegen(oberseite: Seite, autor, titel: str) -> Seite:
 
     if not kann_kapitel_bekommen(oberseite):
         raise ValueError("An dieser Seite können keine Kapitel angelegt werden.")
-    # Sperre auf der Oberseite, damit zwei Kapitel nicht dieselbe Stelle bekommen.
-    Seite.objects.select_for_update().get(pk=oberseite.pk)
-    haupt = hauptseite(oberseite)
+    # Sperre auf der Hauptseite: zwei Kapitel im selben Konzept bekommen nicht dieselbe
+    # Stelle, und Bereich/Betreuung werden frisch unter der Sperre gelesen.
+    haupt = Seite.objects.select_for_update().get(pk=hauptseite(oberseite).pk)
     letzte = (
         Seite.objects.filter(oberseite=oberseite)
         .order_by("-kapitelstelle")
