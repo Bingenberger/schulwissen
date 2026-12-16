@@ -13,7 +13,8 @@ ein und legt ein Betreuungskonto mit bekanntem Passwort an. Darum bricht es
 - `daten.py` legt Beispieldaten an: das Testkonto `abnahme@example.org`
   (Betreuung), je Bereich zwei Seiten, Unterbereiche, eine Seite mit langem
   Kompositum-Titel, drei Schlagworten, zwei Anhängen und einer Nextcloud-Datei,
-  zwei Protokolle mit Datum, einen Beschluss, einen freigegebenen
+  zwei Protokolle mit Datum, einen Beschluss, das „Förderkonzept“ mit Kapiteln
+  und Unterkapiteln und einem Beschluss für das ganze Konzept, einen freigegebenen
   Nextcloud-Ordner mit Dateien und den Arbeitsplan Mathematik mit Kapiteln,
   Vorhaben und Ritualen. Das Skript lässt sich mehrfach ausführen, ohne etwas
   doppelt anzulegen.
@@ -34,13 +35,15 @@ ein und legt ein Betreuungskonto mit bekanntem Passwort an. Darum bricht es
 
   Dazu ein Durchlauf **ohne JavaScript** (☰-Menü geht auf, Hochladen in der
   Randspalte schickt ab; die Probedatei wird danach wieder entfernt) und
-  **Druck-PDFs** einer Seite (hoch und quer) und des Arbeitsplans Mathematik,
+  **Druck-PDFs** einer Seite (hoch und quer), des Arbeitsplans Mathematik und
+  des ganzen Förderkonzepts (Kapitel nummeriert, Seitenumbruch vor jedem Kapitel),
   jeweils mit der Prüfung, dass Kopfleiste, ☰, Randspalte und Aktionsknöpfe im
   Druck verborgen sind und der Text die Breite füllt. Der Nextcloud-Dateidialog
   braucht JavaScript und wird ohne JavaScript nicht geprüft.
 
   Bildschirmfotos `neu-<seite>-<breite>.png` entstehen für Start, Bereich,
-  Seite, Bearbeiten, Suche, Dateien, Arbeitsplan und Verwaltung in 1920 und
+  Seite, Bearbeiten, Suche, Dateien, Arbeitsplan, Verwaltung und das
+  Unterkapitel „Lesepaten“ des Förderkonzepts (`konzept`) in 1920 und
   390 px; mit `--alle-fotos` für jede Seite in jeder Breite.
 
 ## Ablauf

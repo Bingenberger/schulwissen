@@ -47,6 +47,7 @@ const HOEHE = { 1920: 1080, 1280: 800, 390: 844 };
 // Bildschirmfotos fürs Repository (die übrigen nur mit --alle-fotos).
 const FOTOS = new Set([
   "start", "bereich", "seite", "bearbeiten", "suche", "dateien", "arbeitsplan", "verwaltung",
+  "konzept",
 ]);
 const FOTO_BREITEN = new Set([1920, 390]);
 
@@ -222,8 +223,13 @@ async function adressen(browser, zustand) {
   const bereich = await seite.locator(".bereichsuebersicht a", { hasText: /^Konzepte$/ }).first().getAttribute("href");
   await seite.goto(BASIS + bereich);
   const seitenadresse = await seite.locator("a", { hasText: LANGER_TITEL }).first().getAttribute("href");
+  // Förderkonzept mit Kapiteln: Hauptseite, Unterkapitel „Lesepaten“ und Druckansicht.
+  const konzeptadresse = await seite.locator("a", { hasText: "Förderkonzept" }).first().getAttribute("href");
+  await seite.goto(BASIS + konzeptadresse);
+  const kapiteladresse = await seite.locator("nav.konzept-inhalt a", { hasText: "Lesepaten" }).first().getAttribute("href");
   await kontext.close();
   const s = seitenadresse.replace(/\/?$/, "/");
+  const k = konzeptadresse.replace(/\/?$/, "/");
   return [
     ["start", "/"],
     ["bereiche", "/bereiche/"],
@@ -239,6 +245,9 @@ async function adressen(browser, zustand) {
     ["arbeitsplaene", "/arbeitsplaene/"],
     ["arbeitsplan", "/arbeitsplaene/mathematik/"],
     ["verwaltung", "/verwaltung/"],
+    ["konzept-haupt", k],
+    ["konzept", kapiteladresse],
+    ["konzept-druck", `${k}drucken/`],
     ["anmeldung", "/anmelden"],
   ];
 }
@@ -326,13 +335,14 @@ async function ohneJavaScript(browser, zustand, seitenadresse) {
   await kontext.close();
 }
 
-async function drucken(browser, zustand, seitenadresse) {
+async function drucken(browser, zustand, seitenadresse, konzeptdruck) {
   const kontext = await browser.newContext({ storageState: zustand, viewport: { width: 1280, height: 800 } });
   const seite = await kontext.newPage();
   for (const [name, adresse, querformat] of [
     ["seite", seitenadresse, false],
     ["seite-quer", seitenadresse, true],
     ["arbeitsplan", "/arbeitsplaene/mathematik/drucken/", false],
+    ["konzept", konzeptdruck, false],
   ]) {
     const wo = `Druck ${name}`;
     notiz(wo);
@@ -357,6 +367,20 @@ async function drucken(browser, zustand, seitenadresse) {
     if (!zustandDruck.randWeg) melden(wo, "Randspalte im Druck sichtbar");
     if (!zustandDruck.knoepfeWeg) melden(wo, "Aktionsknöpfe (Bearbeiten …) im Druck sichtbar");
     if (!zustandDruck.voll) melden(wo, "Seitentext füllt im Druck nicht die Breite");
+    if (name === "konzept") {
+      // Kapitel nummeriert und vollständig; jedes Kapitel der ersten Ebene auf neuer Seite.
+      const gliederung = await seite.evaluate(() => ({
+        h2: [...document.querySelectorAll("main h2")].map((h) => h.innerText.trim()),
+        h3: [...document.querySelectorAll("main h3")].map((h) => h.innerText.trim()),
+        umbruch: [...document.querySelectorAll(".konzept-druck__kapitel")]
+          .every((el) => getComputedStyle(el).breakBefore === "page"),
+      }));
+      const h2 = ["1 Diagnose", "2 Förderung im Unterricht", "3 Zusammenarbeit mit Eltern"];
+      const h3 = ["2.1 Lesepaten", "2.2 Rechenförderung"];
+      if (JSON.stringify(gliederung.h2) !== JSON.stringify(h2)) melden(wo, `Kapitel: ${gliederung.h2.join(", ")}`);
+      if (JSON.stringify(gliederung.h3) !== JSON.stringify(h3)) melden(wo, `Unterkapitel: ${gliederung.h3.join(", ")}`);
+      if (!gliederung.umbruch) melden(wo, "kein Seitenumbruch vor einem Kapitel");
+    }
     const rand = querformat ? "0" : "15mm";
     await seite.pdf({
       path: path.join(DRUCK, `neu-druck-${name}.pdf`), format: "A4", landscape: querformat,
@@ -383,7 +407,8 @@ try {
     await gast.close();
   }
   await ohneJavaScript(browser, zustand, seitenadresse);
-  await drucken(browser, zustand, seitenadresse);
+  const konzeptdruck = liste.find(([n]) => n === "konzept-druck")[1];
+  await drucken(browser, zustand, seitenadresse, konzeptdruck);
 } catch (e) {
   fehler.push(`Abbruch: ${e && e.stack ? e.stack : e}`);
 } finally {

@@ -23,7 +23,7 @@ from kern import zusatz
 from kern.geheim import verschluesseln
 from kern.models import Einstellungen, Nutzer
 from nextcloud.models import NextcloudDatei, Suchordner
-from seiten import anhaenge, beschluesse, dienste
+from seiten import anhaenge, beschluesse, dienste, kapitel
 from seiten.models import Anhang, Bereich, Beschluss, Gremium, Seite
 from werkzeuge.abnahme import schutz
 
@@ -62,6 +62,24 @@ def seite(nutzer, titel, inhalt, b, **weiter):
     return dienste.anlegen(nutzer, titel, inhalt, bereich=b, **weiter)
 
 
+def kapitel_seite(nutzer, oberseite, titel, inhalt):
+    """Kapitel unter ``oberseite``; gefunden wird es nur dort (Titel gibt es auch anderswo)."""
+    vorhanden = Seite.objects.filter(oberseite=oberseite, titel=titel, geloescht_am=None).first()
+    if vorhanden:
+        return vorhanden
+    k = kapitel.anlegen(oberseite, nutzer, titel)
+    textsetzen(nutzer, k, inhalt)
+    return k
+
+
+def textsetzen(nutzer, s, inhalt):
+    dienste.speichern(
+        s, nutzer, titel=s.titel, inhalt=inhalt, schlagworte=list(s.schlagworte), bereich=s.bereich,
+        nur_betreuung=s.nur_betreuung, basis_stand_id=s.aktueller_stand_id,
+    )
+    s.refresh_from_db()
+
+
 def text(*absaetze):
     return "".join(f"<p>{a}</p>" for a in absaetze)
 
@@ -91,7 +109,7 @@ with transaction.atomic():
         "Hausaufgaben sollen in der Regel selbstständig und in angemessener Zeit erledigt werden.",
         "In Klasse 1 und 2 höchstens 30 Minuten, in Klasse 3 und 4 höchstens 45 Minuten.",
     ), konzepte, schlagworte=["Hausaufgaben", "Eltern"])
-    seite(nutzer, "Förderkonzept", text(
+    foerder = seite(nutzer, "Förderkonzept", text(
         "Wir fördern jedes Kind dort, wo es gerade steht.",
         "Die Förderpläne liegen im Klassenordner.",
     ), konzepte)
@@ -139,6 +157,40 @@ with transaction.atomic():
             lang, nutzer, gremium=Gremium.objects.get(name="Lehrerkonferenz"),
             datum=datetime.date(2026, 12, 3), protokoll_seite=protokoll,
         )
+
+    # Förderkonzept mit Kapiteln und Unterkapiteln, beschlossen als Ganzes; danach
+    # wurde ein Unterkapitel geändert, damit das Siegel die Liste der Änderungen zeigt.
+    kapitel_seite(nutzer, foerder, "Diagnose", text(
+        "Zu Beginn von Klasse 1 beobachten wir jedes Kind in den ersten sechs Wochen.",
+        "Die Ergebnisse besprechen wir in der Klassenkonferenz im Oktober.",
+    ))
+    unterricht_k = kapitel_seite(nutzer, foerder, "Förderung im Unterricht", text(
+        "Förderung findet zuerst im Unterricht statt: mit differenzierten Aufgaben und Lernzeiten.",
+    ))
+    kapitel_seite(nutzer, unterricht_k, "Lesepaten", text(
+        "Ehrenamtliche Lesepatinnen und Lesepaten lesen dienstags und donnerstags mit einzelnen "
+        "Kindern aus Klasse 2 und 3.",
+        "Die Klassenleitung wählt die Kinder aus und gibt den Paten ein Lesebuch mit.",
+        "Treffpunkt ist die Bücherei im Erdgeschoss; die Paten tragen sich im Ordner ein.",
+    ))
+    rechnen = kapitel_seite(nutzer, unterricht_k, "Rechenförderung", text(
+        "Kinder mit Schwierigkeiten im Zahlenraum bis 20 arbeiten mit Rechenrahmen und "
+        "Zwanzigerfeld.",
+    ))
+    kapitel_seite(nutzer, foerder, "Zusammenarbeit mit Eltern", text(
+        "Wir laden die Eltern zweimal im Jahr zum Fördergespräch ein.",
+    ))
+    if not Beschluss.objects.filter(seite=foerder).exists():
+        foerder.refresh_from_db()
+        beschluesse.eintragen(
+            foerder, nutzer, gremium=Gremium.objects.get(name="Lehrerkonferenz"),
+            datum=datetime.date(2026, 11, 26),
+        )
+        textsetzen(nutzer, rechnen, text(
+            "Kinder mit Schwierigkeiten im Zahlenraum bis 20 arbeiten mit Rechenrahmen und "
+            "Zwanzigerfeld.",
+            "Neu: Einmal pro Woche gibt es eine Rechenwerkstatt in Kleingruppen.",
+        ))
 
     # Freigegebener Nextcloud-Ordner mit Dateien (nur als Einträge, ohne Abruf).
     ordner, _ = Suchordner.objects.get_or_create(

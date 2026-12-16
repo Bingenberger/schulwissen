@@ -35,6 +35,7 @@ am großen Bildschirm und am Handy, mit Beispieldaten:
 | Dateien | [Bild](docs/screenshots/neu-dateien-1920.png) | [Bild](docs/screenshots/neu-dateien-390.png) |
 | Arbeitsplan | [Bild](docs/screenshots/neu-arbeitsplan-1920.png) | [Bild](docs/screenshots/neu-arbeitsplan-390.png) |
 | Verwaltung | [Bild](docs/screenshots/neu-verwaltung-1920.png) | [Bild](docs/screenshots/neu-verwaltung-390.png) |
+| Konzept mit Kapiteln | [Bild](docs/screenshots/neu-konzept-1920.png) | [Bild](docs/screenshots/neu-konzept-390.png) |
 
 Die Fotos und die Prüfung im Browser (Überlappung, waagerechtes Scrollen,
 Konsolenfehler, Bedienung ohne JavaScript, Druck) erzeugt

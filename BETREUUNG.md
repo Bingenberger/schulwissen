@@ -305,6 +305,42 @@ Wer einen Link auf eine gelöschte Seite öffnet, sieht „Diese Seite liegt im
 Papierkorb“. Du als Betreuung kannst sie dort auch direkt mit
 **Wiederherstellen** zurückholen.
 
+Bei Konzepten mit Kapiteln (siehe unten) gilt: Löschst du die Hauptseite,
+landet das ganze Konzept mit allen Kapiteln im Papierkorb; löschst du ein
+Kapitel, gehen seine Unterkapitel mit. **Wiederherstellen** holt dieselbe
+Gruppe zurück. Ein Kapitel, dessen Hauptseite oder Oberkapitel noch im
+Papierkorb liegt, kannst du nicht allein zurückholen – Schulwissen sagt dir
+dann, was du zuerst wiederherstellen musst.
+
+## Konzepte mit Kapiteln
+
+Ein langes Konzept muss nicht auf eine einzige Seite. Die Seite wird zur
+**Hauptseite**, und jedes Kapitel ist eine eigene Seite darunter.
+
+- **Anlegen:** Auf der Hauptseite in der Randspalte (am Handy unter dem Titel)
+  auf **Kapitel hinzufügen** klicken, den Titel eingeben, dann den Text
+  schreiben. In einem Kapitel heißt der Link **Unterkapitel hinzufügen**.
+  Tiefer als Kapitel und Unterkapitel geht es nicht.
+- **Inhalt:** Auf jeder Seite des Konzepts steht in der Randspalte der Kasten
+  **Inhalt** mit allen Kapiteln, nummeriert (1, 1.1, 2 …); am Handy klappst du
+  ihn unter dem Titel auf. Unten auf jeder Seite blätterst du mit
+  ← und → zur vorherigen und nächsten Seite des Konzepts.
+- **Ordnen:** Mit den Pfeilen ↑ und ↓ im Kasten „Inhalt“ verschiebst du ein
+  Kapitel unter seinen Geschwistern. Das ändert am Text nichts und zählt nicht
+  als Änderung.
+- Kapitel übernehmen **Bereich** und **Nur für die Betreuung** von der
+  Hauptseite. Stellst du die Hauptseite um, ziehen alle Kapitel sofort mit.
+- Seiten der Arbeitspläne und Seiten mit Datum (Protokolle) bekommen keine
+  Kapitel.
+- **Beschluss:** Ein Beschluss gilt immer für das ganze Konzept. Du trägst ihn
+  an der Hauptseite ein; in jedem Kapitel steht dann „Beschlossen mit dem
+  Konzept“. Ändert sich danach ein Kapitel, steht es unter dem Siegel der
+  Hauptseite bei „seit dem Beschluss geändert“, „neu seit dem Beschluss“ oder
+  „seit dem Beschluss gelöscht“.
+- **Drucken:** **Ganzes Konzept drucken** im Kasten „Inhalt“ zeigt die
+  Hauptseite mit allen Kapiteln am Stück, mit nummerierten Überschriften. Jedes
+  Kapitel beginnt auf einem neuen Blatt. Kapitel im Papierkorb fehlen dort.
+
 ## Was das Kollegium tun kann
 
 Das brauchst du nicht einzurichten, aber gut zu wissen, wenn jemand fragt:
