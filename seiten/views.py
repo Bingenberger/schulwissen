@@ -137,7 +137,11 @@ def ansehen(request, pk):
             "brotkrumen_seiten": _oberseiten(seite),
             "verwandte": dienste.verwandte(seite, request.user),
             "darf_bearbeiten": darf,
-            "beschluss": beschluss_dienst.stand_fuer(seite),
+            "beschluss": (
+                beschluss_dienst.kapitel_stand(seite)
+                if seite.oberseite_id
+                else beschluss_dienst.stand_fuer(seite)
+            ),
             **_konzept(request, seite, darf),
         },
     )
@@ -572,6 +576,8 @@ def beschluss_eintragen(request, pk):
     seite = get_object_or_404(sichtbar, pk=pk)
     if not darf_bearbeiten(request.user, seite):
         raise PermissionDenied
+    if seite.oberseite_id is not None:  # ein Beschluss gilt für das ganze Konzept
+        return redirect("seiten:beschluss_eintragen", pk=kapitel.hauptseite(seite).pk)
     if request.method == "POST":
         formular = BeschlussFormular(request.POST, sichtbar=sichtbar)
         if formular.is_valid():

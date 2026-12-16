@@ -25,16 +25,14 @@ def startseite(request):
         .order_by("-geaendert", "-pk")[:ZULETZT]
     )
     # Neuester Beschluss je Seite (Meta-Reihenfolge wie bei beschluesse.stand_fuer).
-    neuester: dict[int, int] = {}
-    for seite_id, stand_id in Beschluss.objects.filter(seite__in=seiten).values_list(
-        "seite_id", "stand_id"
-    ):
-        neuester.setdefault(seite_id, stand_id)
+    neuester: dict[int, Beschluss] = {}
+    alle = Beschluss.objects.filter(seite__in=seiten).select_related("seite")
+    for beschluss in beschluesse.mit_kapitelmarke(alle):
+        neuester.setdefault(beschluss.seite_id, beschluss)
+    geaendert = beschluesse.geaendert_je_seite(list(neuester.values()))
     for seite in seiten:
         seite.hat_siegel = seite.pk in neuester
-        seite.siegel_geaendert = (
-            seite.hat_siegel and neuester[seite.pk] != seite.aktueller_stand_id
-        )
+        seite.siegel_geaendert = geaendert.get(seite.pk, False)
     einrichtung_offen = ist_betreuung(request.user) and any(
         s.offen for s in checkliste.schritte(request.user)
     )

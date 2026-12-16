@@ -145,6 +145,8 @@ class Beschluss(models.Model):
         Seite, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     protokoll_link = models.URLField("Link zum Protokoll", blank=True)
+    # Konzept mit Kapiteln: {str(pk): {"stand": stand_id, "titel": titel}} beim Eintragen.
+    kapitel = models.JSONField(default=dict, blank=True)
     eingetragen_von = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
     )
