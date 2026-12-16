@@ -90,7 +90,7 @@ Im Echtbetrieb steht davor ein Proxy mit HTTPS (Beispiel: `deploy/nginx-schulwis
 Statt selbst zu bauen, kann das veröffentlichte Image verwendet werden (dann `docker compose build` weglassen):
 
 ```sh
-docker pull ghcr.io/bingenberger/schulwissen:0.3.0 && docker tag ghcr.io/bingenberger/schulwissen:0.3.0 schulwissen:0.1.0-dev
+docker pull ghcr.io/bingenberger/schulwissen:0.4.0 && docker tag ghcr.io/bingenberger/schulwissen:0.4.0 schulwissen:0.1.0-dev
 ```
 <!-- /schulplattform:installation -->
 
