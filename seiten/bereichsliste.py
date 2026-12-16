@@ -23,7 +23,10 @@ def bereiche_mit_anzahl(nutzer) -> list[dict]:
         Prefetch("unterbereiche", queryset=waehlbar)
     )
     anzahl = Counter(
-        sichtbare_seiten(nutzer).exclude(bereich=None).values_list("bereich_id", flat=True)
+        sichtbare_seiten(nutzer)
+        .exclude(bereich=None)
+        .filter(oberseite__isnull=True)
+        .values_list("bereich_id", flat=True)
     )
     liste = []
     for i, b in enumerate(oben):

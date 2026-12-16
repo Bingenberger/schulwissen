@@ -21,7 +21,7 @@ LOGO_ARTEN = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 def startseite(request):
     seiten = list(
         sichtbare_seiten(request.user)
-        .select_related("aktueller_stand__autor", "bereich")
+        .select_related("aktueller_stand__autor", "bereich", "oberseite__oberseite")
         .order_by("-geaendert", "-pk")[:ZULETZT]
     )
     # Neuester Beschluss je Seite (Meta-Reihenfolge wie bei beschluesse.stand_fuer).
@@ -29,8 +29,12 @@ def startseite(request):
     alle = Beschluss.objects.filter(seite__in=seiten).select_related("seite")
     for beschluss in beschluesse.mit_kapitelmarke(alle):
         neuester.setdefault(beschluss.seite_id, beschluss)
-    geaendert = beschluesse.geaendert_je_seite(list(neuester.values()))
+    kapitel_geladen: dict = {}
+    geaendert = beschluesse.geaendert_je_seite(list(neuester.values()), kapitel_geladen)
     for seite in seiten:
+        seite.konzept = (
+            (seite.oberseite.oberseite or seite.oberseite).titel if seite.oberseite_id else ""
+        )
         seite.hat_siegel = seite.pk in neuester
         seite.siegel_geaendert = geaendert.get(seite.pk, False)
     einrichtung_offen = ist_betreuung(request.user) and any(
@@ -42,7 +46,9 @@ def startseite(request):
         {
             "seiten": seiten,
             "bereiche": bereiche_mit_anzahl(request.user),
-            "neueste_beschluesse": beschluesse.zeilen_fuer(request.user)[:NEUESTE_BESCHLUESSE],
+            "neueste_beschluesse": beschluesse.zeilen_fuer(
+                request.user, geladen=kapitel_geladen
+            )[:NEUESTE_BESCHLUESSE],
             "einrichtung_offen": einrichtung_offen,
         },
     )

@@ -5,7 +5,7 @@
       {% for t in g.treffer %}
       <li><a class="vorschlaege__punkt" href="{{ t.url }}"{% if t.art == "datei" %} rel="noopener" target="_blank"{% if t.datei_id %} data-vorschau="{% url 'nextcloud:datei_vorschau' t.datei_id %}"{% endif %}{% endif %}>
         <svg class="symbol" aria-hidden="true"><use href="#s-{% if t.art == 'datei' %}wolke{% elif t.art == 'anhang' %}datei{% else %}buch{% endif %}"></use></svg>
-        <span>{{ t.titel }}{% if t.bereich %}<small>{% if t.art == "datei" %}Nextcloud · {% endif %}{{ t.bereich }}</small>{% endif %}</span>
+        <span>{% if t.konzept %}{{ t.konzept }} › {% endif %}{{ t.titel }}{% if t.bereich %}<small>{% if t.art == "datei" %}Nextcloud · {% endif %}{{ t.bereich }}</small>{% endif %}</span>
       </a></li>
       {% endfor %}
     {% endfor %}

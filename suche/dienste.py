@@ -63,6 +63,7 @@ class Treffer:
     # "seiten" | Schlüssel einer Seitenerweiterung | "anhaenge" | "nextcloud"; leer = "seiten"
     gruppe: str = ""
     datei_id: int | None = None  # pk der NextcloudDatei bei Nextcloud-Treffern
+    konzept: str = ""  # Titel der Hauptseite bei Kapiteln
 
 
 @dataclass(frozen=True)
@@ -266,7 +267,13 @@ def _seiten_abfrage(nutzer, anfrage: _Anfrage):
     qs = qs.annotate(eigener_text=_EIGENER_TEXT).annotate(
         treffergruppe=Case(*faelle, default=Value("seiten"), output_field=CharField())
     )
-    return qs.select_related("bereich"), ordnung
+    return qs.select_related("bereich", "oberseite__oberseite"), ordnung
+
+
+def _konzept_titel(seite: Seite) -> str:
+    if seite.oberseite_id is None:
+        return ""
+    return (seite.oberseite.oberseite or seite.oberseite).titel
 
 
 def _seiten_treffer(seiten: list[Seite], anfrage: _Anfrage) -> list[Treffer]:
@@ -300,6 +307,7 @@ def _seiten_treffer(seiten: list[Seite], anfrage: _Anfrage) -> list[Treffer]:
             bereich=seite.bereich.name if seite.bereich else "",
             siegel=seite.pk in mit_siegel,
             gruppe=seite.treffergruppe,
+            konzept=_konzept_titel(seite),
         )
         for seite in seiten
     ]

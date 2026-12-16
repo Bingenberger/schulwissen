@@ -34,7 +34,7 @@
       {% for s in seiten %}
         <li class="liste-ruhig__zeile">
           <a href="{% url 'seiten:ansehen' s.pk %}">{{ s.titel }}</a>
-          {% if s.bereich %}<span class="liste-ruhig__neben">{{ s.bereich.name }}</span>{% endif %}
+          {% if s.konzept %}<span class="liste-ruhig__neben">{{ s.konzept }}</span>{% elif s.bereich %}<span class="liste-ruhig__neben">{{ s.bereich.name }}</span>{% endif %}
           {% if s.hat_siegel %}
             <span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen</span>
             {% if s.siegel_geaendert %}<span class="siegel siegel--geaendert">seit dem Beschluss geändert</span>{% endif %}

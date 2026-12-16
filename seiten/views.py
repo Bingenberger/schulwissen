@@ -541,7 +541,7 @@ def bereich(request, pk):
     # Datierte Seiten (etwa Protokolle) zuerst, die neueste oben; dann nach Titel.
     seiten = list(
         sichtbare_seiten(request.user)
-        .filter(bereich=bereich)
+        .filter(bereich=bereich, oberseite__isnull=True)
         .select_related("aktueller_stand__autor")
         .order_by(F("datum").desc(nulls_last=True), "titel")
     )

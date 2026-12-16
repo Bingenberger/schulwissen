@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 
 from . import erweiterung, kapitel
@@ -127,19 +127,62 @@ def mit_kapitelmarke(beschluesse):
     return beschluesse.annotate(hat_kapitel=Exists(kinder))
 
 
-def geaendert_je_seite(beschluesse: list[Beschluss]) -> dict[int, bool]:
-    """``seitdem_geaendert`` je Seite; Konzepte brauchen eine Zusatzabfrage.
+# (pk, oberseite_id, aktueller_stand_id, gelöscht)
+_Kapitelzeile = tuple[int, int | None, int | None, bool]
+
+
+def _konzept_geaendert(beschluss: Beschluss, nachfahren: list[_Kapitelzeile]) -> bool:
+    """Wie ``konzept_siegel(...).anzahl > 0``, aber aus vorgeladenen Kapiteln.
+
+    ``nachfahren``: ``(pk, oberseite_id, aktueller_stand_id, gelöscht)`` aller Kapitel.
+    """
+    festgehalten = beschluss.kapitel or {}
+    geloescht = {pk for pk, _, _, weg in nachfahren if weg}
+    for pk, eltern, stand, weg in nachfahren:
+        if weg:
+            if str(pk) in festgehalten:
+                return True
+            continue
+        if eltern != beschluss.seite_id and eltern in geloescht:
+            continue  # Unterkapitel eines gelöschten Kapitels steht nicht in der Gliederung
+        alt = festgehalten.get(str(pk))
+        if alt is None or alt["stand"] != stand:
+            return True
+    vorhanden = {str(pk) for pk, _, _, _ in nachfahren}
+    return any(pk not in vorhanden for pk in festgehalten)
+
+
+def geaendert_je_seite(
+    beschluesse: list[Beschluss], geladen: dict[int, list[_Kapitelzeile]] | None = None
+) -> dict[int, bool]:
+    """``seitdem_geaendert`` je Seite; alle Konzepte zusammen brauchen eine Abfrage.
 
     Erwartet Beschlüsse aus ``mit_kapitelmarke`` und mit geladener ``seite``.
+    ``geladen`` merkt die Kapitel je Hauptseite, damit mehrere Aufrufe derselben
+    Anfrage ein Konzept nicht noch einmal laden.
     """
+    geladen = {} if geladen is None else geladen
+    konzepte = [b for b in beschluesse if b.kapitel or b.hat_kapitel]
+    fehlen = {b.seite_id for b in konzepte} - geladen.keys()
+    if fehlen:
+        for haupt in fehlen:
+            geladen[haupt] = []
+        zeilen = Seite.objects.filter(
+            Q(oberseite__in=fehlen) | Q(oberseite__oberseite__in=fehlen)
+        ).values_list(
+            "pk", "oberseite_id", "oberseite__oberseite_id", "aktueller_stand_id", "geloescht_am"
+        )
+        for pk, eltern, grosseltern, stand, weg in zeilen:
+            haupt = grosseltern if grosseltern is not None else eltern
+            geladen[haupt].append((pk, eltern, stand, weg is not None))
     return {
         b.seite_id: b.stand_id != b.seite.aktueller_stand_id
-        or bool((b.kapitel or b.hat_kapitel) and konzept_siegel(b).anzahl)
+        or bool((b.kapitel or b.hat_kapitel) and _konzept_geaendert(b, geladen[b.seite_id]))
         for b in beschluesse
     }
 
 
-def zeilen_fuer(nutzer, gremium=None) -> list[erweiterung.BeschlussZeile]:
+def zeilen_fuer(nutzer, gremium=None, geladen=None) -> list[erweiterung.BeschlussZeile]:
     """Jüngster Beschluss je sichtbarer Seite, die neuesten zuerst.
 
     ``gremium`` filtert (oder ``None`` für alle). Seitenerweiterungen verdecken
@@ -161,7 +204,7 @@ def zeilen_fuer(nutzer, gremium=None) -> list[erweiterung.BeschlussZeile]:
         alle = [b for b in alle if b.pk not in weg]
     if gremium:
         alle = [b for b in alle if b.gremium_id == gremium.pk]
-    geaendert = geaendert_je_seite(alle)
+    geaendert = geaendert_je_seite(alle, geladen)
     zeilen = [
         erweiterung.BeschlussZeile(
             titel=b.seite.titel,

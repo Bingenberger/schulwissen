@@ -24,7 +24,7 @@
             <span class="liste__titel">
               <svg class="symbol" aria-hidden="true"><use href="#s-{% if t.art == 'datei' %}wolke{% elif t.art == 'anhang' %}datei{% else %}buch{% endif %}"></use></svg>
               {# Siegel im Titeltext: Es folgt dem Titel und bricht mit ihm um, das Symbol bleibt vorn. #}
-              <span class="treffer__titeltext">{{ t.titel }}{% if t.siegel %} <span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen</span>{% endif %}</span>
+              <span class="treffer__titeltext">{% if t.konzept %}{{ t.konzept }} › {% endif %}{{ t.titel }}{% if t.siegel %} <span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen</span>{% endif %}</span>
             </span>
             {% if t.auszug_html %}<span class="treffer__auszug">{{ t.auszug_html }}</span>{% endif %}
             <span class="liste__neben">{% if t.art == "datei" %}Nextcloud · {{ t.bereich }}{% elif t.bereich %}{{ t.bereich }}{% endif %}</span>
