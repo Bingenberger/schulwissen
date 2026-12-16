@@ -12,7 +12,12 @@
     {% else %}
       <span class="siegel"><svg class="symbol" aria-hidden="true"><use href="#s-haken"></use></svg>Beschlossen · {{ beschluss.beschluss.gremium.name }} {{ beschluss.beschluss.datum|date:"j.n.Y" }}</span>
       {% if beschluss.seitdem_geaendert %}
-        <span class="siegel siegel--geaendert">· seit dem Beschluss geändert – <a href="{% url 'seiten:stand' seite.pk beschluss.beschluss.stand_id %}">beschlossenen Stand ansehen</a></span>
+        {# Den beschlossenen Stand gibt es nur zu sehen, wenn sich die Hauptseite selbst geändert hat. #}
+        {% if beschluss.beschluss.stand_id != seite.aktueller_stand_id %}
+          <span class="siegel siegel--geaendert">· seit dem Beschluss geändert – <a href="{% url 'seiten:stand' seite.pk beschluss.beschluss.stand_id %}">beschlossenen Stand ansehen</a></span>
+        {% else %}
+          <span class="siegel siegel--geaendert">· seit dem Beschluss geändert</span>
+        {% endif %}
       {% endif %}
     {% endif %}
     {% if beschluss.beschluss.protokoll_seite %}<a href="{% url 'seiten:ansehen' beschluss.beschluss.protokoll_seite.pk %}">Protokoll</a>{% elif beschluss.beschluss.protokoll_link %}<a href="{{ beschluss.beschluss.protokoll_link }}" rel="noopener">Protokoll</a>{% endif %}

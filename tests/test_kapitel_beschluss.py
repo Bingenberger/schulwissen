@@ -159,3 +159,26 @@ def test_seitenbeschluss_ohne_kapitel_unveraendert(kollegin, bereich, gremium):
     _aendern(s, kollegin, "<p>y</p>")
     stand = beschluesse.stand_fuer(s)
     assert stand.siegel is None and stand.seitdem_geaendert
+
+
+def test_hauptseite_nur_kapitel_geaendert_ohne_standlink(
+    konzept, kollegin, gremium, client_kollegin
+):
+    h, a, _ = konzept
+    besch = _beschluss(h, kollegin, gremium)
+    _aendern(a, kollegin, "<p>neu</p>")
+    html = client_kollegin.get(reverse("seiten:ansehen", args=[h.pk])).content.decode()
+    zeile = html.split('class="siegelzeile"', 1)[1].split("</p>", 1)[0]
+    assert "seit dem Beschluss geändert" in zeile
+    assert "beschlossenen Stand ansehen" not in html
+    assert reverse("seiten:stand", args=[h.pk, besch.stand_id]) not in html
+    assert "seit dem Beschluss geändert: <a" in html
+
+
+def test_hauptseite_selbst_geaendert_mit_standlink(konzept, kollegin, gremium, client_kollegin):
+    h, _, _ = konzept
+    besch = _beschluss(h, kollegin, gremium)
+    _aendern(h, kollegin, "<p>neu</p>")
+    html = client_kollegin.get(reverse("seiten:ansehen", args=[h.pk])).content.decode()
+    ziel = reverse("seiten:stand", args=[h.pk, besch.stand_id])
+    assert f'<a href="{ziel}">beschlossenen Stand ansehen</a>' in html

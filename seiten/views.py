@@ -514,7 +514,36 @@ def kapitel_verschieben(request, pk):
     if richtung not in ("hoch", "runter"):
         return HttpResponseBadRequest("Unbekannte Richtung.")
     kapitel.verschieben(seite, richtung)
-    return redirect("seiten:ansehen", pk=kapitel.hauptseite(seite).pk)
+    haupt = kapitel.hauptseite(seite)
+    # Zurück zur Seite, auf der ↑/↓ gedrückt wurde – nur innerhalb desselben Konzepts.
+    ziel = haupt.pk
+    zurueck = _zahl(request.POST.get("zurueck"))
+    if zurueck is not None and kapitel.nachfahren(haupt).filter(pk=zurueck).exists():
+        ziel = zurueck
+    return redirect("seiten:ansehen", pk=ziel)
+
+
+@login_required
+def konzept_drucken(request, pk):
+    """Hauptseite und alle Kapitel in Lesereihenfolge auf einer Seite, zum Drucken."""
+    seite = _seite(request, pk)
+    if seite.geloescht_am:
+        raise Http404
+    haupt = kapitel.hauptseite(seite)
+    if haupt.pk != seite.pk:
+        return redirect("seiten:konzept_drucken", pk=haupt.pk)
+    gliederung = kapitel.gliederung(haupt)
+    if not gliederung:
+        raise Http404
+    return render(
+        request,
+        "seiten/konzept_drucken.html",
+        {
+            "seite": haupt,
+            "gliederung": gliederung,
+            "beschluss": beschluss_dienst.stand_fuer(haupt),
+        },
+    )
 
 
 @login_required

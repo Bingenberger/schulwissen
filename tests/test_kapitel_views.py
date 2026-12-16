@@ -215,6 +215,34 @@ def test_verschieben_post(client_kollegin, konzept):
     assert client_kollegin.get(url).status_code == 405
 
 
+def test_verschieben_kehrt_zur_gezeigten_seite_zurueck(client_kollegin, konzept):
+    h, a, b, a1, a2 = konzept
+    url = reverse("seiten:kapitel_verschieben", args=[a2.pk])
+    antwort = client_kollegin.post(url, {"richtung": "hoch", "zurueck": a1.pk})
+    assert antwort.status_code == 302
+    assert antwort.url == reverse("seiten:ansehen", args=[a1.pk])
+    assert [e.seite.titel for e in kapitel.gliederung(h) if e.ebene == 2] == ["A2", "A1"]
+
+
+def test_verschieben_fremdes_zurueck_geht_zur_hauptseite(client_kollegin, konzept, kollegin):
+    h, a, *_ = konzept
+    fremd = dienste.anlegen(kollegin, "Fremd", "<p>x</p>")
+    url = reverse("seiten:kapitel_verschieben", args=[a.pk])
+    for zurueck in (fremd.pk, "quatsch", 999999):
+        antwort = client_kollegin.post(url, {"richtung": "runter", "zurueck": zurueck})
+        assert antwort.url == reverse("seiten:ansehen", args=[h.pk])
+
+
+def test_verschieben_formular_merkt_gezeigte_seite(client_kollegin, konzept):
+    h, a, b, a1, a2 = konzept
+    html = _ansehen(client_kollegin, a1)
+    aktion = reverse("seiten:kapitel_verschieben", args=[b.pk])
+    formulare = re.findall(rf'<form [^>]*action="{re.escape(aktion)}".*?</form>', html, re.S)
+    assert formulare
+    for f in formulare:
+        assert f'<input type="hidden" name="zurueck" value="{a1.pk}">' in f
+
+
 def test_verschieben_unbekannte_richtung(client_kollegin, konzept):
     h, a, *_ = konzept
     antwort = client_kollegin.post(

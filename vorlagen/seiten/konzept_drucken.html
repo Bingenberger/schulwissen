@@ -1,0 +1,30 @@
+{% extends "basis.html" %}
+{% load seiten_html %}
+{% block titel %}{{ seite.titel }} · Druckansicht{% endblock %}
+{# Ohne Kopf und Navigation: nur das Konzept mit allen Kapiteln. #}
+{% block kopf %}{% endblock %}
+{% block hauptklasse %}rahmen inhalt ap-druck konzept-druck{% endblock %}
+
+{% block inhalt %}
+<div class="ap-druck__werkzeuge">
+  <a href="{% url 'seiten:ansehen' seite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zurück zum Konzept</a>
+  {% include "arbeitsplan/_drucken_knopf.html" %}
+</div>
+
+<article class="ap-druck__plan konzept-druck__inhalt">
+  <h1>{{ seite.titel }}</h1>
+  {% include "seiten/_siegel.html" %}
+  {% if seite.inhalt %}<div class="text">{{ seite.inhalt|bereinigt }}</div>{% endif %}
+
+  {% for e in gliederung %}
+  <section class="ap-druck__abschnitt{% if e.ebene == 1 %} konzept-druck__kapitel{% endif %}">
+    {% if e.ebene == 1 %}<h2>{{ e.nummer }} {{ e.seite.titel }}</h2>{% else %}<h3>{{ e.nummer }} {{ e.seite.titel }}</h3>{% endif %}
+    {% if e.seite.inhalt %}
+      <div class="text">{{ e.seite.inhalt|bereinigt }}</div>
+    {% else %}
+      <p class="leise">Dieses Kapitel hat noch keinen Text.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</article>
+{% endblock %}

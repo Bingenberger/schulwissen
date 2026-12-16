@@ -765,7 +765,7 @@ details.konzept-inhalt[open] > summary { margin-bottom: .4rem; }
 .konzept-inhalt__haupt { margin: 0 0 .2rem; }
 .konzept-inhalt__liste { list-style: none; margin: 0; padding: 0; }
 .konzept-inhalt__liste .konzept-inhalt__liste { padding-left: 1rem; }
-.konzept-inhalt__zeile { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.konzept-inhalt__zeile { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .2rem 0; }
 .konzept-inhalt a {
   display: block;
   padding: .2rem 0 .2rem .6rem;
@@ -786,6 +786,11 @@ details.konzept-inhalt[open] > summary { margin-bottom: .4rem; }
 .konzept-pfeil:hover:not(:disabled) { border-color: var(--pfirsich-kante); }
 .konzept-pfeil:disabled { opacity: .4; cursor: default; }
 .konzept-pfeil--hoch { transform: rotate(180deg); }
+.konzept-inhalt a.konzept-inhalt__drucken {
+  display: inline-flex; align-items: center; gap: .35rem;
+  margin-top: .5rem; padding-left: 0; border-left: 0;
+  color: var(--leise); font-size: .9rem;
+}
 .konzept-inhalt a.konzept-inhalt__neu {
   display: inline-flex; align-items: center; gap: .35rem;
   margin-top: .5rem; padding-left: 0; border-left: 0;
@@ -1022,6 +1027,10 @@ details.konzept-inhalt[open] > summary { margin-bottom: .4rem; }
 .siegelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .25rem 0 .75rem; }
 .siegel--geaendert { background: var(--vanille); color: var(--text); }
 .siegel--geaendert a { color: #9c3d1c; }
+/* Unter dem Siegel eines Konzepts: welche Kapitel sich seit dem Beschluss getan haben. */
+.siegel-seitdem { list-style: none; margin: -.25rem 0 1rem; padding: 0; color: var(--leise); font-size: .88rem; }
+.siegel-seitdem li + li { margin-top: .15rem; }
+.siegel-seitdem a { color: var(--text); }
 
 /* Anhänge */
 .anhaenge { margin-top: 1.5rem; }
@@ -1461,6 +1470,8 @@ details.konzept-inhalt[open] > summary { margin-bottom: .4rem; }
   h1, h2, h3, h4 { break-after: avoid; }
   .karte, .ap-druck__vorhaben, .ap-rituale, .ap-gruppe li, .ap-seitdem { break-inside: avoid; }
   .ap-seitdem:not([open]) { display: none; }
+  /* Ganzes Konzept: jedes Kapitel der ersten Ebene beginnt auf einer neuen Seite. */
+  .konzept-druck__kapitel { break-before: page; }
 }
 
 /* Vorschau eines Anhangs (Inhalt des Vorschaufensters) */

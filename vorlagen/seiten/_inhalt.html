@@ -19,6 +19,7 @@
     </li>
     {% endfor %}
   </ol>
+  <a class="konzept-inhalt__drucken" href="{% url 'seiten:konzept_drucken' hauptseite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-datei"></use></svg>Ganzes Konzept drucken</a>
   {% if kann_kapitel %}{% include "seiten/_kapitel_hinzufuegen.html" %}{% endif %}
 {% if schmal %}
 </details>

@@ -165,3 +165,9 @@ def test_druck_ohne_handy_aktionen():
     """Hochformat ist schmaler als 64rem: Ohne eigene Regel kämen Bearbeiten & Co. aufs Papier."""
     druck = CSS.split("@media print {", 1)[1]
     assert re.search(r"\.nur-schmal \{ display: none !important; \}", druck)
+
+
+def test_siegel_liste_der_kapitel_kompakt():
+    regel = re.search(r"\.siegel-seitdem\s*\{([^}]*)\}", CSS)
+    assert regel, "ul.siegel-seitdem braucht eine eigene Regel"
+    assert "font-size" in regel.group(1) and "var(--leise)" in regel.group(1)
