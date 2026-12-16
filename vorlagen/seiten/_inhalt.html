@@ -1,0 +1,27 @@
+{# Navigation „Inhalt“ eines Konzepts. Erwartet: seite, hauptseite, inhalt, darf_bearbeiten, kann_kapitel, ist_hauptseite und schmal (Kopie unter dem Titel) oder nicht (Randspalte). #}
+{% if schmal %}
+<details class="konzept-inhalt nur-schmal">
+  <summary>Inhalt</summary>
+{% else %}
+<nav class="rand-abschnitt konzept-inhalt nur-breit" aria-labelledby="inhalt-titel">
+  <h2 class="rand-abschnitt__titel" id="inhalt-titel">Inhalt</h2>
+{% endif %}
+  <p class="konzept-inhalt__haupt"><a href="{% url 'seiten:ansehen' hauptseite.pk %}"{% if hauptseite.pk == seite.pk %} aria-current="page"{% endif %}>{{ hauptseite.titel }}</a></p>
+  <ol class="konzept-inhalt__liste">
+    {% for k in inhalt %}
+    <li>
+      {% include "seiten/_inhalt_punkt.html" with punkt=k %}
+      {% if k.unter %}
+      <ol class="konzept-inhalt__liste">
+        {% for u in k.unter %}<li>{% include "seiten/_inhalt_punkt.html" with punkt=u %}</li>{% endfor %}
+      </ol>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if kann_kapitel %}{% include "seiten/_kapitel_hinzufuegen.html" %}{% endif %}
+{% if schmal %}
+</details>
+{% else %}
+</nav>
+{% endif %}

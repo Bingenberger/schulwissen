@@ -1,0 +1,16 @@
+{# Ein Eintrag der Navigation „Inhalt“ mit ↑/↓ für Bearbeitende. Erwartet: punkt (eintrag, erste, letzte), seite, darf_bearbeiten. #}
+{% with k=punkt.eintrag.seite %}
+<div class="konzept-inhalt__zeile">
+  <a href="{% url 'seiten:ansehen' k.pk %}"{% if k.pk == seite.pk %} aria-current="page"{% endif %}><span class="konzept-inhalt__nummer">{{ punkt.eintrag.nummer }}</span> {{ k.titel }}</a>
+  {% if darf_bearbeiten %}
+  <form class="konzept-inhalt__knoepfe" method="post" action="{% url 'seiten:kapitel_verschieben' k.pk %}">{% csrf_token %}
+    <button class="konzept-pfeil" type="submit" name="richtung" value="hoch"{% if punkt.erste %} disabled{% endif %}>
+      <svg class="symbol konzept-pfeil--hoch" aria-hidden="true"><use href="#s-runter"></use></svg><span class="unsichtbar">„{{ k.titel }}“ nach oben</span>
+    </button>
+    <button class="konzept-pfeil" type="submit" name="richtung" value="runter"{% if punkt.letzte %} disabled{% endif %}>
+      <svg class="symbol" aria-hidden="true"><use href="#s-runter"></use></svg><span class="unsichtbar">„{{ k.titel }}“ nach unten</span>
+    </button>
+  </form>
+  {% endif %}
+</div>
+{% endwith %}

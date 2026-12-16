@@ -1,0 +1,18 @@
+{% extends "basis.html" %}
+{% block titel %}{% if unterkapitel %}Unterkapitel{% else %}Kapitel{% endif %} hinzufügen{% endblock %}
+
+{% block inhalt %}
+<div class="lesespalte">
+  <p class="zurueck"><a href="{% url 'seiten:ansehen' oberseite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-zurueck"></use></svg>Zur Seite</a></p>
+  <h1>{% if unterkapitel %}Unterkapitel{% else %}Kapitel{% endif %} hinzufügen</h1>
+  <p class="leise">Für „{{ oberseite.titel }}“. Den Text schreibst du gleich danach.</p>
+  <form method="post" action="{% url 'seiten:kapitel_neu' oberseite.pk %}" class="seitenformular">{% csrf_token %}
+    {% include "teile/formularfehler.html" with form=formular %}
+    {% include "teile/feld.html" with feld=formular.titel %}
+    <div class="knopfreihe">
+      <button class="knopf" type="submit"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>Anlegen</button>
+      <a class="knopf-zweit" href="{% url 'seiten:ansehen' oberseite.pk %}">Abbrechen</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

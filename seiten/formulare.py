@@ -77,8 +77,12 @@ class SeitenFormular(forms.Form):
     basis_stand_id = forms.IntegerField(required=False, widget=forms.HiddenInput)
     trotzdem = forms.BooleanField(required=False, widget=forms.HiddenInput)
 
-    def __init__(self, *args, betreuung: bool = False, **kwargs):
+    def __init__(self, *args, betreuung: bool = False, kapitel: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
+        if kapitel:  # Bereich und Betreuung gehören der Hauptseite, Kapitel haben kein Datum
+            for name in ("bereich", "datum", "nur_betreuung"):
+                del self.fields[name]
+            return
         reihe = _bereiche_sortiert()
         feld = self.fields["bereich"]
         feld.queryset = waehlbare_bereiche()
@@ -101,6 +105,18 @@ class SeitenFormular(forms.Form):
                 f"„{zu_lang[0][:30]}…“"
             )
         return werte
+
+
+class KapitelFormular(forms.Form):
+    titel = forms.CharField(
+        label="Titel",
+        max_length=200,
+        error_messages={
+            "required": "Bitte gib dem Kapitel einen Titel.",
+            "max_length": "Der Titel darf höchstens 200 Zeichen lang sein – bitte kürze ihn etwas.",
+        },
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
 
 
 class BeschlussFormular(forms.Form):

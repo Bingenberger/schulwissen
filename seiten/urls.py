@@ -14,6 +14,8 @@ urlpatterns = [
     path("seiten/<int:pk>/bearbeiten/", views.bearbeiten, name="bearbeiten"),
     path("seiten/<int:pk>/loeschen/", views.loeschen, name="loeschen"),
     path("seiten/<int:pk>/aus-papierkorb/", views.aus_papierkorb, name="aus_papierkorb"),
+    path("seiten/<int:pk>/kapitel/neu/", views.kapitel_neu, name="kapitel_neu"),
+    path("seiten/<int:pk>/verschieben/", views.kapitel_verschieben, name="kapitel_verschieben"),
     path("seiten/<int:pk>/verwandt/", views.verwandt_hinzufuegen, name="verwandt_hinzufuegen"),
     path(
         "seiten/<int:pk>/verwandt/<int:nach_id>/entfernen/",

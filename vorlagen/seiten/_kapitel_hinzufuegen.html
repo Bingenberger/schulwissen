@@ -1,0 +1,2 @@
+{# „Kapitel hinzufügen“ an der Hauptseite, „Unterkapitel hinzufügen“ an einem Kapitel. Erwartet: seite, ist_hauptseite. #}
+<a class="konzept-inhalt__neu" href="{% url 'seiten:kapitel_neu' seite.pk %}"><svg class="symbol" aria-hidden="true"><use href="#s-plus"></use></svg>{% if ist_hauptseite %}Kapitel hinzufügen{% else %}Unterkapitel hinzufügen{% endif %}</a>

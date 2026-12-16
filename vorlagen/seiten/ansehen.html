@@ -16,17 +16,24 @@
 
   {# Am Handy steht die Hauptaktion unter dem Titel, ab 64rem oben in der Randspalte. #}
   {% if darf_bearbeiten %}{% include "seiten/_aktionen.html" with breite="nur-schmal" %}{% endif %}
+  {% if gliederung %}{% include "seiten/_inhalt.html" with schmal=True %}{% endif %}
 
   {% if seite.inhalt %}
     <div class="text">{{ seite.inhalt|bereinigt }}</div>
   {% else %}
     <p class="leise">Diese Seite hat noch keinen Text.</p>
   {% endif %}
+
+  {% if vorher or nachher %}{% include "seiten/_blaettern.html" %}{% endif %}
 </article>
 {% endblock %}
 
 {% block rand %}
+{% if gliederung %}{% include "seiten/_inhalt.html" with schmal=False %}{% endif %}
 {% if darf_bearbeiten %}{% include "seiten/_aktionen.html" with breite="nur-breit" %}{% endif %}
+{% if kann_kapitel and not gliederung %}
+  <div class="rand-abschnitt">{% include "seiten/_kapitel_hinzufuegen.html" %}</div>
+{% endif %}
 
 {% include "seiten/_anhaenge.html" %}
 

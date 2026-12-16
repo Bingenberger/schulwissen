@@ -751,6 +751,59 @@ select { max-width: 100%; }
 .seite__aktionen { margin: 0 0 1.5rem; }
 .raster__rand > .seite__aktionen, .raster__rand > .knopfreihe:first-child { margin-bottom: 1.75rem; }
 
+/* Konzepte mit Kapiteln: Navigation „Inhalt“ (Rand, am Handy aufklappbar) und Blättern */
+.konzept-inhalt { overflow-wrap: anywhere; hyphens: auto; }
+details.konzept-inhalt {
+  margin: 0 0 1.5rem;
+  padding: .5rem 1rem;
+  border: 1px solid var(--linie);
+  border-radius: var(--radius);
+  background: var(--weiss);
+}
+details.konzept-inhalt > summary { cursor: pointer; font-weight: 650; }
+details.konzept-inhalt[open] > summary { margin-bottom: .4rem; }
+.konzept-inhalt__haupt { margin: 0 0 .2rem; }
+.konzept-inhalt__liste { list-style: none; margin: 0; padding: 0; }
+.konzept-inhalt__liste .konzept-inhalt__liste { padding-left: 1rem; }
+.konzept-inhalt__zeile { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.konzept-inhalt a {
+  display: block;
+  padding: .2rem 0 .2rem .6rem;
+  border-left: 3px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+}
+.konzept-inhalt a:hover, .konzept-inhalt a:focus-visible { color: var(--koralle-text); text-decoration: underline; }
+.konzept-inhalt a[aria-current="page"] { font-weight: 650; border-left-color: var(--koralle); }
+.konzept-inhalt__nummer { color: var(--leise); font-variant-numeric: tabular-nums; margin-right: .2rem; }
+.konzept-inhalt__knoepfe { display: flex; flex: none; gap: .25rem; margin: 0; }
+.konzept-pfeil {
+  display: inline-grid; place-items: center;
+  width: 2rem; height: 2rem;
+  border: 1px solid var(--linie); border-radius: 50%;
+  background: var(--weiss); color: var(--text); cursor: pointer;
+}
+.konzept-pfeil:hover:not(:disabled) { border-color: var(--pfirsich-kante); }
+.konzept-pfeil:disabled { opacity: .4; cursor: default; }
+.konzept-pfeil--hoch { transform: rotate(180deg); }
+.konzept-inhalt a.konzept-inhalt__neu {
+  display: inline-flex; align-items: center; gap: .35rem;
+  margin-top: .5rem; padding-left: 0; border-left: 0;
+  color: var(--koralle-text); font-size: .9rem;
+}
+.blaettern {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--linie);
+}
+.blaettern a { font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
+.blaettern a:hover, .blaettern a:focus-visible { text-decoration: underline; }
+.blaettern__nachher { margin-left: auto; text-align: right; }
+
 /* Gespeicherter Seitentext (aus dem Editor) */
 .text { overflow-wrap: anywhere; }
 .text h2 { font-size: 1.2rem; margin-top: 1.4em; }
@@ -1392,7 +1445,8 @@ select { max-width: 100%; }
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }
   .kopf, .brotkrumen, .ap-kapitel, .ap-werkzeuge, .ap-zeile__knoepfe, .ap-plan__knoepfe,
-  .ap-druck__werkzeuge, .netzfehler, .hinweis[role="status"] { display: none !important; }
+  .ap-druck__werkzeuge, .netzfehler, .hinweis[role="status"],
+  .blaettern, details.konzept-inhalt { display: none !important; }
   .inhalt, .rahmen { max-width: none; margin: 0; padding: 0; }
   /* Kopfleiste und Randspalte verschwinden, der Inhalt füllt die Breite. */
   .kopf, .kopf__menue, .raster__rand { display: none !important; }

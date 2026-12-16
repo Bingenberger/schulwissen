@@ -25,6 +25,7 @@ from nextcloud import client
 from nextcloud.models import Suchordner
 from seiten import dienste as seiten_dienste
 from seiten.formulare import waehlbare_bereiche
+from seiten.kapitel import KapitelGesperrt
 from seiten.models import Bereich, Gremium, Seite, Vorlage
 from seiten.rechte import ohne_ausgeblendete
 from verwaltung import checkliste
@@ -622,8 +623,12 @@ def papierkorb(request):
 @require_POST
 def papierkorb_zurueck(request, pk):
     seite = _im_papierkorb(pk)
-    seiten_dienste.aus_papierkorb(seite)
-    messages.success(request, f"„{seite.titel}“ ist wieder da.")
+    try:
+        seiten_dienste.aus_papierkorb(seite)
+    except KapitelGesperrt as gesperrt:
+        messages.error(request, str(gesperrt))
+    else:
+        messages.success(request, f"„{seite.titel}“ ist wieder da.")
     return redirect("verwaltung:papierkorb")
 
 

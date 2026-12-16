@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import F
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -23,10 +23,10 @@ from nextcloud.models import NextcloudDatei, Suchordner
 
 from . import anhaenge as anhang_dienst
 from . import beschluesse as beschluss_dienst
-from . import dienste, erweiterung, vorschau
+from . import dienste, erweiterung, kapitel, vorschau
 from .bereichsliste import bereiche_mit_anzahl
 from .bereinigen import html_bereinigen
-from .formulare import BeschlussFormular, SeitenFormular, waehlbare_bereiche
+from .formulare import BeschlussFormular, KapitelFormular, SeitenFormular, waehlbare_bereiche
 from .models import Anhang, Bereich, Gremium, Seite, Stand, Vorlage
 from .rechte import darf_bearbeiten, ist_ausgeblendet, sichtbare_seiten
 
@@ -68,8 +68,50 @@ def _brotkrumen(bereich) -> list[Bereich]:
     return [bereich.eltern, bereich] if bereich.eltern_id else [bereich]
 
 
-def _formular(request, daten=None, **kw) -> SeitenFormular:
-    return SeitenFormular(daten, betreuung=ist_betreuung(request.user), **kw)
+def _formular(request, daten=None, seite=None, **kw) -> SeitenFormular:
+    ist_kapitel = seite is not None and seite.oberseite_id is not None
+    return SeitenFormular(daten, betreuung=ist_betreuung(request.user), kapitel=ist_kapitel, **kw)
+
+
+def _oberseiten(seite) -> list[Seite]:
+    """Hauptseite und Oberkapitel eines Kapitels, von oben nach unten."""
+    kette = []
+    while seite.oberseite_id is not None:
+        seite = seite.oberseite
+        kette.insert(0, seite)
+    return kette
+
+
+def _konzept(request, seite, darf: bool) -> dict:
+    """Navigation „Inhalt“, Blättern und „Kapitel hinzufügen“ für ``ansehen``."""
+    haupt = kapitel.hauptseite(seite)
+    gliederung = kapitel.gliederung(haupt)
+    vorher = nachher = None
+    if gliederung:
+        folge = [haupt, *(e.seite for e in gliederung)]
+        i = next((n for n, s in enumerate(folge) if s.pk == seite.pk), None)
+        if i is not None:
+            vorher = folge[i - 1] if i > 0 else None
+            nachher = folge[i + 1] if i + 1 < len(folge) else None
+    # Für die ↑/↓-Knöpfe: Kapitel mit ihren Unterkapiteln, erstes und letztes je Ebene.
+    inhalt = []
+    for e in gliederung:
+        if e.ebene == 1:
+            inhalt.append({"eintrag": e, "unter": []})
+        else:
+            inhalt[-1]["unter"].append({"eintrag": e})
+    for gruppe in [inhalt, *(k["unter"] for k in inhalt)]:
+        for i, punkt in enumerate(gruppe):
+            punkt["erste"], punkt["letzte"] = i == 0, i == len(gruppe) - 1
+    return {
+        "hauptseite": haupt,
+        "gliederung": gliederung,
+        "inhalt": inhalt,
+        "vorher": vorher,
+        "nachher": nachher,
+        "kann_kapitel": darf and kapitel.kann_kapitel_bekommen(seite),
+        "ist_hauptseite": seite.pk == haupt.pk,
+    }
 
 
 def _nur_betreuung(formular, vorher=False) -> bool:
@@ -85,15 +127,18 @@ def ansehen(request, pk):
         return _papierkorb_hinweis(request, seite)
     if ziel := _umleitung(seite, "ansehen"):
         return redirect(ziel)
+    darf = darf_bearbeiten(request.user, seite)
     return render(
         request,
         "seiten/ansehen.html",
         {
             "seite": seite,
             "brotkrumen": _brotkrumen(seite.bereich),
+            "brotkrumen_seiten": _oberseiten(seite),
             "verwandte": dienste.verwandte(seite, request.user),
-            "darf_bearbeiten": darf_bearbeiten(request.user, seite),
+            "darf_bearbeiten": darf,
             "beschluss": beschluss_dienst.stand_fuer(seite),
+            **_konzept(request, seite, darf),
         },
     )
 
@@ -206,7 +251,7 @@ def bearbeiten(request, pk):
         raise PermissionDenied
 
     if request.method == "POST":
-        formular = _formular(request, request.POST)
+        formular = _formular(request, request.POST, seite=seite)
         if formular.is_valid():
             d = formular.cleaned_data
             try:
@@ -216,11 +261,12 @@ def bearbeiten(request, pk):
                     titel=d["titel"],
                     inhalt=d["inhalt"],
                     schlagworte=d["schlagworte"],
-                    bereich=d["bereich"],
+                    # Kapitel haben diese Felder nicht; ``speichern`` nimmt die Hauptseite.
+                    bereich=d.get("bereich", seite.bereich),
                     nur_betreuung=_nur_betreuung(formular, seite.nur_betreuung),
                     basis_stand_id=d["basis_stand_id"],
                     trotzdem=d["trotzdem"],
-                    datum=d["datum"],
+                    datum=d.get("datum", dienste.UNVERAENDERT),
                 )
             except dienste.Konflikt as konflikt:
                 return _konflikt(request, seite, formular, konflikt.aktuell)
@@ -229,6 +275,7 @@ def bearbeiten(request, pk):
     else:
         formular = _formular(
             request,
+            seite=seite,
             initial={
                 "titel": seite.titel,
                 "inhalt": seite.inhalt,
@@ -257,7 +304,7 @@ def _konflikt(request, seite, formular, aktuell: Stand):
     daten = request.POST.copy()
     daten["basis_stand_id"] = str(aktuell.pk) if aktuell else ""
     daten["trotzdem"] = "1"
-    erneut = _formular(request, daten)
+    erneut = _formular(request, daten, seite=seite)
     return render(
         request,
         "seiten/konflikt.html",
@@ -404,6 +451,8 @@ def loeschen(request, pk):
         raise PermissionDenied
     dienste.in_papierkorb(seite, request.user)
     messages.success(request, f"„{seite.titel}“ liegt jetzt im Papierkorb.")
+    if seite.oberseite_id:
+        return redirect("seiten:ansehen", pk=seite.oberseite_id)
     if seite.bereich_id:
         return redirect("seiten:bereich", pk=seite.bereich_id)
     return redirect("seiten:bereiche")
@@ -415,9 +464,53 @@ def aus_papierkorb(request, pk):
     if not ist_betreuung(request.user):
         raise PermissionDenied
     seite = _seite(request, pk)
-    dienste.aus_papierkorb(seite)
-    messages.success(request, "Die Seite ist wieder da.")
+    try:
+        dienste.aus_papierkorb(seite)
+    except kapitel.KapitelGesperrt as gesperrt:
+        messages.error(request, str(gesperrt))
+    else:
+        messages.success(request, "Die Seite ist wieder da.")
     return redirect("seiten:ansehen", pk=seite.pk)
+
+
+def _kapitelseite(request, pk) -> Seite:
+    """Sichtbare Seite, die der Nutzer bearbeiten darf (sonst 404 oder 403)."""
+    seite = get_object_or_404(sichtbare_seiten(request.user), pk=pk)
+    if not darf_bearbeiten(request.user, seite):
+        raise PermissionDenied
+    return seite
+
+
+@login_required
+def kapitel_neu(request, pk):
+    oberseite = _kapitelseite(request, pk)
+    if not kapitel.kann_kapitel_bekommen(oberseite):
+        raise Http404
+    formular = KapitelFormular(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and formular.is_valid():
+        neu = kapitel.anlegen(oberseite, request.user, formular.cleaned_data["titel"].strip())
+        messages.success(request, f"„{neu.titel}“ ist angelegt. Schreib jetzt den Text.")
+        return redirect("seiten:bearbeiten", pk=neu.pk)
+    return render(
+        request,
+        "seiten/kapitel_neu.html",
+        {
+            "oberseite": oberseite,
+            "formular": formular,
+            "unterkapitel": kapitel.ebene(oberseite) > 0,
+        },
+    )
+
+
+@login_required
+@require_POST
+def kapitel_verschieben(request, pk):
+    seite = _kapitelseite(request, pk)
+    richtung = request.POST.get("richtung")
+    if richtung not in ("hoch", "runter"):
+        return HttpResponseBadRequest("Unbekannte Richtung.")
+    kapitel.verschieben(seite, richtung)
+    return redirect("seiten:ansehen", pk=kapitel.hauptseite(seite).pk)
 
 
 @login_required

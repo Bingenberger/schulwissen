@@ -1,0 +1,5 @@
+{# Blättern im Konzept am Ende der Lesespalte. Erwartet: vorher, nachher (Seiten oder None). #}
+<nav class="blaettern" aria-label="Im Konzept blättern">
+  {% if vorher %}<a class="blaettern__vorher" href="{% url 'seiten:ansehen' vorher.pk %}" rel="prev"><span aria-hidden="true">←</span> {{ vorher.titel }}</a>{% endif %}
+  {% if nachher %}<a class="blaettern__nachher" href="{% url 'seiten:ansehen' nachher.pk %}" rel="next">{{ nachher.titel }} <span aria-hidden="true">→</span></a>{% endif %}
+</nav>
